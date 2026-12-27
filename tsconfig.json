@@ -27,6 +27,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "shared", "scripts/audit-equipment.ts", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"],
+  "include": ["src", "shared", "server", "scripts/audit-equipment.ts", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "drizzle.config.ts"],
   "exclude": ["dist", "node_modules"]
 }

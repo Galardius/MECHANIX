@@ -1,0 +1,27 @@
+{
+  // Local development configuration ONLY — production wrangler.jsonc remains untouched.
+  // Do NOT deploy this file or create remote Cloudflare resources during Stage 3 foundation work.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mechanix-api-dev",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-12-08",
+  "vars": {
+    "APP_ENV": "development",
+    "SESSION_COOKIE_NAME": "mechanix_session",
+    "CSRF_COOKIE_NAME": "mechanix_csrf"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mechanix-dev-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "./drizzle"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "STORAGE",
+      "bucket_name": "mechanix-dev-local"
+    }
+  ]
+}

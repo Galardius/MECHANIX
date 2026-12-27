@@ -360,4 +360,53 @@ describe('Stage 3 backend foundation (Hono + Drizzle D1 + RBAC + Unit Isolation)
     const nfService = createMechanixDataService('api', notFoundClient);
     expect(await nfService.getEquipmentById('NOPE')).toBeNull();
   });
+
+  it('uses DB role_permissions exclusively: removing permissions or empty role denies access with 403 and logs audit denial', async () => {
+    // Delete explicit view_portal permission from technician
+    sqlite.prepare("DELETE FROM role_permissions WHERE role_id = 'technician' AND permission_key = 'view_portal'").run();
+
+    const techRes = await apiApp.request(
+      '/api/v1/equipment',
+      {headers: {cookie: `mechanix_session=${TOKEN_TECH_A}`}},
+      {DB: d1},
+    );
+    expect(techRes.status).toBe(403);
+
+    // Even admin role with zero rows in role_permissions gets zero effective permissions (no static fallback)
+    sqlite.prepare("DELETE FROM role_permissions WHERE role_id = 'admin'").run();
+    const adminRes = await apiApp.request(
+      '/api/v1/me',
+      {headers: {cookie: `mechanix_session=${TOKEN_ADMIN_A}`}},
+      {DB: d1},
+    );
+    expect(adminRes.status).toBe(403);
+
+    // Verify denied access was recorded in audit_logs
+    const deniedLogs = sqlite
+      .prepare("SELECT actor_user_id, action, outcome FROM audit_logs WHERE outcome = 'denied'")
+      .all() as {actor_user_id: string; action: string; outcome: string}[];
+    expect(deniedLogs.length).toBe(2);
+    expect(deniedLogs.map((r) => r.actor_user_id)).toEqual(['u-tech-a', 'u-admin-a']);
+  });
+
+  it('enforces composite unitId foreign keys across equipment, locations, and categories', () => {
+    const now = FIXED_NOW.toISOString();
+    // Cross-unit location reference (unit-a equipment -> unit-b location) must fail
+    expect(() => {
+      sqlite
+        .prepare(
+          'INSERT INTO equipment (eq_id, unit_id, category_id, location_id, name, family, record_kind, quantity, status, is_unscheduled, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)',
+        )
+        .run('BAD-LOC', 'unit-a', 'cat-a', 'loc-b1', 'Bad Loc', 'Fam', 'individual', 1, 'active', 1, now, now);
+    }).toThrow(/FOREIGN KEY/i);
+
+    // Cross-unit category reference (unit-a equipment -> unit-b category) must fail
+    expect(() => {
+      sqlite
+        .prepare(
+          'INSERT INTO equipment (eq_id, unit_id, category_id, location_id, name, family, record_kind, quantity, status, is_unscheduled, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)',
+        )
+        .run('BAD-CAT', 'unit-a', 'cat-b', 'loc-a1', 'Bad Cat', 'Fam', 'individual', 1, 'active', 1, now, now);
+    }).toThrow(/FOREIGN KEY/i);
+  });
 });

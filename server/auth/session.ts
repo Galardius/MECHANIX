@@ -1,6 +1,5 @@
 import {and, eq, gt, isNull} from 'drizzle-orm';
 import {getNow} from '../../shared/domain/clock';
-import {getPermissionsForRole} from '../../shared/domain/permissions';
 import type {AuthenticatedPrincipal} from '../../shared/schemas/api';
 import type {UserRole} from '../../shared/types/domain';
 import type {MechanixDatabase} from '../db/client';
@@ -114,10 +113,7 @@ export class D1SessionResolver implements PrincipalSessionResolver {
       .where(eq(rolePermissions.roleId, row.roleId));
 
     const role = row.roleId as UserRole;
-    const permissions =
-      dbPermRows.length > 0
-        ? dbPermRows.map((p) => p.permissionKey)
-        : Array.from(getPermissionsForRole(role));
+    const permissions = dbPermRows.map((p) => p.permissionKey);
 
     return {
       userId: row.userId,

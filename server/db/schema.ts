@@ -1,4 +1,5 @@
 import {
+  foreignKey,
   index,
   integer,
   primaryKey,
@@ -140,6 +141,7 @@ export const locations = sqliteTable(
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
+    uniqueIndex('locations_unit_location_unique').on(table.unitId, table.locationId),
     index('locations_unit_idx').on(table.unitId),
     index('locations_building_dept_idx').on(table.building, table.department),
   ],
@@ -159,6 +161,7 @@ export const equipmentCategories = sqliteTable(
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
+    uniqueIndex('equipment_categories_unit_category_unique').on(table.unitId, table.categoryId),
     uniqueIndex('equipment_categories_unit_name_unique').on(table.unitId, table.name),
     index('equipment_categories_unit_idx').on(table.unitId),
   ],
@@ -171,12 +174,8 @@ export const equipment = sqliteTable(
     unitId: text('unit_id')
       .notNull()
       .references(() => units.unitId, {onDelete: 'restrict'}),
-    categoryId: text('category_id')
-      .notNull()
-      .references(() => equipmentCategories.categoryId, {onDelete: 'restrict'}),
-    locationId: text('location_id')
-      .notNull()
-      .references(() => locations.locationId, {onDelete: 'restrict'}),
+    categoryId: text('category_id').notNull(),
+    locationId: text('location_id').notNull(),
     name: text('name').notNull(),
     family: text('family').notNull(),
     recordKind: text('record_kind').notNull().default('individual'), // 'individual' | 'group'
@@ -194,6 +193,16 @@ export const equipment = sqliteTable(
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'equipment_unit_category_fk',
+      columns: [table.unitId, table.categoryId],
+      foreignColumns: [equipmentCategories.unitId, equipmentCategories.categoryId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'equipment_unit_location_fk',
+      columns: [table.unitId, table.locationId],
+      foreignColumns: [locations.unitId, locations.locationId],
+    }).onDelete('restrict'),
     uniqueIndex('equipment_unit_qr_unique').on(table.unitId, table.qrCode),
     index('equipment_unit_idx').on(table.unitId),
     index('equipment_category_idx').on(table.categoryId),

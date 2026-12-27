@@ -133,8 +133,20 @@ export class D1EquipmentRepository implements EquipmentRepository {
         updatedAt: equipment.updatedAt,
       })
       .from(equipment)
-      .innerJoin(equipmentCategories, eq(equipment.categoryId, equipmentCategories.categoryId))
-      .innerJoin(locations, eq(equipment.locationId, locations.locationId))
+      .innerJoin(
+        equipmentCategories,
+        and(
+          eq(equipment.categoryId, equipmentCategories.categoryId),
+          eq(equipment.unitId, equipmentCategories.unitId),
+        ),
+      )
+      .innerJoin(
+        locations,
+        and(
+          eq(equipment.locationId, locations.locationId),
+          eq(equipment.unitId, locations.unitId),
+        ),
+      )
       .where(whereClause)
       .orderBy(asc(equipment.eqId))
       .limit(filters.pageSize)
@@ -179,8 +191,20 @@ export class D1EquipmentRepository implements EquipmentRepository {
         updatedAt: equipment.updatedAt,
       })
       .from(equipment)
-      .innerJoin(equipmentCategories, eq(equipment.categoryId, equipmentCategories.categoryId))
-      .innerJoin(locations, eq(equipment.locationId, locations.locationId))
+      .innerJoin(
+        equipmentCategories,
+        and(
+          eq(equipment.categoryId, equipmentCategories.categoryId),
+          eq(equipment.unitId, equipmentCategories.unitId),
+        ),
+      )
+      .innerJoin(
+        locations,
+        and(
+          eq(equipment.locationId, locations.locationId),
+          eq(equipment.unitId, locations.unitId),
+        ),
+      )
       .where(and(eq(equipment.unitId, unitId), eq(equipment.eqId, eqId)))
       .limit(1);
 

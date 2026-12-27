@@ -1,5 +1,5 @@
 import type {Context, Next} from 'hono';
-import {hasPermission, type PermissionAction} from '../../shared/domain/permissions';
+import type {PermissionAction} from '../../shared/domain/permissions';
 import type {AuthenticatedPrincipal} from '../../shared/schemas/api';
 import {DEFAULT_SESSION_COOKIE_NAME, type AppEnv} from '../env';
 import {createDatabase} from '../db/client';
@@ -52,8 +52,7 @@ export function getRequiredPrincipal(c: Context<AppEnv>): AuthenticatedPrincipal
 export function requirePermission(action: PermissionAction) {
   return async (c: Context<AppEnv>, next: Next) => {
     const principal = getRequiredPrincipal(c);
-    const allowed =
-      principal.permissions.includes(action) || hasPermission(principal.role, action);
+    const allowed = principal.permissions.includes(action);
     if (!allowed) {
       const db = createDatabase(c.env.DB);
       const audit = new AuditService(new D1AuditRepository(db));

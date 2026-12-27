@@ -25,6 +25,8 @@
     "check": "bun run typecheck && bun run lint && bun run lint:css && bun run check:design:source && bun run test && bun run check:recovery && bun run build"
   },
   "dependencies": {
+    "@clerk/backend": "^3.41.0",
+    "@clerk/hono": "^1.0.9",
     "@fontsource-variable/heebo": "^6.0.0",
     "@fontsource-variable/jetbrains-mono": "^6.0.0",
     "@fontsource/play": "^6.0.0",

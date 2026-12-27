@@ -78,7 +78,7 @@
 - **הגנת נתוני דמו:** נתוני ההדגמה (`src/services/demoFixtures.ts`) מבודדים וסינתטיים בלבד. אין לייבא נתוני ייצור או פרטים אישיים/רפואיים.
 - **הפרדת פיתוח מייצור:** עמוד קטלוג הרכיבים (`/dev/design-system`) וכל תיעוד פרטי (`docs/`, `docs/archive/aistudio/`) אינם נכללים ב־`public/` או ב־`dist/`. נאכף אוטומטית ע״י `scripts/design-governance-check.mjs`.
 - **ללא החלשות מלאכותיות:** אין להשתיק שגיאות עם `any`, אין לבטל חוקי lint גלובלית, אין להגדיל `chunkSizeWarningLimit`, אין להגדיל ספי השוואה חזותית בעיוורון ואין לערוך תמונות ייחוס כדי להעביר בדיקה.
-- **תשתית Backend (שלב 3 — בתהליך, Milestone 1.7):** Cloudflare Workers + Hono + Drizzle ORM + D1 בפיתוח ובדיקה מקומיים בלבד (כולל תשתית אימות בלתי־תלויה בספק זהות ו־CI קריאה בלבד ב־`.github/workflows/ci.yml`). ספק זהות אמיתי ו־R2 טרם נבחרו או הוקמו. הממשק נשאר במצב הדגמה כברירת מחדל.
+- **תשתית Backend (שלב 3 — בתהליך, Milestone 1.8):** Cloudflare Workers + Hono + Drizzle ORM + D1 בפיתוח ובדיקה מקומיים בלבד, כולל מתאם `ClerkIdentityProvider` (`@clerk/backend`, `@clerk/hono`), מיפוי זהויות תלוי־ספק (`user_identities`, מיגרציה `0002`), מדיניות אימות מאושרת, ותבנית `.env.example` (ראה `docs/auth/clerk-setup.md`). **טרם בוצע אימות חי מול instance של Clerk** ו־R2 טרם הוקם. הממשק נשאר במצב הדגמה כברירת מחדל.
 
 ---
 

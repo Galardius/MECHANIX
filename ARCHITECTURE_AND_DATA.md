@@ -103,29 +103,37 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 
 ---
 
-## 7. תשתית Backend — שלב 3 (Milestone 1.7 — בתהליך, מקומית בלבד)
+## 7. תשתית Backend — שלב 3 (Milestone 1.8 — בתהליך, מקומית בלבד)
 
-> **הבהרה:** בשלב זה מומשה **תשתית אימות בלתי־תלויה בספק זהות בלבד** (ללא בחירת ספק זהות לייצור, ללא סיסמאות מותאמות אישית וללא נקודות קצה ציבוריות של `login`/`logout`). אימות משתמשים אמיתי **אינו פעיל עדיין**.
+> **הבהרה:** **Clerk** נבחר כספק הזהות המנוהל הראשון (תחילה ב־Development instance חינמי) עם שמירה על אי־תלות בספק ותאימות עתידית ל־SSO/OIDC ארגוני. הקוד מומש ונבדק מקומית מול JWT קריפטוגרפיים סינתטיים (RS256) דרך `@clerk/backend` ו־`@clerk/hono`; **אימות חי מול instance של Clerk טרם בוצע**. מצב הדגמה (`demo`) נשאר ברירת המחדל.
 
 ### מומש מקומית (טרם מחובר לייצור)
-- **API & Routing:** Hono תחת `server/index.ts` ו־`server/routes/v1.ts` (`/api/v1/health`, `/api/v1/me`, `/api/v1/equipment`, `/api/v1/equipment/:id`, `/api/v1/locations`), עם `X-Request-Id`, מעטפת תגובה אחידה, טיפול שגיאות מרכזי וולידציית Zod (`shared/schemas/api.ts`).
-- **Database & Migrations:** סכמת Drizzle SQLite/D1 (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ושתי מיגרציות מקומיות תחת `drizzle/`. ללא מיגרציות חדשות ב־Milestone 1.6/1.7. תצורת פיתוח מקומית נפרדת ב־`wrangler.dev.jsonc` (`wrangler.jsonc` נשאר ללא שינוי).
-- **ניהול מושבים וריענון אטומי (`server/auth/session.ts`):** `D1SessionResolver.resolveAuthenticatedSession` מעדכן `last_seen_at` ו־`idle_expires_at` במרווח מצומצם (`DEFAULT_SESSION_TOUCH_INTERVAL_MS = 5m`, חלון חוסר פעילות `DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30m`, תקרה מוחלטת `DEFAULT_SESSION_ABSOLUTE_TIMEOUT_MS = 8h`). ה־`UPDATE ... RETURNING` מאמת מחדש באטומיות ש־`revoked_at IS NULL`, תפוגה מוחלטת וחוסר פעילות בתוקף, התאמת `user_id`/`unit_id`/`role_id`, פעילות `users`/`roles`/`units` (`EXISTS`), ומונע רגרסיה של חותמות זמן בריענונים מקבילים (`CASE WHEN ...`). נוספו `generateOpaqueToken` (Web Crypto CSPRNG), `serializeCsrfCookie` ו־`serializeClearCsrfCookie`.
-- **ארכיטקטורת ספקי זהות (`server/auth/identityProvider.ts`):** חוזה `IdentityProvider` מורחב (`AuthenticationRequest`, `IdentityProviderKind`, `authenticate?`) המתאים לחיבור עתידי ל־SSO/OIDC/SAML או מתאם מאושר. מפריד הפרדה מלאה בין **אימות זהות** (`identitySubject`, `username`) לבין **הרשאות** (`role_permissions` ו־`unit_id` מהמסד בלבד).
-- **מחזור חיי אימות ומושבים (`server/repositories/sessionRepository.ts`, `server/services/authService.ts`):**
-  - יצירת מושב לאחר אימות זהות קיים בלבד (ללא יצירה אוטומטית של משתמשים או מתן הרשאות שקט).
-  - רוטציית מושב אטומית (`rotateSession` ב־`db.batch`) למניעת Session Fixation.
-  - יציאה מפורשת (`logout`) אידמפוטנטית עם מחיקת עוגיות מושב ו־CSRF (`Max-Age=0`, `Secure` כברירת מחדל מחוץ ל־`development`/`test`).
-  - ביטול מושב יחיד, ביטול כל מושבי משתמש, והשבתת משתמש / העברת יחידה / שינוי תפקיד עם ביטול אטומי של כל המושבים הפעילים ב־`db.batch` — תוך שמירת שורות היסטוריה ב־`sessions` וב־`audit_logs`.
-  - אירועי יומן ביקורת למחזור חיי האימות (`auth:login`, `auth:logout`, `session:created`, `session:revoked`, `session:revoke_all`, `session:invalidated`, `user:deactivated`, `user:unit_reassigned`, `user:role_changed`) ללא שמירת אסימונים, סודות או assertions גולמיים.
-- **ספק זהות סינתטי לבדיקות (`server/auth/testIdentityProvider.ts`):** חסום לחלוטין מחוץ ל־`appEnv === 'test'` (גם במופע וגם ב־`AuthService`), אינו מיובא ב־`server/index.ts` או `server/routes/v1.ts` ואינו חשוף בנתיב ציבורי.
-- **הגנת CSRF קשורה למושב (`server/auth/csrf.ts`):** מורצת בתוך `v1Routes` מיד לאחר `requireAuth()`, מאמתת `Origin` (כולל דחיית `Origin: null`), דורשת התאמת `mechanix_csrf` ו־`x-csrf-token`, ומשווה גיבובי SHA-256 מול `sessions.csrf_token_hash` בהשוואה קבועת־זמן (`timingSafeEqualHex`).
-- **RBAC, עימוד וחיפוש:** `role_permissions` במסד הוא מקור האמת היחיד לכל 4 התפקידים; `enforceScopedUnitId` מתעד דחיות גישה חוצות־יחידה; `server/repositories/search.ts` מגן על חיפוש תווים מילוליים (`%`, `_`, `\`); `ApiMechanixService` מאחזר את כל עמודי `/equipment` ללא קטיעה ב־100/25 וללא fallback שקט לדמו.
-- **CI מקומי/PR:** `.github/workflows/ci.yml` מינימלי לקריאה בלבד (`permissions: contents: read`) עבור PR ל־`main`, ללא פריסה או סודות.
+- **API & Routing:** Hono תחת `server/index.ts` ו־`server/routes/v1.ts` (`/api/v1/health`, `/api/v1/me`, `/api/v1/equipment`, `/api/v1/equipment/:id`, `/api/v1/locations`), וכן `/api/v1/auth/clerk/exchange` ו־`/api/v1/auth/clerk/logout` (מוחזרות `404` במצב `demo` ו־`503` בתצורת `clerk` חסרה/לא תקינה).
+- **Database & Migrations:** סכמת Drizzle SQLite/D1 (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `user_identities`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ושלוש מיגרציות מקומיות תחת `drizzle/`. מיגרציה `0002_yummy_rocket_racer.sql` היא תוספתית ותואמת לאחור בלבד (המיגרציות `0000` ו־`0001` לא שונו). תצורת הייצור `wrangler.jsonc` נשארה ללא שינוי.
+- **מיפוי זהויות תלוי־ספק (`user_identities`):**
+  - מפריד ספק (`provider_id`), מנפיק מנורמל (`issuer`) ומזהה נושא (`subject`), עם אילוצי ייחודיות `(issuer, subject)` ו־`(provider_id, issuer, subject)` למניעת התנגשויות בין ספקים/מופעים.
+  - תומך בריבוי ספקים למשתמש פנימי יחיד תוך שימור `user_id`, הרשאות, יחידות ויומן ביקורת.
+  - **ללא קישור אוטומטי לפי אימייל** — נדרש מיפוי מפורש ע״י `admin` (`AuthService.mapUserIdentity`). העמודה ההיסטורית `users.identity_subject` נשמרת רק לתאימות לאחור ואינה משמשת לאימות חדש.
+- **מתאם Clerk (`server/auth/clerkIdentityProvider.ts`, `server/middleware/clerkAuth.ts`):**
+  - מבוסס SDK רשמיים: `@clerk/backend` (`verifyToken`, `verifyWebhook`) ו־`@clerk/hono` (`clerkMiddleware`, `getAuth`).
+  - מאמת חתימה, אלגוריתם, `iss`, `azp` (חובה), `exp`, `nbf`, `iat`, `sub`, `sid`, ודוחה `sts === 'pending'`.
+  - מתעלם מתביעות `role`/`permissions`/`unitId`/`org_role`/`public_metadata`/`email` ב־JWT; הרשאות נפתרות אך ורק מהמסד.
+  - מפריד בין זהות לא תקינה (`401`) לבין אי־זמינות ספק/JWKS/תצורה (`503`), ללא חשיפת סודות או אסימונים גולמיים.
+- **סנכרון מושבים ומניעת שחזור שקט (`sessions`):**
+  - נוספו עמודות nullable ב־`sessions`: `identity_provider_id`, `identity_issuer`, `provider_session_hash` (גיבוב SHA-256 של `${issuer}\0${sid}`), ו־`revocation_reason`.
+  - לאחר יציאה (`logout`), ביטול מקומי/מנהלי, שינוי תפקיד, העברת יחידה, השבתת משתמש או ביטול מצד הספק (`syncProviderSessionRevoked`/`syncProviderUserDisabled`) — אותו `sid` של Clerk **אינו יכול** ליצור מחדש מושב ב־MECHANIX; נדרשת התחברות חדשה אצל הספק.
+  - רוטציית מושב (`revocation_reason = 'rotated'`) ממשיכה לפעול כסדרה.
+- **תצורה ומדיניות (`server/auth/config.ts`, `server/auth/authPolicy.ts`, `src/services/authConfig.ts`, `.env.example`):**
+  - כישלון סגור (fail-closed) במצב `clerk` כאשר חסר/פגום מפתח, `issuer` (`https://`) או `CLERK_AUTHORIZED_PARTIES`.
+  - מדיניות מאושרת: `invite_only`, ללא הרשמה ציבורית, `email_password` בלבד, ללא social logins, ללא גישה תפעולית אנונימית, מיפוי מפורש ע״י מנהל, והיערכות עתידית ל־MFA למשתמשים פריווילגיים (`admin`, `manager` — דורש תוכנית בתשלום ב־Production).
+  - מדריך הגדרה מלא לבעל המוצר תחת `docs/auth/clerk-setup.md`.
+- **הגנת CSRF, ריענון אטומי, RBAC ויומן ביקורת:** נשמרו במלואם מ־Milestone 1.6/1.7; בדיקת ההשחרה (redaction) ב־`auditRepository.ts` הורחבה גם ל־`sk_test_`/`sk_live_`/`whsec_`, מחרוזות JWT ומפתחות Clerk.
+- **CI מקומי/PR:** `.github/workflows/ci.yml` לקריאה בלבד (`permissions: contents: read`) עבור PR ל־`main`, ללא פריסה או סודות.
 
 ### מאומת בבדיקות אוטומטיות מקומיות
-- `tests/unit/backendFoundation.test.ts`, `tests/unit/backendHardening.test.ts` ו־`tests/unit/authFoundation.test.ts` (SQLite בזיכרון עם שתי המיגרציות האמיתיות מ־`drizzle/` ואכיפת `PRAGMA foreign_keys = ON`): ריענון אטומי ומרוצים מקבילים, שמירת תפוגה מוחלטת, CSRF קשור למושב, מטריצת 4×8 הרשאות מהמסד בלבד, בידוד יחידות ודחיות מבוקרות, עימוד מעבר ל־100, חיפוש QR מעבר ל־25, ותווים מילוליים; וכן מחזור חיי אימות מלא, רוטציה, `logout`, ביטול בהשבתה/העברת יחידה/שינוי תפקיד, חסימת ספק הבדיקה בייצור ואי־חשיפת סודות.
-- תרגול שחזור SQLite מקומי מבודד דרך `bun run check:recovery` (`node scripts/check-local-recovery.mjs`).
+- `tests/unit/backendFoundation.test.ts`, `tests/unit/backendHardening.test.ts`, `tests/unit/authFoundation.test.ts` ו־`tests/unit/clerkIntegration.test.ts` (SQLite בזיכרון עם כל שלוש המיגרציות האמיתיות מ־`drizzle/` ואכיפת `PRAGMA foreign_keys = ON`):
+  - אימות קריפטוגרפי RS256 אמיתי דרך `@clerk/backend`, דחיית חתימה/אלגוריתם/`iss`/`azp`/`exp`/`nbf`/`sub`/`sid`/`sts=pending`, מניעת התנגשות `sub` בין ספקים/מופעים, חסימת קישור אוטומטי לפי אימייל, מיפוי/ביטול מפורשים ע״י `admin`, חסימת שחזור שקט לאחר logout/ביטול/שינוי תפקיד/העברת יחידה/סנכרון ספק, אי־זמינות ספק (`503`), השחרת סודות, מצב `demo` כברירת מחדל וכישלון סגור, ושדרוג מיגרציה `0001 → 0002`.
+- תרגול שחזור SQLite מקומי מבודד דרך `bun run check:recovery` (`node scripts/check-local-recovery.mjs`, מאמת כעת את `0000`, `0001` ו־`0002`).
 
 ### ניתוח מפתח זר מורכב ב־`sessions` מול `users` (החלטה פתוחה)
 בסכמה הנוכחית (`server/db/schema.ts`), הטבלה `sessions` מחזיקה שני מפתחות זרים נפרדים: `user_id → users.user_id` (`ON DELETE CASCADE`) ו־`unit_id → units.unit_id` (`ON DELETE RESTRICT`), לצד בדיקת זמן ריצה מחמירה ואימות אטומי ב־`D1SessionResolver`. בהעברת משתמש (`reassignUserUnit`), כל המושבים הפעילים מבוטלים אטומית ב־`db.batch` בעוד שורות `sessions.unit_id` ההיסטוריות נשמרות שלמות.
@@ -133,9 +141,12 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 **מצב:** הסכמה הקיימת נשמרת; נדרש אישור בעל המוצר שמדיניות ביטול־אטומי־בשירות היא הפתרון הקבוע.
 
 ### תרגול שחזור מקומי
-הריצו `bun run check:recovery` עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה ומשחזר לקובץ זמני נפרד. הקבצים הזמניים נמחקים בסיום. התרגול אינו מתחבר ל־Cloudflare ואינו בודק שחזור D1 מרוחק או R2.
+הריצו `bun run check:recovery` עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה (`0000`, `0001`, `0002`) ומשחזר לקובץ זמני נפרד, כולל אימות אילוצי הייחודיות והמפתחות הזרים ב־`user_identities`. התרגול אינו מתחבר ל־Cloudflare ואינו בודק שחזור D1 מרוחק או R2.
 
-### דרישות להמשך שלב 3 (ממתין לתשתית מרוחקת ולהחלטות בעל מוצר)
-- **תשתית staging/production:** הקמת סביבת בדיקות/D1/R2 מאושרות, סודות מנוהלים מחוץ למאגר, מיגרציות מרוחקות, תרגול גיבוי ושחזור מבודד עם מדידת זמן ובדיקת הרשאות לאחר שחזור, חשיפת נתיבי `login`/`logout`/`me` מאומתים והגבלת קצב (rate limiting) לפני חיבור API לייצור.
-- **החלטות בעל מוצר:** בחירת ספק זהות ארגוני (SSO/OIDC/SAML או מקומי) ומדיניות מיפוי `identity_subject`, אישור מדיניות ביטול מושבים בהעברת יחידה (`sessions`/`users`), משך תפוגת מושב מוחלטת/חוסר פעילות לייצור, אימות `wrangler.jsonc` (`"name": "electrocore"`), סגירת פער נתוני המקור (החלטה 6 / `ELV-MAIN`), ואישור חזותי של מסכים מלאים (`visual-review/approved/`).
+### דרישות להמשך שלב 3 (ממתין לבעל המוצר ולתשתית מרוחקת)
+- **הגדרת Clerk Development instance:** יצירת אפליקציה חינמית ע״י בעל המוצר לפי `docs/auth/clerk-setup.md` וביצוע אימות חי מלא (לא סינתטי).
+- **שילוב UI והתקנת `@clerk/react`:** ממתין לאישור עיצוב מסך התחברות (לא בוצע עיצוב מחדש ב־Milestone 1.8).
+- **Webhooks & Rate Limiting:** חשיפת נתיב webhook מאומת Svix (`verifyWebhook`) והגבלת קצב לפני חיבור API לייצור.
+- **תשתית staging/production:** הקמת סביבת בדיקות/D1/R2 מאושרות, סודות מנוהלים מחוץ למאגר, מיגרציות מרוחקות, תרגול גיבוי ושחזור מבודד עם מדידת זמן ובדיקת הרשאות לאחר שחזור.
+- **החלטות בעל מוצר:** אישור מדיניות ביטול מושבים בהעברת יחידה, משך תפוגת מושב מוחלטת/חוסר פעילות לייצור, החלטה עסקית על MFA בתשלום ב־Production, אימות `wrangler.jsonc` (`"name": "electrocore"`), סגירת פער נתוני המקור (החלטה 6 / `ELV-MAIN`), ואישור חזותי של מסכים מלאים (`visual-review/approved/`).
 - **שלבים מתקדמים:** ייבוא נתוני מקור מותאמים (שלב 4) ומצב offline מבוקר לקריאה בלבד (שלב 6).

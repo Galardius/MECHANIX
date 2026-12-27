@@ -77,6 +77,39 @@ export const users = sqliteTable(
   ],
 );
 
+/**
+ * Provider-scoped external identity mappings (multi-IdP ready: Clerk, future corporate OIDC/SAML).
+ * Prevents cross-provider/cross-instance subject collisions and forbids automatic email linking.
+ * Each mapping must be explicitly provisioned by an authorized administrator.
+ */
+export const userIdentities = sqliteTable(
+  'user_identities',
+  {
+    identityId: text('identity_id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.userId, {onDelete: 'cascade'}),
+    providerId: text('provider_id').notNull(),
+    /** Normalized issuer URL (trimmed, no trailing slash) */
+    issuer: text('issuer').notNull(),
+    /** Provider-scoped subject (`sub` claim) */
+    subject: text('subject').notNull(),
+    mappedByUserId: text('mapped_by_user_id').references(() => users.userId, {onDelete: 'set null'}),
+    isActive: integer('is_active', {mode: 'boolean'}).notNull().default(true),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('user_identities_issuer_subject_unique').on(table.issuer, table.subject),
+    uniqueIndex('user_identities_provider_issuer_subject_unique').on(
+      table.providerId,
+      table.issuer,
+      table.subject,
+    ),
+    index('user_identities_user_idx').on(table.userId),
+  ],
+);
+
 export const sessions = sqliteTable(
   'sessions',
   {
@@ -90,6 +123,12 @@ export const sessions = sqliteTable(
     /** SHA-256 hex hash of opaque session token; raw token is never stored in DB */
     tokenHash: text('token_hash').notNull(),
     csrfTokenHash: text('csrf_token_hash').notNull(),
+    /** Optional provider metadata used for synchronization and anti-replay after revocation */
+    identityProviderId: text('identity_provider_id'),
+    identityIssuer: text('identity_issuer'),
+    /** SHA-256 hex hash of `${issuer}\0${providerSessionId}`; never stores raw IdP tokens */
+    providerSessionHash: text('provider_session_hash'),
+    revocationReason: text('revocation_reason'),
     expiresAt: text('expires_at').notNull(),
     idleExpiresAt: text('idle_expires_at').notNull(),
     revokedAt: text('revoked_at'),
@@ -100,6 +139,7 @@ export const sessions = sqliteTable(
     uniqueIndex('sessions_token_hash_unique').on(table.tokenHash),
     index('sessions_user_idx').on(table.userId),
     index('sessions_expires_idx').on(table.expiresAt),
+    index('sessions_provider_session_idx').on(table.providerSessionHash),
   ],
 );
 

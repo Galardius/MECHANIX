@@ -161,10 +161,39 @@ describe('Milestone 1.7 — Provider-Independent Authentication Foundation', () 
           roleLabels[role],
           null,
           null,
-          `idp-sub-${role}`,
+          null,
           nowIso,
           nowIso,
         );
+    }
+
+    for (const role of ALL_ROLES) {
+      sqlite
+        .prepare('INSERT INTO user_identities VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)')
+        .run(
+          `id-synth-${role}`,
+          `u-${role}`,
+          'test-synthetic',
+          'https://test-idp.mechanix.local',
+          `idp-sub-${role}`,
+          'u-admin',
+          nowIso,
+          nowIso,
+        );
+      if (role === 'technician') {
+        sqlite
+          .prepare('INSERT INTO user_identities VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)')
+          .run(
+            'id-oidc-stub-tech',
+            `u-${role}`,
+            'oidc-stub',
+            'https://oidc-stub.mechanix.local',
+            `idp-sub-${role}`,
+            'u-admin',
+            nowIso,
+            nowIso,
+          );
+      }
     }
 
     provider = createTestIdentityProvider({
@@ -261,11 +290,18 @@ describe('Milestone 1.7 — Provider-Independent Authentication Foundation', () 
 
     const oidcStub: IdentityProvider = {
       providerId: 'oidc-stub',
+      issuer: 'https://oidc-stub.mechanix.local',
       kind: 'oidc',
       verifyCredentials: async () => ({ok: false, reason: 'invalid_credentials'}),
       authenticate: async (req) =>
         req.assertion === 'valid-oidc-code'
-          ? {ok: true, identitySubject: 'idp-sub-technician', username: 'user_technician', providerId: 'oidc-stub'}
+          ? {
+              ok: true,
+              identitySubject: 'idp-sub-technician',
+              username: 'user_technician',
+              providerId: 'oidc-stub',
+              issuer: 'https://oidc-stub.mechanix.local',
+            }
           : {ok: false, reason: 'invalid_credentials'},
     };
 

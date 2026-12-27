@@ -1,4 +1,5 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
+import {useMediaQuery} from '@/hooks/useMediaQuery';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ThemePalette = 'mechanix-blue' | 'ice-blue' | 'graphite' | 'neutral';
@@ -158,13 +159,6 @@ function writeStoredPayload(payload: StoredUiPrefsPayload): void {
   }
 }
 
-function getSystemDarkPreference(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
 export interface ThemeContextValue {
   readonly activeUserId: string;
   readonly preferences: UserAppearancePreferences;
@@ -192,7 +186,7 @@ export function ThemeProvider({
   const [payload, setPayload] = useState<StoredUiPrefsPayload>(() =>
     readStoredPayload(defaultUserId),
   );
-  const [systemDark, setSystemDark] = useState<boolean>(() => getSystemDarkPreference());
+  const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
 
   const activeUserId = payload.currentUserId;
   const preferences = useMemo(
@@ -212,18 +206,6 @@ export function ThemeProvider({
     root.setAttribute('data-text-size', preferences.textSize);
     root.setAttribute('data-reduced-motion', preferences.reducedMotion ? 'true' : 'false');
   }, [resolvedDark, preferences]);
-
-  // Listen to OS dark mode changes when mode === 'system'
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    setSystemDark(mq.matches);
-    mq.addEventListener('change', handleChange);
-    return () => mq.removeEventListener('change', handleChange);
-  }, []);
 
   // Cross-tab synchronization on mechanix_2_ui_prefs_v1 only
   useEffect(() => {

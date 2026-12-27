@@ -55,5 +55,4 @@ export const ROUTE_BREADCRUMBS: Record<string, RouteBreadcrumbConfig> = {
   '/notifications': {label: 'התראות', parent: '/'},
   '/profile': {label: 'פרופיל אישי', parent: '/'},
   '/login': {label: 'כניסה למערכת'},
-  '/dev/design-system': {label: 'קטלוג רכיבים (פיתוח)', parent: '/'},
 };

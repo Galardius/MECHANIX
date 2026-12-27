@@ -70,6 +70,13 @@ function buildBreadcrumbs(
     ];
   }
 
+  if (import.meta.env.DEV && pathname === '/dev/design-system') {
+    return [
+      {label: 'דף הבית', to: '/', isHome: true},
+      {label: 'קטלוג רכיבים (פיתוח)', to: '/dev/design-system'},
+    ];
+  }
+
   const current = ROUTE_BREADCRUMBS[pathname];
   if (!current) {
     return [{label: 'דף הבית', to: '/', isHome: true}];

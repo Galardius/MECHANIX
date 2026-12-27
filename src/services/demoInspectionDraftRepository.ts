@@ -1,3 +1,4 @@
+import {getNow} from '@shared/domain/clock';
 import type {InspectionItemAnswer} from '@shared/domain/inspectionRules';
 
 /**
@@ -130,7 +131,7 @@ export function createDemoInspectionDraftRepository(
           note: item.note,
         })),
         generalNotes: input.generalNotes,
-        savedAtIso: new Date().toISOString(),
+        savedAtIso: getNow().toISOString(),
       };
 
       const nextMap: Record<string, InspectionDraftSnapshot> = {

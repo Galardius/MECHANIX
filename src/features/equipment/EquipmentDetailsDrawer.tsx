@@ -1,4 +1,3 @@
-import * as React from 'react';
 import {Link, useNavigate} from '@tanstack/react-router';
 import {ClipboardCheck, ExternalLink, Info, Layers} from 'lucide-react';
 import {formatDisplayDate} from '@shared/domain/clock';
@@ -21,6 +20,8 @@ import {
   FrequencyBadge,
   TechCode,
 } from '@/components/common/StatusIndicators';
+
+import {useMediaQuery} from '@/hooks/useMediaQuery';
 
 export interface EquipmentDetailsDrawerProps {
   readonly equipment: EquipmentRecord | null;
@@ -63,16 +64,7 @@ export function EquipmentDetailsDrawer({
   returnSearch,
 }: EquipmentDetailsDrawerProps) {
   const navigate = useNavigate();
-  const [isMobile, setIsMobile] = React.useState(false);
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 767.98px)');
-    const update = () => setIsMobile(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
+  const isMobile = useMediaQuery('(max-width: 767.98px)');
 
   if (!equipment) {
     return null;

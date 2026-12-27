@@ -1,0 +1,113 @@
+# ARCHITECTURE_AND_DATA.md — ארכיטקטורה, גבולות מודולים ומודל נתונים
+
+מסמך זה מבחין באופן ברור בין **המימוש הנוכחי (Milestone 1.4 — הדגמה מודולרית בצד לקוח)** לבין **ארכיטקטורת היעד העתידית (שלב 3 ואילך)**.
+
+---
+
+## 1. ארכיטקטורה מודולרית נוכחית (Modular Monolith — Frontend)
+
+```text
+src/routes/router.tsx        (TanStack Router — Dashboard eager, secondary routes lazy)
+        │
+        ▼
+src/layouts/AppShell.tsx     (מעטפת RTL, סרגל צד, כותרת, ניווט תחתון, סורק QR)
+        │
+        ▼
+src/features/*               (מודולים לפי תחום: auth, dashboard, equipment, inspections,
+        │                     notifications, settings, ו-dev במצב פיתוח בלבד)
+        ▼
+src/components/*             (ui/, common/, feedback/, forms/, navigation/, tables/)
+src/hooks/*                  (useDemoData, useMediaQuery)
+        │
+        ▼
+src/services/*               (חוזה MechanixDataService + יישום הדגמה demoRepository
+        │                     + demoInspectionDraftRepository מבודד)
+        ▼
+shared/*                     (דומיין טהור ללא תלות ב-React/DOM/Vite:
+                              clock, permissions, inspectionRules, equipmentCatalog,
+                              sourceAudit, constants, schemas, types)
+```
+
+### גבולות אחריות (Feature Boundaries)
+- **`src/app/providers/`**: `AppProviders` (QueryClient, TooltipProvider, Toaster, DirectionProvider) ו־`ThemeProvider` (העדפות מראה לפי משתמש).
+- **`src/components/ui/`**: רכיבי shadcn/ui מקומיים מעל Radix primitives — ללא לוגיקה עסקית או הרשאות.
+- **`src/components/common|forms|tables|navigation|feedback/`**: מבני פריסה ו־UX משותפים (`PageContainer`, `PageHeader`, `PageToolbar`, `PageSection`, `ActionBar`, `DialogLayout`, `FormLayout`, `DataTable`, `LoadingState`, `EmptyState`, `ErrorState`, `StatusIndicators`).
+- **`src/features/`**: כל מודול אחראי למסכים ולזרימות שלו בלבד. אין ייבוא פנימי שרירותי של קומפוננטות עסקיות ממודול אחר (למעט `AppearanceControls` המשותף למגירת המראה בכותרת ולעמוד `/settings/appearance`).
+- **`src/features/dev/DesignSystemPreviewPage.tsx`**: נטען אך ורק תחת `import.meta.env.DEV` ומוסר לחלוטין מ־`dist/`.
+- **`src/services/`**: שכבת הגישה לנתונים מוגדרת דרך הממשק `MechanixDataService` (`src/services/types.ts`). החלפה עתידית ל־API אמיתי תיעשה דרך מימוש נוסף של הממשק ללא שינוי רכיבי UI.
+- **`shared/`**: קוד טהור המתאים לשימוש חוזר עתידי בשרת (`Cloudflare Workers`). אין להכניס לשם `import.meta.env` או APIs של דפדפן.
+
+---
+
+## 2. שעון מערכת מרכזי (`shared/domain/clock.ts`)
+
+- אזור זמן קבוע: **`Asia/Jerusalem`** (`APP_TIMEZONE`).
+- תומך בהזרקת שעון דטרמיניסטי (`setClockProvider`) לבדיקות יחידה/רכיבים.
+- פונקציות עיקריות: `getNow`, `getTodayIso`, `getCurrentYear`, `isValidIsoDate`, `diffDaysIso`, `addCalendarMonthsIso`, `addCalendarDaysIso`, `formatDisplayDate`, `getRelativeDueLabel`.
+- כל שמירת חותמת זמן (כולל `demoInspectionDraftRepository.ts`) חייבת לעבור דרך `getNow()`.
+
+---
+
+## 3. בידוד אחסון מקומי (`localStorage`)
+
+| מפתח | בעלות | תוכן | הערה |
+| --- | --- | --- | --- |
+| `mechanix_2_ui_prefs_v1` | `ThemeProvider` + `index.html` | `currentUserId`, `theme`, `byUser[id]` (`mode`, `palette`, `density`, `textSize`, `sidebarCollapsed`, `reducedMotion`) | מסונכרן בין לשוניות (`storage` event); לעולם אינו מכיל נתונים עסקיים |
+| `mechanix_2_demo_inspection_drafts_v1` | `demoInspectionDraftRepository` | מפת טיוטות לפי `userId::templateId::eqId` (`items`, `generalNotes`, `inspectionDate`, `technicianName`, `savedAtIso`) | **אינו שומר חתימה**; שחזור טיוטה תמיד מתחיל לא חתום |
+
+---
+
+## 4. נתוני הדגמה (Demo Fixtures) וקשרי ישויות
+
+- **מימוש נוכחי:** `src/services/demoFixtures.ts` מספק נתונים סינתטיים ומבודדים בלבד. אין נתוני ייצור או פרטים אישיים במאגר.
+- **קטלוג ההדגמה:** מציג **11 רשומות** המייצגות **16 יחידות פיזיות** (למשל `DEMO-GRP-01` מייצג קבוצה של 6 שוטפי סירים). מפתחות ה־`familyKey` ו־`locationKey` (`shared/domain/equipmentCatalog.ts`) הם מפתחות תצוגה וסינון בלבד — הם אינם מחליפים מזהי מקור.
+- **פרמטרי URL בקטלוג הציוד (`equipmentSearch` ב־`shared/schemas/equipment.ts`):** `tab`, `q`, `category`, `family`, `location`, `status` — נשמרים ומאופשרים לשיתוף וניווט Back/Forward.
+
+### ישויות עיקריות (`shared/types/domain.ts`)
+- `DemoUser` (`userId`, `username`, `fullName`, `role`, `unit`, `email`, `phone`)
+- `EquipmentRecord` (`eqId`, `name`, `family`, `category`, `status`, `location`, `serialNumber?`, `qrCode?`, `quantity?`, `recordType?`, `schedulesSummary?`)
+- `InspectionTemplate` (`templateId`, `model`, `items[]` עם `isMandatory`, `isCritical`, `requireNaJustification`)
+- `OperationalTask` (`taskId`, `title`, `dueIso`, `status`, `eqId?`, `frequency?`, `isExternalVendor?`)
+- `OperationalAlert` (`alertId`, `severity`, `title`, `detail`, `targetRoute`, `createdIso`, `unread`)
+- `UpcomingInspectionPreview`, `ContactPreview`, `KnowledgeDocPreview`, `GlobalSearchResultGroup`
+
+---
+
+## 5. כללי דומיין מאושרים (`shared/domain/`)
+
+| קובץ | אחריות עסקית |
+| --- | --- |
+| `permissions.ts` | מטריצת RBAC ל־4 תפקידים (`viewer`, `technician`, `manager`, `admin`) ו־8 פעולות (`view_portal`, `execute_inspection`, `report_corrective_action`, `approve_corrective_closure`, `return_from_maintenance`, `return_from_down`, `manage_users_and_base_data`, `verify_vendor_certificate`) |
+| `inspectionRules.ts` | בדיקת השלמת ביקורת (`evaluateInspectionCompletion`): חסימת כל־NA, אכיפת סעיפי חובה/קריטיים ונימוק NA מהתבנית, הבחנה בין `passed` ל־`passed_with_issues` (`בוצעה עם ליקויים`), והרשאת החזרה לשירות (`canAuthorizeReturnToService`) |
+| `equipmentCatalog.ts` | קיבוץ משפחות ומיקומים (`catalogSummary`), ספירת רשומות מול יחידות פיזיות, חיפוש ו־QR lookup מחמיר (`lookupCode`) ללא fallback שקט |
+| `sourceAudit.ts` | ולידציית קריאה בלבד של נתוני מקור (`scripts/audit-equipment.ts`) לזיהוי כפילויות מזהים/QR וקישורים שבורים |
+
+### מזהים קיימים והתנהגות חובה
+- `passed_with_issues` מוצגת כ־**`בוצעה עם ליקויים`** לצד סטטוס חתימה **`חתום ומתויק`**.
+- חתימה על ביקורת דורשת פעולה מפורשת ואינה מופקת אוטומטית משם הטכנאי.
+- עריכת כל שדה רלוונטי לאחר חתימה מבטלת מיידית את מצב החתימה (ממומש באמצעות `form.subscribe` ב־`InspectionPreviewPage.tsx`).
+- מעבר ציוד/תבנית/URL או שחזור טיוטה עם שינויים שלא נשמרו מפעיל חלון אישור מפורש.
+
+---
+
+## 6. ממצאי התאמת נתוני ציוד (לקריאה בלבד)
+
+פירוט מלא נמצא ב־`docs/data/equipment-reconciliation.md`. ממצאים מחייבים לשימור:
+
+- **מקור היסטורי שנבדק:** 25 רשומות ציוד, 18 מחלקות, 28 תזמונים — ללא שגיאות קישור.
+- **23 רשומות** עם תזמון אחד לפחות; **5 מהן** כוללות שני תזמונים כל אחת — מודל עתידי **חייב לתמוך בריבוי תזמונים לציוד**.
+- **`AC-DN-01` ו־`AC-DN-02`** אינם מתוזמנים.
+- **הפער לגבי 13 פריטים לא מתוזמנים** (החלטה 6 בהיסטוריה) **נשאר פתוח** — אין להוסיף או להשלים תזמונים על סמך הנחות.
+- **`sch-25` → `ELV-MAIN` → תבנית `hoists`** מחייב בדיקה מקצועית לפני שימוש תפעולי; אין להציג `hoists` כתבנית מעליות מאושרת.
+- מבנה המקור אינו כולל שדות אחידים לסוג רשומה ולכמות פיזית — נדרש מיפוי מאושר לפני ייבוא.
+
+---
+
+## 7. ארכיטקטורה עתידית (שלב 3 ואילך — טרם מומשה)
+
+- **Backend:** Cloudflare Workers + Hono (`/api/v1/*`)
+- **Database / ORM:** Cloudflare D1 + Drizzle ORM (**סכמת מסד הנתונים טרם אושרה ואין להנפיק סכמה סופית לפני שלב 3**)
+- **Object Storage:** Cloudflare R2 לקבצים פרטיים (בדיקת סוג, גודל ותוכן לפני הנגשה)
+- **אבטחה וזהות:** אימות אמיתי (סיסמאות מגובבות/ספק זהות ארגוני), מושבים בצד שרת (`HttpOnly`, `Secure`, `SameSite`), הגנת CSRF, אכיפת RBAC ובידוד יחידה **בכל** endpoint, יומן ביקורת (Audit Log) בלתי ניתן לעריכה.
+- **אמינות והתאוששות:** גיבוי יומי ולפני מיגרציה (נתונים + יומן + קבצי R2 + מניפסט), בדיקות שחזור בסביבה מבודדת, וכשל שרת שאינו עובר לכתיבה מקומית שקטה.
+- **נתונים ועבודה לא מקוונת:** ייבוא/ייצוא מבוקר עם תצוגת הפרשים ואישור מפורש; נעילה אופטימית למניעת דריסת עריכות מקבילות; מצב offline מוגבל לקריאה שאושרה בלבד במכשירים משותפים.

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import {useNavigate, useSearch} from '@tanstack/react-router';
 import {Controller, useForm, useWatch} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -115,7 +116,7 @@ export function InspectionPreviewPage() {
   const [signedSnapshot, setSignedSnapshot] = React.useState<string | null>(null);
   const [lastSavedSnapshot, setLastSavedSnapshot] = React.useState<string | null>(null);
   const [pendingTransition, setPendingTransition] = React.useState<PendingTransition | null>(null);
-  const [lastSyncedUrlEqId, setLastSyncedUrlEqId] = React.useState<string>('');
+  const lastSyncedUrlEqIdRef = React.useRef<string>('');
 
   const savedDrafts = React.useMemo(() => {
     void draftRevision;
@@ -233,42 +234,35 @@ export function InspectionPreviewPage() {
   }, [activeTemplate, form]);
 
   const watchedEqId = useWatch({control: form.control, name: 'eqId'});
-  const watchedInspectionDate = useWatch({control: form.control, name: 'inspectionDate'});
-  const watchedTechnicianName = useWatch({control: form.control, name: 'technicianName'});
   const watchedItems = useWatch({control: form.control, name: 'items'});
   const watchedGeneralNotes = useWatch({control: form.control, name: 'generalNotes'});
   const watchedSignature = useWatch({control: form.control, name: 'signatureName'}) ?? '';
 
-  // Invalidate prior demonstration signature if any relevant field changes after signing
+  // Invalidate prior demonstration signature when any relevant field changes after signing
   React.useEffect(() => {
     if (!completedRecord || !signedSnapshot) return;
-    const currentSnapshot = JSON.stringify({
-      eqId: watchedEqId ?? '',
-      inspectionDate: watchedInspectionDate ?? '',
-      technicianName: watchedTechnicianName ?? '',
-      signatureName: (watchedSignature ?? '').trim(),
-      generalNotes: watchedGeneralNotes ?? '',
-      items: (activeTemplate?.items ?? []).map((item, idx) => ({
-        index: item.index,
-        value: watchedItems?.[idx]?.value ?? '',
-        note: watchedItems?.[idx]?.note ?? '',
-      })),
+    const unsubscribe = form.subscribe({
+      formState: {values: true},
+      callback: ({values}) => {
+        const currentSnapshot = JSON.stringify({
+          eqId: values.eqId ?? '',
+          inspectionDate: values.inspectionDate ?? '',
+          technicianName: values.technicianName ?? '',
+          signatureName: (values.signatureName ?? '').trim(),
+          generalNotes: values.generalNotes ?? '',
+          items: (activeTemplate?.items ?? []).map((item, idx) => ({
+            index: item.index,
+            value: values.items?.[idx]?.value ?? '',
+            note: values.items?.[idx]?.note ?? '',
+          })),
+        });
+        if (currentSnapshot !== signedSnapshot) {
+          invalidateSignatureIfNeeded();
+        }
+      },
     });
-    if (currentSnapshot !== signedSnapshot) {
-      invalidateSignatureIfNeeded();
-    }
-  }, [
-    completedRecord,
-    signedSnapshot,
-    watchedEqId,
-    watchedInspectionDate,
-    watchedTechnicianName,
-    watchedSignature,
-    watchedGeneralNotes,
-    watchedItems,
-    activeTemplate,
-    invalidateSignatureIfNeeded,
-  ]);
+    return () => unsubscribe();
+  }, [completedRecord, signedSnapshot, form, activeTemplate, invalidateSignatureIfNeeded]);
 
   const selectedEquipment = React.useMemo(
     () => equipmentList.find((e) => e.eqId === watchedEqId) ?? null,
@@ -325,7 +319,7 @@ export function InspectionPreviewPage() {
 
   const syncUrlEqId = React.useCallback(
     (nextEqId: string, replace = false) => {
-      setLastSyncedUrlEqId(nextEqId);
+      lastSyncedUrlEqIdRef.current = nextEqId;
       void navigate({
         to: '/inspections',
         search: nextEqId ? {eqId: nextEqId} : {},
@@ -345,7 +339,7 @@ export function InspectionPreviewPage() {
 
       if (transition.type === 'url-equipment') {
         clearFormForTarget(transition.nextEqId, selectedTemplateId);
-        setLastSyncedUrlEqId(transition.nextEqId);
+        lastSyncedUrlEqIdRef.current = transition.nextEqId;
         return;
       }
 
@@ -390,7 +384,7 @@ export function InspectionPreviewPage() {
         if (draft.eqId !== search.eqId) {
           syncUrlEqId(draft.eqId, false);
         } else {
-          setLastSyncedUrlEqId(draft.eqId);
+          lastSyncedUrlEqIdRef.current = draft.eqId;
         }
         toast.success('טיוטת ההדגמה שוחזרה. החתימה נשארת לא חתומה עד לאישור מפורש.');
       }
@@ -433,21 +427,29 @@ export function InspectionPreviewPage() {
 
   // Sync URL-driven eqId changes (direct navigation / back / forward) through the exact same transition guard
   React.useEffect(() => {
-    if (defaultEqId === lastSyncedUrlEqId) return;
+    if (defaultEqId === lastSyncedUrlEqIdRef.current) return;
     const currentEqId = form.getValues('eqId');
     if (!currentEqId) {
       if (defaultEqId) {
         form.setValue('eqId', defaultEqId);
       }
-      setLastSyncedUrlEqId(defaultEqId);
+      lastSyncedUrlEqIdRef.current = defaultEqId;
       return;
     }
     if (currentEqId !== defaultEqId) {
-      requestTransition({type: 'url-equipment', nextEqId: defaultEqId});
-      return;
+      // External URL navigation (back/forward or deep link): run guarded transition cleanly outside synchronous effect commit.
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) {
+          requestTransition({type: 'url-equipment', nextEqId: defaultEqId});
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-    setLastSyncedUrlEqId(defaultEqId);
-  }, [defaultEqId, lastSyncedUrlEqId, form, requestTransition]);
+    lastSyncedUrlEqIdRef.current = defaultEqId;
+  }, [defaultEqId, form, requestTransition]);
 
   const handleSelectTemplate = (nextTemplateId: string) => {
     requestTransition({type: 'template', nextTemplateId});
@@ -875,28 +877,26 @@ export function InspectionPreviewPage() {
                         </div>
                       </div>
 
-                      <div
-                        role="radiogroup"
+                      <RadioGroupPrimitive.Root
+                        value={selectedVal}
+                        onValueChange={(nextValue) => {
+                          form.setValue(`items.${idx}.index`, item.index, {
+                            shouldDirty: false,
+                          });
+                          form.setValue(`items.${idx}.value`, nextValue as InspectionItemValue, {
+                            shouldDirty: true,
+                          });
+                          markFormEdited();
+                        }}
                         aria-label={`תוצאת ${item.label}`}
                         className="inline-flex shrink-0 flex-wrap items-center gap-1.5"
                       >
                         {ITEM_CHOICES.map((choice) => {
                           const isSelected = selectedVal === choice.value;
                           return (
-                            <button
+                            <RadioGroupPrimitive.Item
                               key={choice.value}
-                              type="button"
-                              role="radio"
-                              aria-checked={isSelected}
-                              onClick={() => {
-                                form.setValue(`items.${idx}.index`, item.index, {
-                                  shouldDirty: false,
-                                });
-                                form.setValue(`items.${idx}.value`, choice.value, {
-                                  shouldDirty: true,
-                                });
-                                markFormEdited();
-                              }}
+                              value={choice.value}
                               className={cn(
                                 'min-h-[var(--control-h-sm)] rounded-[var(--radius-btn-sm)] border px-3 text-[length:var(--fs-secondary)] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring',
                                 isSelected
@@ -905,10 +905,10 @@ export function InspectionPreviewPage() {
                               )}
                             >
                               {choice.label}
-                            </button>
+                            </RadioGroupPrimitive.Item>
                           );
                         })}
-                      </div>
+                      </RadioGroupPrimitive.Root>
                     </div>
 
                     <div>

@@ -30,6 +30,7 @@ import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
 import {Alert} from '@/components/ui/alert';
 import {EmptyState} from '@/components/feedback/EmptyState';
+import {ErrorState} from '@/components/feedback/ErrorState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {cn} from '@/lib/utils';
 
@@ -39,8 +40,18 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [taskRange, setTaskRange] = React.useState<TaskTimeRange>('today');
 
-  const {data: tasks, isLoading: tasksLoading} = useTasksByRange(taskRange);
-  const {data: upcoming, isLoading: upcomingLoading} = useUpcomingInspections();
+  const {
+    data: tasks,
+    isLoading: tasksLoading,
+    isError: tasksError,
+    refetch: refetchTasks,
+  } = useTasksByRange(taskRange);
+  const {
+    data: upcoming,
+    isLoading: upcomingLoading,
+    isError: upcomingError,
+    refetch: refetchUpcoming,
+  } = useUpcomingInspections();
   const {data: alerts} = useOperationalAlerts();
 
   const openQrScanner = () => {
@@ -146,6 +157,8 @@ export function DashboardPage() {
           <CardContent className="p-0">
             {tasksLoading ? (
               <LoadingState rows={3} />
+            ) : tasksError ? (
+              <ErrorState title="טעינת המשימות נכשלה" onRetry={() => void refetchTasks()} />
             ) : !tasks || tasks.length === 0 ? (
               <EmptyState
                 compact
@@ -245,6 +258,11 @@ export function DashboardPage() {
           <CardContent className="p-0">
             {upcomingLoading ? (
               <LoadingState rows={3} />
+            ) : upcomingError ? (
+              <ErrorState
+                title="טעינת הביקורות הקרובות נכשלה"
+                onRetry={() => void refetchUpcoming()}
+              />
             ) : !upcoming || upcoming.length === 0 ? (
               <EmptyState
                 compact

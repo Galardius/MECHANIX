@@ -14,14 +14,43 @@ import {EmptyState} from '@/components/feedback/EmptyState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {Button} from '@/components/ui/button';
 import {DashboardPage} from '@/features/dashboard/DashboardPage';
-import {EquipmentPage} from '@/features/equipment/EquipmentPage';
-import {EquipmentDetailPage} from '@/features/equipment/EquipmentDetailPage';
-import {InspectionPreviewPage} from '@/features/inspections/InspectionPreviewPage';
-import {SettingsPage} from '@/features/settings/SettingsPage';
-import {AppearanceSettingsPage} from '@/features/settings/AppearanceSettingsPage';
-import {NotificationsPage} from '@/features/notifications/NotificationsPage';
-import {ProfilePage} from '@/features/settings/ProfilePage';
-import {LoginPage} from '@/features/auth/LoginPage';
+
+const LazyEquipmentPage = React.lazy(() =>
+  import('@/features/equipment/EquipmentPage').then((m) => ({default: m.EquipmentPage})),
+);
+const LazyEquipmentDetailPage = React.lazy(() =>
+  import('@/features/equipment/EquipmentDetailPage').then((m) => ({
+    default: m.EquipmentDetailPage,
+  })),
+);
+const LazyInspectionPreviewPage = React.lazy(() =>
+  import('@/features/inspections/InspectionPreviewPage').then((m) => ({
+    default: m.InspectionPreviewPage,
+  })),
+);
+const LazySettingsPage = React.lazy(() =>
+  import('@/features/settings/SettingsPage').then((m) => ({default: m.SettingsPage})),
+);
+const LazyAppearanceSettingsPage = React.lazy(() =>
+  import('@/features/settings/AppearanceSettingsPage').then((m) => ({
+    default: m.AppearanceSettingsPage,
+  })),
+);
+const LazyNotificationsPage = React.lazy(() =>
+  import('@/features/notifications/NotificationsPage').then((m) => ({
+    default: m.NotificationsPage,
+  })),
+);
+const LazyProfilePage = React.lazy(() =>
+  import('@/features/settings/ProfilePage').then((m) => ({default: m.ProfilePage})),
+);
+const LazyLoginPage = React.lazy(() =>
+  import('@/features/auth/LoginPage').then((m) => ({default: m.LoginPage})),
+);
+
+function withRouteSuspense(element: React.ReactNode) {
+  return <React.Suspense fallback={<LoadingState rows={4} />}>{element}</React.Suspense>;
+}
 
 // Tree-shaken out of production builds via import.meta.env.DEV guard
 const LazyDesignSystemPreview = import.meta.env.DEV
@@ -74,7 +103,7 @@ const dashboardRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  component: LoginPage,
+  component: () => withRouteSuspense(<LazyLoginPage />),
 });
 
 const maintenanceRoute = createRoute({
@@ -93,7 +122,7 @@ const maintenanceRoute = createRoute({
 const inspectionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/inspections',
-  component: InspectionPreviewPage,
+  component: () => withRouteSuspense(<LazyInspectionPreviewPage />),
 });
 
 const tasksRoute = createRoute({
@@ -112,13 +141,13 @@ const tasksRoute = createRoute({
 const equipmentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/equipment',
-  component: EquipmentPage,
+  component: () => withRouteSuspense(<LazyEquipmentPage />),
 });
 
 const equipmentDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/equipment/$id',
-  component: EquipmentDetailPage,
+  component: () => withRouteSuspense(<LazyEquipmentDetailPage />),
 });
 
 const knowledgeRoute = createRoute({
@@ -163,25 +192,25 @@ const reportsRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  component: SettingsPage,
+  component: () => withRouteSuspense(<LazySettingsPage />),
 });
 
 const appearanceSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings/appearance',
-  component: AppearanceSettingsPage,
+  component: () => withRouteSuspense(<LazyAppearanceSettingsPage />),
 });
 
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notifications',
-  component: NotificationsPage,
+  component: () => withRouteSuspense(<LazyNotificationsPage />),
 });
 
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profile',
-  component: ProfilePage,
+  component: () => withRouteSuspense(<LazyProfilePage />),
 });
 
 const baseRoutes = [
@@ -207,11 +236,7 @@ const devRoutes =
         createRoute({
           getParentRoute: () => rootRoute,
           path: '/dev/design-system',
-          component: () => (
-            <React.Suspense fallback={<LoadingState rows={4} />}>
-              <LazyDesignSystemPreview />
-            </React.Suspense>
-          ),
+          component: () => withRouteSuspense(<LazyDesignSystemPreview />),
         }),
       ]
     : [];

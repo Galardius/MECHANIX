@@ -66,6 +66,7 @@ export function Combobox({
         <button
           id={id}
           type="button"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG searchable combobox with custom rich options (icons/meta); native <select>/<datalist> cannot render it.
           role="combobox"
           aria-expanded={open}
           aria-controls={listboxId}
@@ -94,7 +95,12 @@ export function Combobox({
             className="w-full bg-transparent text-[length:var(--fs-input)] text-foreground outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div id={listboxId} className="max-h-60 overflow-y-auto p-1" role="listbox">
+        <div
+          id={listboxId}
+          className="max-h-60 overflow-y-auto p-1"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG searchable listbox supporting multi-line metadata options.
+          role="listbox"
+        >
           {filtered.length === 0 ? (
             <div className="px-3 py-4 text-center text-[length:var(--fs-secondary)] text-muted-foreground">
               {emptyMessage}
@@ -106,6 +112,7 @@ export function Combobox({
                 <button
                   key={opt.value}
                   type="button"
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG listbox option button containing label, BiDi meta code and check icon.
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => {

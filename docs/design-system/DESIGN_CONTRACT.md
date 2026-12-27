@@ -5,7 +5,7 @@ Hebrew description: **פורטל ניהול ותחזוקת מערכות אלקט
 
 This contract captures the approved Milestone 1.2 implementation decisions for the application shell, design tokens, typography, icons, soft elevation, color palettes, responsive behavior, and governance rules.
 
-> Authoritative project documents remain preserved unmodified under `public/assets/aistudio/`. This file governs day-to-day frontend implementation without overwriting them.
+> Historical AI Studio documents are preserved unmodified under `docs/archive/aistudio/`. This contract aligns with the authoritative root document `DESIGN_TOKENS.md`.
 
 ---
 

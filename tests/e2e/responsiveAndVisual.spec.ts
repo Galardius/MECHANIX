@@ -246,3 +246,58 @@ for (const width of [390, 1366]) {
     await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(width);
   });
 }
+
+test('mobile inspection sticky actions remain unobstructed by fixed bottom nav', async ({page}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/inspections?eqId=AC-OR-01');
+
+  const bottomNav = page.getByRole('navigation', {name: 'ניווט תחתון'});
+  const navBox = await bottomNav.boundingBox();
+  expect(navBox).not.toBeNull();
+
+  const signBtn = page.getByRole('button', {name: /חתימה והשלמת תצוגה/});
+  await signBtn.scrollIntoViewIfNeeded();
+  const signBox = await signBtn.boundingBox();
+  expect(signBox).not.toBeNull();
+  expect(signBox!.y + signBox!.height).toBeLessThanOrEqual(navBox!.y + 2);
+
+  const saveDraftBtn = page.getByRole('button', {name: /שמירת טיוטה/});
+  await saveDraftBtn.scrollIntoViewIfNeeded();
+  const draftBox = await saveDraftBtn.boundingBox();
+  expect(draftBox).not.toBeNull();
+  expect(draftBox!.y + draftBox!.height).toBeLessThanOrEqual(navBox!.y + 2);
+
+  expect(pageErrors, `Uncaught page errors: ${pageErrors.join('; ')}`).toEqual([]);
+  expect(consoleErrors, `Console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+});
+
+test('all 4 palettes in light and dark modes maintain no overflow and pass axe-core', async ({
+  page,
+}) => {
+  const palettes = [/Mechanix Blue/, /Ice Blue/, /Graphite/, /Neutral/];
+  await page.setViewportSize({width: 1440, height: 900});
+  for (const label of palettes) {
+    for (const mode of ['בהיר', 'כהה'] as const) {
+      await page.goto('/settings/appearance');
+      await page.getByRole('radio', {name: label}).click();
+      await page.getByRole('radio', {name: mode}).click();
+      await page.goto('/');
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, `Overflow on / with ${label} ${mode}`).toBe(false);
+      const violations = await runAxe(page);
+      expect(
+        violations,
+        `axe violations on / with ${label} ${mode}: ${JSON.stringify(violations.map((v: {id: string; impact: string}) => ({id: v.id, impact: v.impact})))}`,
+      ).toEqual([]);
+    }
+  }
+});

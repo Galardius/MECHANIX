@@ -35,7 +35,7 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
   const isHomeActive = isRouteActive(pathname, '/');
   const isMaintenanceActive = isRouteActive(pathname, '/maintenance');
   const isInspectionsActive = isRouteActive(pathname, '/inspections');
-  const isDevRouteActive = isRouteActive(pathname, '/dev/design-system');
+  const isDevRouteActive = isDev ? isRouteActive(pathname, '/dev/design-system') : false;
 
   return (
     <>

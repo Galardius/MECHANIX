@@ -96,6 +96,15 @@ export function DataTable<TData extends RowData>({
                       <th
                         key={header.id}
                         scope="col"
+                        aria-sort={
+                          canSort
+                            ? sortDir === 'asc'
+                              ? 'ascending'
+                              : sortDir === 'desc'
+                                ? 'descending'
+                                : 'none'
+                            : undefined
+                        }
                         className={cn(
                           'whitespace-nowrap px-[var(--table-cell-px)] py-2.5 text-start font-semibold',
                           metaClass,

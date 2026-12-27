@@ -2,7 +2,7 @@ import * as React from 'react';
 import {Skeleton} from '@/components/ui/skeleton';
 import {cn} from '@/lib/utils';
 
-export interface LoadingStateProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface LoadingStateProps extends React.HTMLAttributes<HTMLOutputElement> {
   readonly rows?: number;
   readonly label?: string;
 }
@@ -14,11 +14,10 @@ export function LoadingState({
   ...props
 }: LoadingStateProps) {
   return (
-    <div
-      role="status"
+    <output
       aria-live="polite"
       aria-label={label}
-      className={cn('space-y-3 p-[var(--card-padding)]', className)}
+      className={cn('block space-y-3 p-[var(--card-padding)]', className)}
       {...props}
     >
       {Array.from({length: rows}).map((_, idx) => (
@@ -28,6 +27,6 @@ export function LoadingState({
           <Skeleton className="hidden h-9 w-28 sm:block" />
         </div>
       ))}
-    </div>
+    </output>
   );
 }

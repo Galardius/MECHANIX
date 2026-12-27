@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import {useNavigate, useSearch} from '@tanstack/react-router';
 import {Controller, useForm, useWatch} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -96,8 +97,18 @@ export function InspectionPreviewPage() {
   const search = useSearch({strict: false}) as {eqId?: string};
   const {activeUserId} = useTheme();
   const {data: users = []} = useDemoUsers();
-  const {data: equipmentList = []} = useEquipmentList();
-  const {data: templates = []} = useDemoInspectionTemplates();
+  const {
+    data: equipmentList = [],
+    isSuccess: equipmentLoaded,
+    isLoading: equipmentLoading,
+    isError: equipmentError,
+  } = useEquipmentList();
+  const {
+    data: templates = [],
+    isSuccess: templatesLoaded,
+    isLoading: templatesLoading,
+    isError: templatesError,
+  } = useDemoInspectionTemplates();
 
   const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
 
@@ -115,7 +126,11 @@ export function InspectionPreviewPage() {
   const [signedSnapshot, setSignedSnapshot] = React.useState<string | null>(null);
   const [lastSavedSnapshot, setLastSavedSnapshot] = React.useState<string | null>(null);
   const [pendingTransition, setPendingTransition] = React.useState<PendingTransition | null>(null);
-  const [lastSyncedUrlEqId, setLastSyncedUrlEqId] = React.useState<string>('');
+  const [restoreError, setRestoreError] = React.useState<{
+    readonly draftKey: string;
+    readonly message: string;
+  } | null>(null);
+  const lastSyncedUrlEqIdRef = React.useRef<string>('');
 
   const savedDrafts = React.useMemo(() => {
     void draftRevision;
@@ -233,42 +248,35 @@ export function InspectionPreviewPage() {
   }, [activeTemplate, form]);
 
   const watchedEqId = useWatch({control: form.control, name: 'eqId'});
-  const watchedInspectionDate = useWatch({control: form.control, name: 'inspectionDate'});
-  const watchedTechnicianName = useWatch({control: form.control, name: 'technicianName'});
   const watchedItems = useWatch({control: form.control, name: 'items'});
   const watchedGeneralNotes = useWatch({control: form.control, name: 'generalNotes'});
   const watchedSignature = useWatch({control: form.control, name: 'signatureName'}) ?? '';
 
-  // Invalidate prior demonstration signature if any relevant field changes after signing
+  // Invalidate prior demonstration signature when any relevant field changes after signing
   React.useEffect(() => {
     if (!completedRecord || !signedSnapshot) return;
-    const currentSnapshot = JSON.stringify({
-      eqId: watchedEqId ?? '',
-      inspectionDate: watchedInspectionDate ?? '',
-      technicianName: watchedTechnicianName ?? '',
-      signatureName: (watchedSignature ?? '').trim(),
-      generalNotes: watchedGeneralNotes ?? '',
-      items: (activeTemplate?.items ?? []).map((item, idx) => ({
-        index: item.index,
-        value: watchedItems?.[idx]?.value ?? '',
-        note: watchedItems?.[idx]?.note ?? '',
-      })),
+    const unsubscribe = form.subscribe({
+      formState: {values: true},
+      callback: ({values}) => {
+        const currentSnapshot = JSON.stringify({
+          eqId: values.eqId ?? '',
+          inspectionDate: values.inspectionDate ?? '',
+          technicianName: values.technicianName ?? '',
+          signatureName: (values.signatureName ?? '').trim(),
+          generalNotes: values.generalNotes ?? '',
+          items: (activeTemplate?.items ?? []).map((item, idx) => ({
+            index: item.index,
+            value: values.items?.[idx]?.value ?? '',
+            note: values.items?.[idx]?.note ?? '',
+          })),
+        });
+        if (currentSnapshot !== signedSnapshot) {
+          invalidateSignatureIfNeeded();
+        }
+      },
     });
-    if (currentSnapshot !== signedSnapshot) {
-      invalidateSignatureIfNeeded();
-    }
-  }, [
-    completedRecord,
-    signedSnapshot,
-    watchedEqId,
-    watchedInspectionDate,
-    watchedTechnicianName,
-    watchedSignature,
-    watchedGeneralNotes,
-    watchedItems,
-    activeTemplate,
-    invalidateSignatureIfNeeded,
-  ]);
+    return () => unsubscribe();
+  }, [completedRecord, signedSnapshot, form, activeTemplate, invalidateSignatureIfNeeded]);
 
   const selectedEquipment = React.useMemo(
     () => equipmentList.find((e) => e.eqId === watchedEqId) ?? null,
@@ -325,7 +333,7 @@ export function InspectionPreviewPage() {
 
   const syncUrlEqId = React.useCallback(
     (nextEqId: string, replace = false) => {
-      setLastSyncedUrlEqId(nextEqId);
+      lastSyncedUrlEqIdRef.current = nextEqId;
       void navigate({
         to: '/inspections',
         search: nextEqId ? {eqId: nextEqId} : {},
@@ -333,6 +341,59 @@ export function InspectionPreviewPage() {
       });
     },
     [navigate],
+  );
+
+  const validateDraftReferences = React.useCallback(
+    (draft: InspectionDraftSnapshot) => {
+      if (equipmentError) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה: טעינת קטלוג הציוד נכשלה.',
+        };
+      }
+      if (!equipmentLoaded || equipmentLoading) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה לפני סיום טעינת קטלוג הציוד.',
+        };
+      }
+      if (templatesError) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה: טעינת תבניות הביקורת נכשלה.',
+        };
+      }
+      if (!templatesLoaded || templatesLoading) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה לפני סיום טעינת תבניות הביקורת.',
+        };
+      }
+      const targetTemplate = templates.find((t) => t.templateId === draft.templateId);
+      if (!targetTemplate) {
+        return {
+          ok: false as const,
+          reason: `לא ניתן לשחזר טיוטה: התבנית המקורית (${draft.templateId}) אינה קיימת במערכת.`,
+        };
+      }
+      if (draft.eqId.trim().length > 0 && !equipmentList.some((e) => e.eqId === draft.eqId)) {
+        return {
+          ok: false as const,
+          reason: `לא ניתן לשחזר טיוטה: הציוד המשויך (${draft.eqId}) אינו קיים בקטלוג.`,
+        };
+      }
+      return {ok: true as const, targetTemplate};
+    },
+    [
+      equipmentError,
+      equipmentLoaded,
+      equipmentLoading,
+      equipmentList,
+      templatesError,
+      templatesLoaded,
+      templatesLoading,
+      templates,
+    ],
   );
 
   const applyTransition = React.useCallback(
@@ -345,7 +406,7 @@ export function InspectionPreviewPage() {
 
       if (transition.type === 'url-equipment') {
         clearFormForTarget(transition.nextEqId, selectedTemplateId);
-        setLastSyncedUrlEqId(transition.nextEqId);
+        lastSyncedUrlEqIdRef.current = transition.nextEqId;
         return;
       }
 
@@ -357,11 +418,14 @@ export function InspectionPreviewPage() {
 
       if (transition.type === 'restore') {
         const {draft} = transition;
-        const targetTemplate = templates.find((t) => t.templateId === draft.templateId);
-        if (!targetTemplate) {
-          toast.error('לא ניתן לשחזר טיוטה: התבנית המקורית אינה זמינה.');
+        const validation = validateDraftReferences(draft);
+        if (!validation.ok) {
+          setRestoreError({draftKey: draft.draftKey, message: validation.reason});
+          toast.error(validation.reason);
           return;
         }
+        const {targetTemplate} = validation;
+        setRestoreError(null);
         setSelectedTemplateId(targetTemplate.templateId);
         const answerByIndex = new Map(draft.items.map((item) => [item.index, item]));
         const restoredItems = targetTemplate.items.map((item) => {
@@ -390,7 +454,7 @@ export function InspectionPreviewPage() {
         if (draft.eqId !== search.eqId) {
           syncUrlEqId(draft.eqId, false);
         } else {
-          setLastSyncedUrlEqId(draft.eqId);
+          lastSyncedUrlEqIdRef.current = draft.eqId;
         }
         toast.success('טיוטת ההדגמה שוחזרה. החתימה נשארת לא חתומה עד לאישור מפורש.');
       }
@@ -400,7 +464,7 @@ export function InspectionPreviewPage() {
       selectedTemplateId,
       syncUrlEqId,
       form,
-      templates,
+      validateDraftReferences,
       buildContentSnapshot,
       search.eqId,
     ],
@@ -432,22 +496,43 @@ export function InspectionPreviewPage() {
   );
 
   // Sync URL-driven eqId changes (direct navigation / back / forward) through the exact same transition guard
+  const prevDefaultEqIdRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (defaultEqId === lastSyncedUrlEqId) return;
+    const isInitialMount = prevDefaultEqIdRef.current === null;
+    const urlChanged = !isInitialMount && prevDefaultEqIdRef.current !== defaultEqId;
+    prevDefaultEqIdRef.current = defaultEqId;
+
+    if (isInitialMount) {
+      if (defaultEqId && !form.getValues('eqId')) {
+        form.setValue('eqId', defaultEqId);
+      }
+      lastSyncedUrlEqIdRef.current = defaultEqId;
+      return;
+    }
+
+    if (!urlChanged || defaultEqId === lastSyncedUrlEqIdRef.current) return;
     const currentEqId = form.getValues('eqId');
     if (!currentEqId) {
       if (defaultEqId) {
         form.setValue('eqId', defaultEqId);
       }
-      setLastSyncedUrlEqId(defaultEqId);
+      lastSyncedUrlEqIdRef.current = defaultEqId;
       return;
     }
     if (currentEqId !== defaultEqId) {
-      requestTransition({type: 'url-equipment', nextEqId: defaultEqId});
-      return;
+      // External URL navigation (back/forward or deep link): run guarded transition cleanly outside synchronous effect commit.
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) {
+          requestTransition({type: 'url-equipment', nextEqId: defaultEqId});
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-    setLastSyncedUrlEqId(defaultEqId);
-  }, [defaultEqId, lastSyncedUrlEqId, form, requestTransition]);
+    lastSyncedUrlEqIdRef.current = defaultEqId;
+  }, [defaultEqId, form, requestTransition]);
 
   const handleSelectTemplate = (nextTemplateId: string) => {
     requestTransition({type: 'template', nextTemplateId});
@@ -494,6 +579,13 @@ export function InspectionPreviewPage() {
   };
 
   const handleRestoreDraft = (draft: InspectionDraftSnapshot) => {
+    const validation = validateDraftReferences(draft);
+    if (!validation.ok) {
+      setRestoreError({draftKey: draft.draftKey, message: validation.reason});
+      toast.error(validation.reason);
+      return;
+    }
+    setRestoreError(null);
     requestTransition({type: 'restore', draft});
   };
 
@@ -535,6 +627,7 @@ export function InspectionPreviewPage() {
       return;
     }
     refreshDrafts();
+    setRestoreError((prev) => (prev?.draftKey === draft.draftKey ? null : prev));
     if (draft.eqId === watchedEqId && draft.templateId === activeTemplate?.templateId) {
       setLastSavedSnapshot(null);
       setDraftSavedAt(null);
@@ -544,6 +637,19 @@ export function InspectionPreviewPage() {
 
   const handleCompleteSubmit = form.handleSubmit((values) => {
     if (!activeTemplate || !evaluation) return;
+
+    if (!equipmentLoaded || equipmentLoading || equipmentError) {
+      toast.error('לא ניתן להשלים ביקורת לפני סיום טעינת קטלוג הציוד.');
+      return;
+    }
+
+    const eq = equipmentList.find((e) => e.eqId === values.eqId);
+    if (!eq) {
+      const message = 'הציוד שנבחר אינו קיים בקטלוג. יש לבחור ציוד תקין.';
+      form.setError('eqId', {message});
+      toast.error(message);
+      return;
+    }
 
     if (!evaluation.canComplete || !evaluation.result) {
       toast.error(evaluation.blockingReasons[0] ?? 'לא ניתן להשלים את הטופס');
@@ -555,7 +661,6 @@ export function InspectionPreviewPage() {
       return;
     }
 
-    const eq = equipmentList.find((e) => e.eqId === values.eqId);
     setSignedSnapshot(
       JSON.stringify({
         eqId: values.eqId,
@@ -572,9 +677,9 @@ export function InspectionPreviewPage() {
     );
     setSignatureInvalidated(false);
     setCompletedRecord({
-      eqId: values.eqId,
-      eqName: eq?.name ?? values.eqId,
-      equipmentStatusUnchanged: eq?.status ?? 'active',
+      eqId: eq.eqId,
+      eqName: eq.name,
+      equipmentStatusUnchanged: eq.status,
       inspectionDate: values.inspectionDate,
       technicianName: values.technicianName,
       signatureName: values.signatureName.trim(),
@@ -638,28 +743,40 @@ export function InspectionPreviewPage() {
               טיוטות הדגמה שמורות ({savedDrafts.length})
             </CardTitle>
           </CardHeader>
+          {restoreError ? (
+            <div className="border-b border-border px-4 py-3">
+              <Alert variant="error" title="שחזור הטיוטה נחסם">
+                {restoreError.message}
+              </Alert>
+            </div>
+          ) : null}
           <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
             {savedDrafts.map((draft) => {
-              const eqLabel =
-                equipmentList.find((e) => e.eqId === draft.eqId)?.name ||
-                draft.eqId ||
-                'ללא ציוד משויך';
-              const tplLabel =
-                templates.find((t) => t.templateId === draft.templateId)?.title ?? draft.templateId;
+              const matchedEq = equipmentList.find((e) => e.eqId === draft.eqId);
+              const matchedTpl = templates.find((t) => t.templateId === draft.templateId);
+              const missingEq =
+                equipmentLoaded && draft.eqId.trim().length > 0 && !matchedEq;
+              const missingTpl = templatesLoaded && !matchedTpl;
+              const eqLabel = matchedEq?.name || draft.eqId || 'ללא ציוד משויך';
+              const tplLabel = matchedTpl?.title ?? draft.templateId;
               return (
                 <div
                   key={draft.draftKey}
                   className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="truncate text-[length:var(--fs-table)] font-medium text-foreground">
-                      {eqLabel}
-                      {draft.eqId ? (
-                        <>
-                          {' '}
-                          (<TechCode>{draft.eqId}</TechCode>)
-                        </>
-                      ) : null}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-table)] font-medium text-foreground">
+                      <span className="truncate">
+                        {eqLabel}
+                        {draft.eqId ? (
+                          <>
+                            {' '}
+                            (<TechCode>{draft.eqId}</TechCode>)
+                          </>
+                        ) : null}
+                      </span>
+                      {missingEq ? <Badge variant="error">ציוד לא קיים בקטלוג</Badge> : null}
+                      {missingTpl ? <Badge variant="error">תבנית לא קיימת</Badge> : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 text-[length:var(--fs-badge)] text-muted-foreground">
                       <span className="truncate">{tplLabel}</span>
@@ -875,28 +992,26 @@ export function InspectionPreviewPage() {
                         </div>
                       </div>
 
-                      <div
-                        role="radiogroup"
+                      <RadioGroupPrimitive.Root
+                        value={selectedVal}
+                        onValueChange={(nextValue) => {
+                          form.setValue(`items.${idx}.index`, item.index, {
+                            shouldDirty: false,
+                          });
+                          form.setValue(`items.${idx}.value`, nextValue as InspectionItemValue, {
+                            shouldDirty: true,
+                          });
+                          markFormEdited();
+                        }}
                         aria-label={`תוצאת ${item.label}`}
                         className="inline-flex shrink-0 flex-wrap items-center gap-1.5"
                       >
                         {ITEM_CHOICES.map((choice) => {
                           const isSelected = selectedVal === choice.value;
                           return (
-                            <button
+                            <RadioGroupPrimitive.Item
                               key={choice.value}
-                              type="button"
-                              role="radio"
-                              aria-checked={isSelected}
-                              onClick={() => {
-                                form.setValue(`items.${idx}.index`, item.index, {
-                                  shouldDirty: false,
-                                });
-                                form.setValue(`items.${idx}.value`, choice.value, {
-                                  shouldDirty: true,
-                                });
-                                markFormEdited();
-                              }}
+                              value={choice.value}
                               className={cn(
                                 'min-h-[var(--control-h-sm)] rounded-[var(--radius-btn-sm)] border px-3 text-[length:var(--fs-secondary)] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring',
                                 isSelected
@@ -905,10 +1020,10 @@ export function InspectionPreviewPage() {
                               )}
                             >
                               {choice.label}
-                            </button>
+                            </RadioGroupPrimitive.Item>
                           );
                         })}
-                      </div>
+                      </RadioGroupPrimitive.Root>
                     </div>
 
                     <div>

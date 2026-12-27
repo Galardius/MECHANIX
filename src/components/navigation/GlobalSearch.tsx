@@ -204,6 +204,7 @@ export function GlobalSearch({
       {showPanel ? (
         <div
           id="global-search-results"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG global search listbox with grouped rich items, icons, badges and BiDi codes.
           role="listbox"
           aria-label="תוצאות חיפוש"
           className="mech-animate-panel absolute inset-x-0 top-[calc(100%+6px)] z-[var(--z-dropdown)] max-h-[26rem] overflow-y-auto rounded-[var(--radius-dropdown)] border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-popover)]"
@@ -238,6 +239,7 @@ export function GlobalSearch({
                           key={eq.eqId}
                           id={`global-search-opt-eq-${eq.eqId}`}
                           type="button"
+                          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG search option with icon, BiDi code and status badge.
                           role="option"
                           aria-selected={isActive}
                           onClick={() => handleSelectOption(flatOptions[idx])}
@@ -294,6 +296,7 @@ export function GlobalSearch({
                           key={doc.docId}
                           id={`global-search-opt-doc-${doc.docId}`}
                           type="button"
+                          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG search option with icon, BiDi code and status badge.
                           role="option"
                           aria-selected={isActive}
                           onClick={() => handleSelectOption(flatOptions[idx])}
@@ -345,6 +348,7 @@ export function GlobalSearch({
                           key={contact.contactId}
                           id={`global-search-opt-cnt-${contact.contactId}`}
                           type="button"
+                          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG search option with icon, BiDi code and status badge.
                           role="option"
                           aria-selected={isActive}
                           onClick={() => handleSelectOption(flatOptions[idx])}

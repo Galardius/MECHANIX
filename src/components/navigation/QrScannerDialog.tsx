@@ -127,7 +127,7 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
                   key={item.eqId}
                   type="button"
                   onClick={() => {
-                    onOpenChange(false);
+                    handleOpenChange(false);
                     void navigate({to: '/equipment/$id', params: {id: item.eqId}});
                   }}
                   className="flex w-full items-center justify-between gap-2 bg-card px-3 py-2.5 text-start hover:bg-secondary/70 transition-colors cursor-pointer"

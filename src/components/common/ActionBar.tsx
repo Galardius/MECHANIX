@@ -19,7 +19,8 @@ export function ActionBar({
     <div
       className={cn(
         'flex flex-wrap items-center justify-between gap-3 border-t border-border bg-[var(--surface-footer)] px-5 py-3.5',
-        sticky && 'sticky bottom-0 z-[var(--z-sticky)] rounded-b-[var(--radius-card)]',
+        sticky &&
+          'sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))] z-[var(--z-sticky)] rounded-b-[var(--radius-card)] lg:bottom-0',
         className,
       )}
       {...props}

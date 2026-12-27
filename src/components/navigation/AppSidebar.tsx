@@ -90,43 +90,45 @@ export function AppSidebar() {
   const group2 = React.useMemo(() => SIDEBAR_NAV_ITEMS.filter((i) => i.group === 2), []);
   const group3 = React.useMemo(() => SIDEBAR_NAV_ITEMS.filter((i) => i.group === 3), []);
 
-  const isDev = import.meta.env.DEV;
-  const isDevRouteActive = isRouteActive(pathname, '/dev/design-system');
-
-  const devLinkNode = (
-    <Link
-      to="/dev/design-system"
-      aria-current={isDevRouteActive ? 'page' : undefined}
-      className={cn(
-        'group relative flex min-h-[40px] items-center rounded-[var(--radius-nav)] text-[length:var(--fs-nav)] transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        collapsed ? 'justify-center px-0' : 'gap-3 px-3',
-        isDevRouteActive
-          ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-fg)]'
-          : 'bg-transparent font-medium text-muted-foreground hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground',
-      )}
-    >
-      {isDevRouteActive ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-[var(--sidebar-active-indicator)]"
-        />
-      ) : null}
-      <Layers
-        className={cn(
-          'h-[var(--icon-nav)] w-[var(--icon-nav)] shrink-0 transition-colors duration-[var(--duration-fast)]',
-          isDevRouteActive
-            ? 'text-[var(--sidebar-active-fg)]'
-            : 'text-muted-foreground group-hover:text-foreground',
-        )}
-        strokeWidth={ICON_STROKE_WIDTH}
-      />
-      {!collapsed ? (
-        <span className="truncate">קטלוג רכיבים</span>
-      ) : (
-        <span className="sr-only">קטלוג רכיבים</span>
-      )}
-    </Link>
-  );
+  const devLinkNode = import.meta.env.DEV
+    ? (() => {
+        const isDevRouteActive = isRouteActive(pathname, '/dev/design-system');
+        return (
+          <Link
+            to="/dev/design-system"
+            aria-current={isDevRouteActive ? 'page' : undefined}
+            className={cn(
+              'group relative flex min-h-[40px] items-center rounded-[var(--radius-nav)] text-[length:var(--fs-nav)] transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+              isDevRouteActive
+                ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-fg)]'
+                : 'bg-transparent font-medium text-muted-foreground hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground',
+            )}
+          >
+            {isDevRouteActive ? (
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-[var(--sidebar-active-indicator)]"
+              />
+            ) : null}
+            <Layers
+              className={cn(
+                'h-[var(--icon-nav)] w-[var(--icon-nav)] shrink-0 transition-colors duration-[var(--duration-fast)]',
+                isDevRouteActive
+                  ? 'text-[var(--sidebar-active-fg)]'
+                  : 'text-muted-foreground group-hover:text-foreground',
+              )}
+              strokeWidth={ICON_STROKE_WIDTH}
+            />
+            {!collapsed ? (
+              <span className="truncate">קטלוג רכיבים</span>
+            ) : (
+              <span className="sr-only">קטלוג רכיבים</span>
+            )}
+          </Link>
+        );
+      })()
+    : null;
 
   return (
     <aside
@@ -210,7 +212,7 @@ export function AppSidebar() {
           </ul>
 
           {/* Development-only Design System catalog link (excluded from production builds) */}
-          {isDev ? (
+          {devLinkNode ? (
             <>
               <Separator className="bg-sidebar-border/75" />
               <ul className="space-y-0.5">

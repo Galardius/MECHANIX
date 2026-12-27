@@ -1,15 +1,157 @@
 # MECHANIX
 
-פורטל ניהול ותחזוקת מערכות אלקטרו־מכניות
+**פורטל ניהול ותחזוקת מערכות אלקטרו־מכניות**
 
-ממשק הדגמה בעברית עם נתונים מבודדים. אין להזין מידע אישי או להשתמש בחתימות ההדגמה לצורך תיעוד תפעולי. נתוני המערכת הקודמת אינם מיובאים.
+פורטל תפעולי בעברית ו־RTL מובנה לניהול ציוד אלקטרו־מכני, תחזוקה מונעת, ביקורות, תיעוד טכני ופעולות שוטפות במחלקת שירותים טכניים בבית חולים.
 
-## פיתוח ובדיקות
+- **סביבת ייצור:** https://mechanix.barzilai.workers.dev/
+- **מאגר רשמי:** https://github.com/Galardius/MECHANIX
+- **אבן דרך נוכחית:** Milestone 1.4 (שלב 2 במפת הדרכים — ייצוב הנדסי, נעילת מערכת עיצוב וממשל פרויקט)
 
-- `bun install --frozen-lockfile`
-- `bun run dev`
-- `bun run check`
-- `bun run test:e2e` דורש Chromium של Playwright
-- `bun run build` מכין את תיקיית dist עבור Cloudflare Workers
+> **הבהרה:** הגרסה הנוכחית פועלת עם **נתוני הדגמה מבודדים וסינתטיים בלבד**. אין להזין מידע אישי, מידע מטופלים או להשתמש בחתימות ההדגמה לצורך תיעוד תפעולי.
 
-הגדרות הפריסה הקיימות נשמרות בקובץ wrangler.jsonc. תיעוד מערכת העיצוב נמצא תחת docs/design-system. ממצאי בדיקות הקטלוג נמצאים תחת docs/data.
+---
+
+## 1. מצב מימוש נוכחי
+
+### מיושם ופעיל (מבוסס נתוני הדגמה מבודדים)
+- מעטפת יישום RTL מאושרת (`AppShell`): סרגל צד ימני מתקפל (`232px` / `64px`), כותרת עליונה דביקה (`64px` דסקטופ / `56px` + שורת חיפוש מתקפלת מובייל), מגירת ניווט ניידת (`≤ 320px`) וסרגל ניווט תחתון (`64px + safe-area`).
+- 4 ערכות צבע (`Mechanix Blue`, `Ice Blue`, `Graphite`, `Neutral`), מצבי `light` / `dark` / `system`, צפיפות ממשק (`compact` / `default` / `comfortable`), גודל טקסט (`small` / `default` / `large`) והפחתת תנועה — נשמרים בנפרד תחת `mechanix_2_ui_prefs_v1`.
+- **דף הבית (`/`)**: פעולות מהירות, סקירת משימות לפי טווח (היום/שבוע/חודש/שנה), התראות תפעוליות וביקורות קרובות, עם מצבי טעינה/ריק/שגיאה וניסיון חוזר.
+- **חיפוש גלובלי (`Ctrl+K`) וסורק QR הדגמה**: אפס התאמות חוסמות מעבר; ריבוי התאמות מחייב בחירה מפורשת (ללא fallback שקט).
+- **קטלוג ציוד (`/equipment`, `/equipment/$id`)**: סינון מרובה, שמירת פרמטרים ב־URL ותמיכה ב־Back/Forward, טבלה למסך רחב וכרטיסים למובייל, מגירת פרטים (`Sheet`) והבחנה בין רשומה ליחידות פיזיות.
+- **תצוגה מקדימה לביקורת (`/inspections`)**: טפסים עם `React Hook Form` + `Zod`, שמירה/שחזור טיוטות מבודדות (`mechanix_2_demo_inspection_drafts_v1`), הגנה על מעבר ציוד/תבנית/URL עם שינויים שלא נשמרו, אכיפת אי־השלמה של כל־NA, והפרדה מפורשת בין תוצאה (`בוצעה עם ליקויים`) לבין חתימה (`חתום ומתויק`).
+- **הגדרות, מראה, התראות ופרופיל (`/settings`, `/settings/appearance`, `/notifications`, `/profile`, `/login`)**: החלפת פרופיל הדגמה להדגמת הפרדת העדפות (ללא אימות אמיתי).
+- **טעינה עצלה ברמת נתיב (`React.lazy`)**: דף הבית נטען מיידית, ושאר המסכים נטענים לפי דרישה.
+
+### מסכי placeholder שטרם מומשו
+- `/maintenance` — לוח טיפולים חודשי/שנתי והדפסת A4 לרוחב (מתוכנן לשלב 4)
+- `/tasks` — משימות מתקנות, אישור סגירה והחזרה לשירות (מתוכנן לשלב 5)
+- `/knowledge` — ספר תקלות (כולל `parts`), מדריכים ומסמכים (מתוכנן לשלב 6)
+- `/contacts` — אלפון מחלקות, ספקים ואישורים שנתיים (מתוכנן לשלב 6)
+- `/reports` — דוחות תחזוקה, ביקורות וליקויים (מתוכנן לשלב 6)
+
+### טרם מומשו (מתוכננים לשלב 3 ומעלה)
+- שרת API (Cloudflare Workers + Hono + Drizzle ORM + D1 + R2)
+- אימות משתמשים אמיתי, ניהול מושבים ואכיפת RBAC בצד שרת
+- יומן ביקורת (Audit Log) בלתי ניתן לעריכה, גיבויים ושחזור
+- ייבוא מבוקר של נתוני מקור לאחר השלמת התאמת הנתונים
+
+---
+
+## 2. טכנולוגיות ודרישות סביבה
+
+- **Runtime / Package Manager:** Node.js (`>= 22`, ראה `.node-version`: `22.24.0`), **Bun** (`bun.lock` הוא קובץ הנעילה היחיד)
+- **Frontend:** React 19, TypeScript (strict), Vite 8, Tailwind CSS v4, רכיבי shadcn/ui מקומיים, Radix UI, Lucide React (`strokeWidth={1.75}`)
+- **Routing / Data / Forms:** TanStack Router, TanStack Query, TanStack Table, React Hook Form, Zod, date-fns
+- **Fonts (אחסון מקומי מלא, ללא CDN):** Heebo Variable, JetBrains Mono Variable, Play (700 ללוגוטייפ `MECHANIX`)
+- **Quality & Testing:** Vitest, React Testing Library, Playwright, axe-core, Oxlint, Stylelint, סקריפט ממשל עיצוב ייעודי (`scripts/design-governance-check.mjs`)
+
+---
+
+## 3. התקנה והרצה מקומית
+
+```bash
+bun install --frozen-lockfile
+bun run dev
+```
+
+שרת הפיתוח עולה כברירת מחדל בפורט `3000`. עמוד קטלוג הרכיבים (`/dev/design-system`) זמין **במצב פיתוח בלבד** ונחתך לחלוטין מבניית הייצור.
+
+### פקודות בדיקה ובנייה
+
+| פקודה | מטרה |
+| --- | --- |
+| `bun run typecheck` | בדיקת טיפוסים מלאה (`tsc --noEmit`) |
+| `bun run lint` | הרצת Oxlint (TS, React, jsx-a11y) |
+| `bun run lint:css` | הרצת Stylelint על `src/styles/**/*.css` |
+| `bun run check:design` | ממשל מערכת עיצוב (RTL, טוקנים, צבעים, גופנים, בידוד `dist/`) |
+| `bun run test` | בדיקות יחידה, רכיבים וממשל (Vitest) |
+| `bun run build` | בניית ייצור לתיקיית `dist/` |
+| `bun run check` | הרצת כל בדיקות הליבה ברצף |
+| `bun run test:e2e` | בדיקות רספונסיביות (8×9), פונקציונליות ו־axe-core (Playwright) |
+| `bun run test:visual` | יצירת צילומי מועמדים ב־`visual-review/candidates/` |
+| `bun run test:visual:compare` | השוואה בייט־לבייט מול צילומי ייחוס של המעטפת ו־`approved/` |
+| `bun run audit:equipment <path>` | ביקורת קריאה בלבד של קובץ מקור / JSON ציוד ומחלקות |
+
+> **הערה להשוואה חזותית בלינוקס:** צילומי הייחוס ב־`visual-review/shell/` נוצרו עם החלקת גופנים בגווני אפור (`rgba=none`). בסביבות Linux שמפעילות `10-sub-pixel-rgb.conf` כברירת מחדל, עלול להופיע הפרש subpixel anti-aliasing סביב טקסטים גם ללא שינוי UI. ראה פירוט ב־`DESIGN_TOKENS.md`.
+
+---
+
+## 4. מבנה המאגר
+
+```text
+.
+├── AGENTS.md                       # כללי עבודה מחייבים לסוכנים ומפתחים
+├── README.md                       # מסמך זה
+├── ARCHITECTURE_AND_DATA.md        # ארכיטקטורה, גבולות מודולים ומפת נתונים
+├── DESIGN_TOKENS.md                # חוזה העיצוב, טוקנים וממשל חזותי
+├── shared/                         # דומיין טהור, קבועים, טיפוסים וסכמות Zod
+│   ├── constants/
+│   ├── domain/
+│   ├── schemas/
+│   └── types/
+├── src/
+│   ├── app/providers/              # ThemeProvider ו־AppProviders
+│   ├── components/                 # ui/, common/, feedback/, forms/, navigation/, tables/
+│   ├── features/                   # מודולים לפי תחום (auth, dashboard, equipment, inspections, notifications, settings, dev)
+│   ├── hooks/                      # hooks משותפים (useDemoData, useMediaQuery)
+│   ├── layouts/                    # AppShell
+│   ├── routes/                     # TanStack Router עם טעינה עצלה לנתיבים משניים
+│   ├── services/                   # חוזה MechanixDataService ויישומי הדגמה
+│   └── styles/                     # tokens, typography, shadows, animations, status, 4 themes
+├── scripts/
+│   ├── design-governance-check.mjs # בדיקת ממשל מערכת העיצוב ובידוד dist/
+│   └── audit-equipment.ts          # ביקורת קריאה בלבד להתאמת נתוני ציוד
+├── tests/
+│   ├── unit/                       # בדיקות דומיין, קטלוג, טיוטות וממשל
+│   ├── components/                 # בדיקות אינטראקציה, ערכות נושא ונגישות
+│   └── e2e/                        # מטריצת רספונסיביות, axe-core ובדיקות חזותיות
+├── visual-review/
+│   └── shell/                      # 4 צילומי ייחוס טכניים למעטפת
+└── docs/
+    ├── design-system/DESIGN_CONTRACT.md
+    ├── data/equipment-reconciliation.md
+    └── archive/aistudio/           # תיעוד היסטורי בלבד (מחוץ ל-public/ ו-dist/)
+```
+
+---
+
+## 5. פריסה ותשתית
+
+- `main` מחובר לבנייה ופריסה אוטומטית של **Cloudflare Workers** (`https://mechanix.barzilai.workers.dev/`), המגישה את קבצי `dist/` במצב SPA (`not_found_handling: "single-page-application"`).
+- קובץ `wrangler.jsonc` שומר כרגע על השם ההיסטורי `"electrocore"`. אין לשנות אותו ללא אימות הגדרות ה־Worker הפעיל ואישור מפורש מבעל המוצר.
+- הענף `backup/pre-rebuild-7630c97` נשמר כגיבוי היסטורי של האפליקציה הקודמת ואין לשנותו או למחוק אותו.
+
+---
+
+## 6. מפת דרכים (Master Roadmap)
+
+| שלב | תכולה | מצב |
+| --- | --- | --- |
+| שלב 0 | שימור, הקמת מאגר ונקודות שחזור | הושלם |
+| שלב 1 | יסודות אפליקציה, מעטפת RTL, מערכת עיצוב, דף בית והדגמה אינטראקטיבית | הושלם |
+| שלב 2 | אישור עיצוב, ייצוב הנדסי, רגרסיה חזותית וממשל עיצוב | **בתהליך (Milestone 1.4)** |
+| שלב 3 | תשתית Backend, אימות, הרשאות, audit logs, מיגרציות וגיבויים | מתוכנן |
+| שלב 4 | ציוד, מיקומים ולוח תחזוקה מונעת עם נתוני מקור מותאמים | הכנה לקריאה בלבד בלבד |
+| שלב 5 | ביקורות, משימות, התראות, פעולות מתקנות והחזרה לשירות | מתוכנן |
+| שלב 6 | מאגר ידע, ספקים, אנשי קשר, מסמכים, דוחות, הגדרות ויכולות offline | מתוכנן |
+| שלב 7 | פיילוט מבוקר, בדיקות על מכשירים אמיתיים וקליטה תפעולית | מתוכנן |
+
+---
+
+## 7. מגבלות ידועות ופערים פתוחים
+
+- אין עדיין אימות משתמשים, Backend או שמירה מתמשכת בצד שרת; כל הנתונים סינתטיים ומקומיים.
+- אישור חזותי של מסכים מלאים (`visual-review/approved/`) טרם ניתן — קיימים 4 צילומי ייחוס למעטפת בלבד.
+- פער נתוני מקור (החלטה 6): `AC-DN-01` ו־`AC-DN-02` אינם מתוזמנים; ההתייחסות ההיסטורית ל־13 פריטים לא מתוזמנים דורשת בירור; הקישור `sch-25` → `ELV-MAIN` → `hoists` מחייב בדיקה מקצועית.
+- שינויים קוסמטיים מינוריים נדחו בכוונה לאבן דרך מאוחרת יותר.
+
+---
+
+## 8. תחילת עבודה בסשן פיתוח חדש
+
+1. קראו את `AGENTS.md`, `ARCHITECTURE_AND_DATA.md` ו־`DESIGN_TOKENS.md`.
+2. בדקו `git status`, `git fetch origin` ופתחו ענף ייעודי מ־`origin/main`.
+3. הריצו `bun install --frozen-lockfile && bun run check` לאימות מצב בסיס.
+4. פעלו לפי כלל ההחלטות של מערכת העיצוב לפני כל שינוי UI.

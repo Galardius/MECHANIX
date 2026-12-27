@@ -70,6 +70,13 @@ function buildBreadcrumbs(
     ];
   }
 
+  if (import.meta.env.DEV && pathname === '/dev/design-system') {
+    return [
+      {label: 'דף הבית', to: '/', isHome: true},
+      {label: 'קטלוג רכיבים (פיתוח)', to: '/dev/design-system'},
+    ];
+  }
+
   const current = ROUTE_BREADCRUMBS[pathname];
   if (!current) {
     return [{label: 'דף הבית', to: '/', isHome: true}];
@@ -105,37 +112,11 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
   const [mobileNotificationsOpen, setMobileNotificationsOpen] = React.useState(false);
   const [mobileProfileOpen, setMobileProfileOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
-  const [searchRowHidden, setSearchRowHidden] = React.useState(false);
-  const searchActiveRef = React.useRef(false);
-  const lastScrollYRef = React.useRef(0);
 
-  const handleSearchActiveChange = React.useCallback((active: boolean) => {
-    searchActiveRef.current = active;
-    if (active) {
-      setSearchRowHidden(false);
-    }
-  }, []);
-
-  // Scroll listener for subtle sticky header elevation & intentional mobile search row collapse
+  // Keep mobile header height stable in flow to avoid scroll-driven layout oscillation
   React.useEffect(() => {
     const onScroll = () => {
-      const y = window.scrollY;
-      setScrolled(y > 4);
-
-      const delta = y - lastScrollYRef.current;
-      if (searchActiveRef.current) {
-        setSearchRowHidden(false);
-        lastScrollYRef.current = y;
-        return;
-      }
-      if (y < 48) {
-        setSearchRowHidden(false);
-      } else if (delta > 12) {
-        setSearchRowHidden(true);
-      } else if (delta < -10) {
-        setSearchRowHidden(false);
-      }
-      lastScrollYRef.current = y;
+      setScrolled(window.scrollY > 4);
     };
 
     window.addEventListener('scroll', onScroll, {passive: true});
@@ -253,17 +234,12 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
           </nav>
         </div>
 
-        {/* Center on lg+ / Collapsible full-width second row on mobile */}
+        {/* Center on lg+ / Full-width second row on mobile */}
         <div
-          data-search-collapsed={searchRowHidden ? 'true' : 'false'}
-          className={cn(
-            'order-3 w-full min-w-0 overflow-visible transition-[max-height,opacity,padding] duration-[var(--duration-default)] ease-[var(--ease-standard)] lg:order-2 lg:flex lg:max-h-none lg:flex-1 lg:justify-center lg:px-2 lg:py-0 lg:opacity-100',
-            searchRowHidden
-              ? 'max-h-0 overflow-hidden pb-0 opacity-0 pointer-events-none lg:pointer-events-auto'
-              : 'max-h-20 pb-2.5 opacity-100',
-          )}
+          data-search-collapsed="false"
+          className="order-3 w-full min-w-0 overflow-visible pb-2.5 lg:order-2 lg:flex lg:flex-1 lg:justify-center lg:px-2 lg:py-0"
         >
-          <GlobalSearch onActiveStateChange={handleSearchActiveChange} />
+          <GlobalSearch />
         </div>
 
         {/* Row 1 End (Left in RTL): Action Controls */}

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import {Check, Monitor, Moon, RotateCcw, Sun} from 'lucide-react';
 import {
   THEME_PALETTES,
@@ -6,6 +7,7 @@ import {
   type InterfaceDensity,
   type TextSizeScale,
   type ThemeMode,
+  type ThemePalette,
 } from '@/app/providers/ThemeProvider';
 import {cn} from '@/lib/utils';
 import {Button} from '@/components/ui/button';
@@ -47,17 +49,19 @@ export function AppearanceControls({compact = false}: AppearanceControlsProps) {
       {/* Display Mode */}
       <div className="space-y-2">
         <Label className="block font-semibold text-foreground">מצב תצוגה</Label>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="מצב תצוגה">
+        <RadioGroupPrimitive.Root
+          value={preferences.mode}
+          onValueChange={(value) => updatePreferences({mode: value as ThemeMode})}
+          aria-label="מצב תצוגה"
+          className="grid grid-cols-3 gap-2"
+        >
           {MODE_OPTIONS.map((option) => {
             const Icon = option.icon;
             const selected = preferences.mode === option.id;
             return (
-              <button
+              <RadioGroupPrimitive.Item
                 key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => updatePreferences({mode: option.id})}
+                value={option.id}
                 className={cn(
                   'flex min-h-[var(--control-h-md)] items-center justify-center gap-2 rounded-[var(--radius-btn)] border px-3 text-[length:var(--fs-button)] font-medium transition-all duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-2 focus-visible:outline-ring',
                   selected
@@ -67,29 +71,27 @@ export function AppearanceControls({compact = false}: AppearanceControlsProps) {
               >
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{option.label}</span>
-              </button>
+              </RadioGroupPrimitive.Item>
             );
           })}
-        </div>
+        </RadioGroupPrimitive.Root>
       </div>
 
       {/* Color Palettes with Miniature RTL Application Shell Previews */}
       <div className="space-y-2">
         <Label className="block font-semibold text-foreground">ערכת צבעים</Label>
-        <div
-          className={cn('grid gap-2.5', compact ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2')}
-          role="radiogroup"
+        <RadioGroupPrimitive.Root
+          value={preferences.palette}
+          onValueChange={(value) => updatePreferences({palette: value as ThemePalette})}
           aria-label="ערכת צבעים"
+          className={cn('grid gap-2.5', compact ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2')}
         >
           {THEME_PALETTES.map((palette) => {
             const selected = preferences.palette === palette.id;
             return (
-              <button
+              <RadioGroupPrimitive.Item
                 key={palette.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => updatePreferences({palette: palette.id})}
+                value={palette.id}
                 className={cn(
                   'group relative flex flex-col gap-2.5 rounded-[var(--radius-card)] border p-2.5 text-start transition-all duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   selected
@@ -170,10 +172,10 @@ export function AppearanceControls({compact = false}: AppearanceControlsProps) {
                     <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                   </span>
                 </div>
-              </button>
+              </RadioGroupPrimitive.Item>
             );
           })}
-        </div>
+        </RadioGroupPrimitive.Root>
       </div>
 
       <Separator />
@@ -181,16 +183,18 @@ export function AppearanceControls({compact = false}: AppearanceControlsProps) {
       {/* Interface Density */}
       <div className="space-y-2">
         <Label className="block font-semibold text-foreground">צפיפות ממשק</Label>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="צפיפות ממשק">
+        <RadioGroupPrimitive.Root
+          value={preferences.density}
+          onValueChange={(value) => updatePreferences({density: value as InterfaceDensity})}
+          aria-label="צפיפות ממשק"
+          className="grid grid-cols-3 gap-2"
+        >
           {DENSITY_OPTIONS.map((option) => {
             const selected = preferences.density === option.id;
             return (
-              <button
+              <RadioGroupPrimitive.Item
                 key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => updatePreferences({density: option.id})}
+                value={option.id}
                 className={cn(
                   'min-h-[var(--control-h-sm)] rounded-[var(--radius-btn-sm)] border px-3 text-[length:var(--fs-button)] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring',
                   selected
@@ -199,25 +203,27 @@ export function AppearanceControls({compact = false}: AppearanceControlsProps) {
                 )}
               >
                 {option.label}
-              </button>
+              </RadioGroupPrimitive.Item>
             );
           })}
-        </div>
+        </RadioGroupPrimitive.Root>
       </div>
 
       {/* Text Size */}
       <div className="space-y-2">
         <Label className="block font-semibold text-foreground">גודל טקסט</Label>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="גודל טקסט">
+        <RadioGroupPrimitive.Root
+          value={preferences.textSize}
+          onValueChange={(value) => updatePreferences({textSize: value as TextSizeScale})}
+          aria-label="גודל טקסט"
+          className="grid grid-cols-3 gap-2"
+        >
           {TEXT_SIZE_OPTIONS.map((option) => {
             const selected = preferences.textSize === option.id;
             return (
-              <button
+              <RadioGroupPrimitive.Item
                 key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => updatePreferences({textSize: option.id})}
+                value={option.id}
                 className={cn(
                   'min-h-[var(--control-h-sm)] rounded-[var(--radius-btn-sm)] border px-3 text-[length:var(--fs-button)] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring',
                   selected
@@ -226,10 +232,10 @@ export function AppearanceControls({compact = false}: AppearanceControlsProps) {
                 )}
               >
                 {option.label}
-              </button>
+              </RadioGroupPrimitive.Item>
             );
           })}
-        </div>
+        </RadioGroupPrimitive.Root>
       </div>
 
       <Separator />

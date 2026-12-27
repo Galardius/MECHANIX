@@ -152,6 +152,7 @@ export class ClerkIdentityProvider implements IdentityProvider {
       readonly sts?: unknown;
       readonly sid?: unknown;
       readonly azp?: unknown;
+      readonly act?: unknown;
     };
 
     if (!isNonEmptyString(claims.sub)) {
@@ -168,6 +169,10 @@ export class ClerkIdentityProvider implements IdentityProvider {
     }
     // Reject pending Clerk sessions (e.g., incomplete org selection or pending MFA setup task).
     if (typeof claims.sts === 'string' && claims.sts.toLowerCase() === 'pending') {
+      return {ok: false, reason: 'invalid_credentials'};
+    }
+    // Reject impersonated sessions (`act` claim) to preserve unambiguous audit & signature attribution.
+    if (claims.act !== undefined && claims.act !== null) {
       return {ok: false, reason: 'invalid_credentials'};
     }
     // Session ID (`sid`) is mandatory so local revocation/logout can block unchanged-session replay.

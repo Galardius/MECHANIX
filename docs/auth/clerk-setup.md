@@ -59,8 +59,10 @@
 - `CLERK_PUBLISHABLE_KEY=pk_test_...` (נדרש עבור `@clerk/hono` `clerkMiddleware()`)
 - `CLERK_ISSUER=https://<your-instance>.clerk.accounts.dev`
 - `CLERK_AUTHORIZED_PARTIES=http://localhost:3000` (בפיתוח מקומי; `https://...` בסביבות מרוחקות)
-- `CLERK_JWT_KEY=` (אופציונלי — מפתח ציבורי PEM לאימות ללא רשת; תואם RSA-2048/3072 עם `@clerk/backend@3.41.0`)
+- `CLERK_JWT_KEY=` (אופציונלי — מפתח ציבורי PEM לאימות ללא רשת; תואם RSA-2048/3072 עם `@clerk/backend@3.41.0`, ותומך בשני מפתחות מופרדים בפסיק לרוטציה ללא השבתה)
 - `CLERK_WEBHOOK_SIGNING_SECRET=` (אופציונלי — עבור סנכרון Webhooks עתידי)
+
+> **הערת Cloudflare Workers / Wrangler:** כאשר קובץ `.dev.vars` קיים, Wrangler מתעלם מקובץ `.env` וקורא משתני שרת מ־`.dev.vars` בלבד. שמירת סודות ב־`.dev.vars` ומשתני לקוח (`VITE_*`) ב־`.env.local` שומרת על הפרדה מלאה ומונעת חשיפת `CLERK_SECRET_KEY` ל־Vite.
 
 ---
 
@@ -89,6 +91,7 @@
 8. **הרצה מקומית (בעת בדיקה חיה):**
    - הריצו Worker מקומי עם `wrangler dev --config wrangler.dev.jsonc` לאחר מילוי `.dev.vars`.
    - **לעולם** אל תעלו `.dev.vars` או `.env.local` ל־Git.
+   - המתאם דוחה גם אסימוני התחזות (הנושאים claim מסוג `act`) כדי לשמור על ייחוס חד־משמעי של חתימות ויומן ביקורת.
 
 ---
 
@@ -111,8 +114,8 @@
 ## 7. מה עדיין פתוח לפני חיבור לייצור
 
 1. יצירת Clerk Development instance ע״י בעל המוצר וביצוע אימות חי (E2E אמיתי מול Clerk).
-2. החלטת UI מאושרת לשילוב מסך התחברות עם `@clerk/react` (תואם React 19.3 + Vite 8; טרם הותקן כדי לא להוסיף תלות לא בשימוש לפני שינוי UI).
-3. חשיפת נתיב Webhook מאומת Svix (`POST /api/v1/auth/webhooks/clerk`) + Rate Limiting ב־Workers.
+2. החלטת UI מאושרת לשילוב מסך התחברות עם `@clerk/react` v6 (תואם React 19.3 + Vite 8; בדור SDK זה רכיב `<Show>` מחליף את `<SignedIn>`/`<SignedOut>` של Core 2). טרם הותקן כדי לא להוסיף תלות לא בשימוש לפני שינוי UI.
+3. חשיפת נתיב Webhook מאומת Svix (`POST /api/v1/auth/webhooks/clerk`) + Rate Limiting ב־Workers (לוודא שהנתיב ציבורי ומאומת אך ורק ע״י `verifyWebhook` + `CLERK_WEBHOOK_SIGNING_SECRET`).
 4. הקמת סביבת staging / D1 / R2 מרוחקות ב־Cloudflare, הרצת מיגרציות ותרגול שחזור מרוחק.
 5. הכרעה על שם ה־Worker ב־`wrangler.jsonc` (`"electrocore"` מול `"mechanix"`).
 6. החלטה עסקית על אכיפת MFA למשתמשים פריווילגיים (`admin`, `manager`) ומסלול תשלום מתאים לפני עלייה לייצור.

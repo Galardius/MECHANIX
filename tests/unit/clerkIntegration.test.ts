@@ -357,6 +357,7 @@ describe('Milestone 1.8 — Clerk Integration, Provider-Scoped Mapping & Auth Re
       {name: 'missing sub', token: signRs256Jwt(primaryKeys.privateKey, {...baseClaims, sub: ''})},
       {name: 'missing sid', token: signRs256Jwt(primaryKeys.privateKey, {...baseClaims, sid: undefined})},
       {name: 'pending status', token: signRs256Jwt(primaryKeys.privateKey, {...baseClaims, sts: 'pending'})},
+      {name: 'impersonation act claim', token: signRs256Jwt(primaryKeys.privateKey, {...baseClaims, act: {sub: 'user_impersonator'}})},
       {name: 'missing cat header', token: signRs256Jwt(primaryKeys.privateKey, baseClaims, {cat: undefined})},
       {name: 'm2m cat header', token: signRs256Jwt(primaryKeys.privateKey, baseClaims, {cat: 'cl_B7d4PD333AAA'})},
       {name: 'none alg', token: `${encodeJsonBase64Url({alg: 'none', typ: 'JWT'})}.${encodeJsonBase64Url(baseClaims)}.sig`},
@@ -367,6 +368,16 @@ describe('Milestone 1.8 — Clerk Integration, Provider-Scoped Mapping & Auth Re
       const result = await clerkProvider.authenticate({assertion: token});
       expect(result, tc.name).toEqual({ok: false, reason: 'invalid_credentials'});
     }
+
+    // Comma-separated PEM keys support zero-downtime RSA signing key rotation
+    const rotatingProvider = new ClerkIdentityProvider({
+      issuer: CLERK_DEV_ISSUER,
+      authorizedParties: [ALLOWED_ORIGIN],
+      jwtKey: `${untrustedKeys.publicKeyPem},${primaryKeys.publicKeyPem}`,
+    });
+    const validToken = await signRs256Jwt(primaryKeys.privateKey, baseClaims);
+    const rotatedVerify = await rotatingProvider.authenticate({assertion: validToken});
+    expect(rotatedVerify.ok).toBe(true);
   });
 
   it('prevents cross-provider subject collisions and forbids automatic email linking', async () => {

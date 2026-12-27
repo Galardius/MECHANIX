@@ -13,12 +13,14 @@ export interface SyntheticTestIdentity {
   /** Pre-hashed SHA-256 hex digest of the synthetic test secret (never real credentials). */
   readonly syntheticSecretHash: string;
   readonly disabled?: boolean;
+  readonly providerSessionId?: string;
 }
 
 export interface TestIdentityProviderOptions {
   readonly appEnv: AppEnvironment;
   readonly identities: readonly SyntheticTestIdentity[];
   readonly providerId?: string;
+  readonly issuer?: string;
   readonly simulateUnavailable?: boolean;
 }
 
@@ -34,6 +36,7 @@ export function createTestIdentityProvider(options: TestIdentityProviderOptions)
   }
 
   const providerId = options.providerId ?? 'test-synthetic';
+  const issuer = (options.issuer ?? 'https://test-idp.mechanix.local').trim().replace(/\/+$/, '');
   const byUsername = new Map<string, SyntheticTestIdentity>();
   for (const identity of options.identities) {
     byUsername.set(identity.username.trim().toLowerCase(), identity);
@@ -68,16 +71,24 @@ export function createTestIdentityProvider(options: TestIdentityProviderOptions)
       return {ok: false, reason: 'account_disabled'};
     }
 
+    const providedSessionId =
+      typeof input.metadata?.providerSessionId === 'string'
+        ? input.metadata.providerSessionId
+        : record.providerSessionId;
+
     return {
       ok: true,
       identitySubject: record.identitySubject,
       username: record.username,
       providerId,
+      issuer,
+      ...(providedSessionId ? {providerSessionId: providedSessionId} : {}),
     };
   }
 
   return {
     providerId,
+    issuer,
     kind: 'test',
     isTestOnly: true,
     verifyCredentials: (input) => verify(input),

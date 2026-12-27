@@ -1,7 +1,11 @@
 import {getNow} from '../../shared/domain/clock';
 import type {AuthenticatedPrincipal} from '../../shared/schemas/api';
 import type {UserRole} from '../../shared/types/domain';
-import type {AuthenticationRequest, IdentityProvider} from '../auth/identityProvider';
+import {
+  normalizeIssuer,
+  type AuthenticationRequest,
+  type IdentityProvider,
+} from '../auth/identityProvider';
 import {
   D1SessionResolver,
   DEFAULT_SESSION_ABSOLUTE_TIMEOUT_MS,
@@ -210,9 +214,11 @@ export class AuthService {
       throw new ApiError(401, 'UNAUTHORIZED', 'אימות הזהות נכשל.');
     }
 
-    // Separate identity from authorization: look up existing provisioned user only (no auto-provisioning).
-    const user = await this.sessions.findUserByIdentitySubject(verification.identitySubject);
-    if (!user) {
+    // Separate identity from authorization: require explicit provider-scoped mapping (no email auto-link).
+    const providerId = verification.providerId?.trim() ?? '';
+    const issuer = verification.issuer ? normalizeIssuer(verification.issuer) : '';
+    const declaredIssuer = input.provider.issuer ? normalizeIssuer(input.provider.issuer) : null;
+    if (!providerId || !issuer || (declaredIssuer && issuer !== declaredIssuer)) {
       await this.audit.record({
         actorUserId: null,
         actorUnitId: null,
@@ -222,6 +228,25 @@ export class AuthService {
         resourceId: null,
         outcome: 'denied',
         metadata: {providerId: input.provider.providerId, reason: 'identity_unmapped'},
+      });
+      throw new ApiError(401, 'UNAUTHORIZED', 'אימות הזהות נכשל.');
+    }
+
+    const user = await this.sessions.findUserByIdentity({
+      providerId,
+      issuer,
+      subject: verification.identitySubject,
+    });
+    if (!user) {
+      await this.audit.record({
+        actorUserId: null,
+        actorUnitId: null,
+        requestId: input.requestId,
+        action: 'auth:login',
+        resourceType: 'identity',
+        resourceId: null,
+        outcome: 'denied',
+        metadata: {providerId, issuer, reason: 'identity_unmapped'},
       });
       throw new ApiError(401, 'UNAUTHORIZED', 'אימות הזהות נכשל.');
     }
@@ -240,9 +265,32 @@ export class AuthService {
         resourceType: 'user',
         resourceId: user.userId,
         outcome: 'denied',
-        metadata: {providerId: input.provider.providerId, reason: disabledReason},
+        metadata: {providerId, issuer, reason: disabledReason},
       });
       throw new ApiError(401, 'UNAUTHORIZED', 'אימות הזהות נכשל.');
+    }
+
+    const providerSessionHash = verification.providerSessionId?.trim()
+      ? await hashOpaqueToken(`${issuer}\0${verification.providerSessionId.trim()}`)
+      : null;
+
+    // Anti-replay: a previously revoked MECHANIX session cannot be silently recreated
+    // from an unchanged provider session (`sid`). A fresh provider sign-in is required.
+    if (
+      providerSessionHash &&
+      (await this.sessions.hasRevokedProviderSession(user.userId, providerSessionHash))
+    ) {
+      await this.audit.record({
+        actorUserId: user.userId,
+        actorUnitId: user.unitId,
+        requestId: input.requestId,
+        action: 'auth:login',
+        resourceType: 'session',
+        resourceId: null,
+        outcome: 'denied',
+        metadata: {providerId, issuer, reason: 'provider_session_revoked'},
+      });
+      throw new ApiError(401, 'UNAUTHORIZED', 'המושב בוטל ונדרשת התחברות מחדש.');
     }
 
     const permissions = await this.sessions.getPermissionsForRoleFromDb(user.roleId);
@@ -270,6 +318,9 @@ export class AuthService {
       unitId: user.unitId,
       tokenHash,
       csrfTokenHash,
+      identityProviderId: providerId,
+      identityIssuer: issuer,
+      providerSessionHash,
       expiresAt,
       idleExpiresAt,
       nowIso,
@@ -297,7 +348,7 @@ export class AuthService {
       resourceType: 'session',
       resourceId: sessionId,
       outcome: 'success',
-      metadata: {providerId: input.provider.providerId, rotated: Boolean(revokedSessionId)},
+      metadata: {providerId, issuer, rotated: Boolean(revokedSessionId)},
     });
 
     await this.audit.record({
@@ -308,7 +359,7 @@ export class AuthService {
       resourceType: 'session',
       resourceId: sessionId,
       outcome: 'success',
-      metadata: {providerId: input.provider.providerId, rotated: Boolean(revokedSessionId)},
+      metadata: {providerId, issuer, rotated: Boolean(revokedSessionId)},
     });
 
     const principal: AuthenticatedPrincipal = {
@@ -426,9 +477,11 @@ export class AuthService {
       }
     }
 
+    const revocationReason = isOwner ? 'owner_revocation' : 'admin_revocation';
     const revoked = await this.sessions.revokeSessionById(
       target.sessionId,
       getNow().toISOString(),
+      revocationReason,
     );
     await this.audit.record({
       actorUserId: input.actor.userId,
@@ -439,7 +492,7 @@ export class AuthService {
       resourceId: target.sessionId,
       outcome: 'success',
       metadata: {
-        reason: isOwner ? 'owner_revocation' : 'admin_revocation',
+        reason: revocationReason,
         revoked,
         targetUserId: target.userId,
       },
@@ -472,9 +525,11 @@ export class AuthService {
       }
     }
 
+    const revocationReason = isSelf ? 'self_revoke_all' : 'admin_revoke_all';
     const revokedCount = await this.sessions.revokeAllUserSessions(
       target.userId,
       getNow().toISOString(),
+      revocationReason,
     );
     await this.audit.record({
       actorUserId: input.actor.userId,
@@ -679,6 +734,230 @@ export class AuthService {
         reason: 'role_changed',
         previousRoleId: target.roleId,
         newRoleId: input.newRoleId,
+        revokedCount: result.revokedCount,
+      },
+    });
+
+    return {revokedCount: result.revokedCount};
+  }
+
+  /**
+   * Explicitly maps an external provider identity (providerId, issuer, subject) to an
+   * existing MECHANIX user. Strictly restricted to active admins.
+   * Never auto-links by email and rejects cross-provider collisions cleanly (409 CONFLICT).
+   */
+  async mapUserIdentity(input: {
+    readonly requestId: string;
+    readonly actor: AuthenticatedPrincipal;
+    readonly targetUserId: string;
+    readonly providerId: string;
+    readonly issuer: string;
+    readonly subject: string;
+  }): Promise<{identityId: string}> {
+    if (
+      !input.actor.permissions.includes('manage_users_and_base_data') ||
+      input.actor.role !== 'admin'
+    ) {
+      await this.audit.record({
+        actorUserId: input.actor.userId,
+        actorUnitId: input.actor.unitId,
+        requestId: input.requestId,
+        action: 'identity:mapped',
+        resourceType: 'user',
+        resourceId: input.targetUserId,
+        outcome: 'denied',
+        metadata: {reason: 'unauthorized_identity_mapping'},
+      });
+      throw new ApiError(403, 'FORBIDDEN', 'אין הרשאה לקשר זהות חיצונית למשתמש.');
+    }
+
+    const providerId = input.providerId.trim();
+    const issuer = normalizeIssuer(input.issuer);
+    const subject = input.subject.trim();
+    if (!providerId || !issuer || !subject) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'נדרשים providerId, issuer ו-subject תקינים.');
+    }
+
+    const target = await this.sessions.findUserById(input.targetUserId);
+    if (!target || !target.userActive) {
+      throw new ApiError(404, 'NOT_FOUND', 'המשתמש המבוקש אינו קיים או שאינו פעיל.');
+    }
+
+    const existing = await this.sessions.findIdentityMappingByIssuerSubject(issuer, subject);
+    if (existing) {
+      await this.audit.record({
+        actorUserId: input.actor.userId,
+        actorUnitId: input.actor.unitId,
+        requestId: input.requestId,
+        action: 'identity:mapped',
+        resourceType: 'identity',
+        resourceId: existing.identityId,
+        outcome: 'denied',
+        metadata: {reason: 'identity_conflict', providerId, issuer},
+      });
+      throw new ApiError(409, 'CONFLICT', 'הזהות החיצונית כבר מקושרת למשתמש אחר.');
+    }
+
+    const identityId = crypto.randomUUID();
+    await this.sessions.mapUserIdentity({
+      identityId,
+      userId: target.userId,
+      providerId,
+      issuer,
+      subject,
+      mappedByUserId: input.actor.userId,
+      nowIso: getNow().toISOString(),
+    });
+
+    await this.audit.record({
+      actorUserId: input.actor.userId,
+      actorUnitId: input.actor.unitId,
+      requestId: input.requestId,
+      action: 'identity:mapped',
+      resourceType: 'identity',
+      resourceId: identityId,
+      outcome: 'success',
+      metadata: {targetUserId: target.userId, providerId, issuer},
+    });
+
+    return {identityId};
+  }
+
+  /**
+   * Deactivates an external identity mapping and atomically revokes active MECHANIX sessions
+   * created via that provider and issuer. Preserves historical mappings and audit logs.
+   */
+  async revokeUserIdentity(input: {
+    readonly requestId: string;
+    readonly actor: AuthenticatedPrincipal;
+    readonly identityId: string;
+  }): Promise<{revokedCount: number}> {
+    const mapping = await this.sessions.findIdentityMappingById(input.identityId);
+    if (!mapping) {
+      throw new ApiError(404, 'NOT_FOUND', 'מיפוי הזהות המבוקש לא נמצא.');
+    }
+
+    if (
+      !input.actor.permissions.includes('manage_users_and_base_data') ||
+      input.actor.role !== 'admin'
+    ) {
+      await this.audit.record({
+        actorUserId: input.actor.userId,
+        actorUnitId: input.actor.unitId,
+        requestId: input.requestId,
+        action: 'identity:revoked',
+        resourceType: 'identity',
+        resourceId: mapping.identityId,
+        outcome: 'denied',
+        metadata: {reason: 'unauthorized_identity_revocation'},
+      });
+      throw new ApiError(403, 'FORBIDDEN', 'אין הרשאה לבטל קישור זהות חיצונית.');
+    }
+
+    const result = await this.sessions.revokeUserIdentityAndSessions({
+      identityId: mapping.identityId,
+      userId: mapping.userId,
+      providerId: mapping.providerId,
+      issuer: mapping.issuer,
+      nowIso: getNow().toISOString(),
+      reason: 'identity_unmapped',
+    });
+
+    await this.audit.record({
+      actorUserId: input.actor.userId,
+      actorUnitId: input.actor.unitId,
+      requestId: input.requestId,
+      action: 'identity:revoked',
+      resourceType: 'identity',
+      resourceId: mapping.identityId,
+      outcome: 'success',
+      metadata: {
+        targetUserId: mapping.userId,
+        providerId: mapping.providerId,
+        issuer: mapping.issuer,
+        revokedCount: result.revokedCount,
+      },
+    });
+
+    return {revokedCount: result.revokedCount};
+  }
+
+  /**
+   * Synchronizes a provider-side session revocation event (e.g., Clerk `session.revoked` /
+   * `session.ended` webhook) into MECHANIX D1 sessions.
+   */
+  async syncProviderSessionRevoked(input: {
+    readonly requestId: string;
+    readonly providerId: string;
+    readonly issuer: string;
+    readonly providerSessionId: string;
+  }): Promise<{revokedCount: number}> {
+    const issuer = normalizeIssuer(input.issuer);
+    const providerSessionId = input.providerSessionId.trim();
+    if (!issuer || !providerSessionId) {
+      return {revokedCount: 0};
+    }
+
+    const providerSessionHash = await hashOpaqueToken(`${issuer}\0${providerSessionId}`);
+    const revoked = await this.sessions.revokeSessionsByProviderSessionHash(
+      providerSessionHash,
+      getNow().toISOString(),
+      'provider_revoked',
+    );
+
+    for (const row of revoked) {
+      await this.audit.record({
+        actorUserId: row.userId,
+        actorUnitId: row.unitId,
+        requestId: input.requestId,
+        action: 'session:revoked',
+        resourceType: 'session',
+        resourceId: row.sessionId,
+        outcome: 'success',
+        metadata: {reason: 'provider_revoked', providerId: input.providerId, issuer},
+      });
+    }
+
+    return {revokedCount: revoked.length};
+  }
+
+  /**
+   * Synchronizes a provider-side user disable/ban/delete event (e.g., Clerk `user.deleted` /
+   * `user.banned` / `user.locked`) by revoking all active sessions for the mapped user.
+   * Does not delete MECHANIX users, equipment, or historical audit records.
+   */
+  async syncProviderUserDisabled(input: {
+    readonly requestId: string;
+    readonly providerId: string;
+    readonly issuer: string;
+    readonly subject: string;
+  }): Promise<{revokedCount: number}> {
+    const mapped = await this.sessions.findUserByIdentity({
+      providerId: input.providerId,
+      issuer: input.issuer,
+      subject: input.subject,
+    });
+    if (!mapped) {
+      return {revokedCount: 0};
+    }
+
+    const result = await this.sessions.deactivateUserAndRevokeSessions(
+      mapped.userId,
+      getNow().toISOString(),
+    );
+
+    await this.audit.record({
+      actorUserId: null,
+      actorUnitId: mapped.unitId,
+      requestId: input.requestId,
+      action: 'user:deactivated',
+      resourceType: 'user',
+      resourceId: mapped.userId,
+      outcome: 'success',
+      metadata: {
+        reason: 'provider_user_disabled',
+        providerId: input.providerId,
+        issuer: normalizeIssuer(input.issuer),
         revokedCount: result.revokedCount,
       },
     });

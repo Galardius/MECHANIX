@@ -69,10 +69,38 @@ try {
         try {
           assert.equal(restored.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
           assert.deepEqual(snapshot(restored), expected);
-          if (index > 0) {
+          if (index >= 1) {
             for (const change of ["location_id='lb'", "category_id='cb'"]) {
               assert.throws(() => restored.exec('UPDATE equipment SET ' + change), /FOREIGN KEY/);
             }
+          }
+          if (index >= 2) {
+            const t = '2026-01-01T00:00:00.000Z';
+            restored.exec(
+              `INSERT INTO user_identities (identity_id,user_id,provider_id,issuer,subject,is_active,created_at,updated_at) VALUES ('id-1','u','clerk','https://dev.example.test','sub_1',1,'${t}','${t}')`,
+            );
+            // Same subject under a different issuer is allowed (no cross-provider collision).
+            restored.exec(
+              `INSERT INTO user_identities (identity_id,user_id,provider_id,issuer,subject,is_active,created_at,updated_at) VALUES ('id-2','u','oidc-corp','https://sso.example.test','sub_1',1,'${t}','${t}')`,
+            );
+            // Duplicate (issuer, subject) must be rejected by the uniqueness constraint.
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO user_identities (identity_id,user_id,provider_id,issuer,subject,is_active,created_at,updated_at) VALUES ('id-3','u','other','https://dev.example.test','sub_1',1,'${t}','${t}')`,
+                ),
+              /UNIQUE/,
+            );
+            // Invalid user_id foreign key must be rejected.
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO user_identities (identity_id,user_id,provider_id,issuer,subject,is_active,created_at,updated_at) VALUES ('id-4','missing','clerk','https://dev.example.test','sub_2',1,'${t}','${t}')`,
+                ),
+              /FOREIGN KEY/,
+            );
+            // Clean up synthetic probes so snapshot/restore comparison remains clean.
+            restored.exec("DELETE FROM user_identities WHERE identity_id IN ('id-1','id-2')");
           }
           if (index + 1 < files.length) {
             migrate(restored, files[index + 1]);

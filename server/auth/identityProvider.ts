@@ -16,15 +16,26 @@ export interface AuthenticationRequest {
 }
 
 /**
+ * Normalizes an identity provider issuer URL (trims whitespace and strips trailing slashes).
+ * Used consistently across token verification, DB mapping, and session synchronization.
+ */
+export function normalizeIssuer(rawIssuer: string): string {
+  return rawIssuer.trim().replace(/\/+$/, '');
+}
+
+/**
  * Successful identity verification result.
- * Intentionally carries identity ONLY — never role, unitId, or permissions.
+ * Intentionally carries identity ONLY — never role, unitId, permissions, or auto-link email claims.
  * Authorization is resolved exclusively from the MECHANIX database.
  */
 export interface IdentityVerificationResult {
   readonly ok: true;
   readonly identitySubject: string;
   readonly username: string;
-  readonly providerId?: string;
+  readonly providerId: string;
+  readonly issuer: string;
+  /** External provider session identifier (e.g. Clerk `sid`), hashed before persistence. */
+  readonly providerSessionId?: string;
 }
 
 export interface IdentityVerificationFailure {
@@ -34,16 +45,18 @@ export interface IdentityVerificationFailure {
     | 'provider_unavailable'
     | 'account_disabled'
     | 'identity_unmapped'
-    | 'provider_forbidden';
+    | 'provider_forbidden'
+    | 'provider_session_revoked'
+    | 'policy_rejected';
 }
 
 /**
- * Pluggable authentication provider contract prepared for future corporate SSO/OIDC
- * or local authentication adapter.
- * No production provider or credentials are configured in Milestone 1.7.
+ * Pluggable authentication provider contract prepared for Clerk, corporate SSO/OIDC,
+ * SAML, or approved local authentication adapters.
  */
 export interface IdentityProvider {
   readonly providerId: string;
+  readonly issuer?: string;
   readonly kind?: IdentityProviderKind;
   readonly isTestOnly?: boolean;
   verifyCredentials(input: {

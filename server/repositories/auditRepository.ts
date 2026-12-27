@@ -3,9 +3,14 @@ import type {MechanixDatabase} from '../db/client';
 import {auditLogs} from '../db/schema';
 import type {AuditLogInput, AuditRepository} from './types';
 
-const REDACTED_KEYS = /(?:password|secret|token|cookie|authorization|csrf)/i;
+const REDACTED_KEYS =
+  /(?:password|secret|token|cookie|authorization|csrf|jwt|assertion|api[-_]?key|signing[-_]?key|clerk[-_]?secret)/i;
+const REDACTED_VALUE_PATTERN = /^(?:sk_(?:test|live)_|whsec_|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.)/;
 
 function redactValue(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return REDACTED_VALUE_PATTERN.test(value.trim()) ? '[REDACTED]' : value;
+  }
   if (Array.isArray(value)) {
     return value.map(redactValue);
   }

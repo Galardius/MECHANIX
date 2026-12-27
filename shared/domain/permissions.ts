@@ -39,6 +39,10 @@ const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<PermissionAction>> = {
   ]),
 };
 
+export function getPermissionsForRole(role: UserRole): ReadonlySet<PermissionAction> {
+  return ROLE_PERMISSIONS[role];
+}
+
 export function hasPermission(role: UserRole, action: PermissionAction): boolean {
   return ROLE_PERMISSIONS[role].has(action);
 }

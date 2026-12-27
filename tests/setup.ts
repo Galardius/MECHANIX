@@ -4,14 +4,16 @@ import {cleanup} from '@testing-library/react';
 import {setClockProvider} from '@shared/domain/clock';
 
 afterEach(() => {
-  cleanup();
   setClockProvider(null);
-  window.localStorage.clear();
-  document.documentElement.className = '';
-  document.documentElement.removeAttribute('data-theme');
-  document.documentElement.removeAttribute('data-density');
-  document.documentElement.removeAttribute('data-text-size');
-  document.documentElement.removeAttribute('data-reduced-motion');
+  if (typeof window !== 'undefined') {
+    cleanup();
+    window.localStorage.clear();
+    document.documentElement.className = '';
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-density');
+    document.documentElement.removeAttribute('data-text-size');
+    document.documentElement.removeAttribute('data-reduced-motion');
+  }
 });
 
 if (typeof window !== 'undefined' && !window.matchMedia) {

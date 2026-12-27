@@ -6,9 +6,9 @@
 
 - **סביבת ייצור:** https://mechanix.barzilai.workers.dev/
 - **מאגר רשמי:** https://github.com/Galardius/MECHANIX
-- **אבן דרך נוכחית:** Milestone 1.4 (שלב 2 במפת הדרכים — ייצוב הנדסי, נעילת מערכת עיצוב וממשל פרויקט)
+- **אבן דרך נוכחית:** Milestone 1.5 (שלב 3 במפת הדרכים — תשתית Backend ו־D1 מקומית; ממשק המשתמש ממשיך לפעול במצב הדגמה מבודד כברירת מחדל)
 
-> **הבהרה:** הגרסה הנוכחית פועלת עם **נתוני הדגמה מבודדים וסינתטיים בלבד**. אין להזין מידע אישי, מידע מטופלים או להשתמש בחתימות ההדגמה לצורך תיעוד תפעולי.
+> **הבהרה:** הגרסה הפעילה ב־UI עדיין מציגה **נתוני הדגמה מבודדים וסינתטיים בלבד**. תשתית `server/` ו־`drizzle/` זמינה לפיתוח מקומי בלבד ואינה מחוברת לייצור.
 
 ---
 
@@ -73,6 +73,9 @@ bun run dev
 | `bun run test:visual` | יצירת צילומי מועמדים ב־`visual-review/candidates/` |
 | `bun run test:visual:compare` | השוואה בייט־לבייט מול צילומי ייחוס של המעטפת ו־`approved/` |
 | `bun run audit:equipment <path>` | ביקורת קריאה בלבד של קובץ מקור / JSON ציוד ומחלקות |
+| `bun run db:generate` | יצירת מיגרציות SQL מקומיות מ־`server/db/schema.ts` לתיקיית `drizzle/` |
+
+> **תשתית Backend מקומית (שלב 3 — Milestone 1.5):** קוד ה־API (`server/`), סכמת Drizzle ותצורת הפיתוח הנפרדת (`wrangler.dev.jsonc`) נועדו לפיתוח ובדיקה מקומיים בלבד (`bun run test tests/unit/backendFoundation.test.ts`). קובץ הייצור `wrangler.jsonc` לא שונה.
 
 > **הערה להשוואה חזותית בלינוקס:** צילומי הייחוס ב־`visual-review/shell/` נוצרו עם החלקת גופנים בגווני אפור (`rgba=none`). בסביבות Linux שמפעילות `10-sub-pixel-rgb.conf` כברירת מחדל, עלול להופיע הפרש subpixel anti-aliasing סביב טקסטים גם ללא שינוי UI. ראה פירוט ב־`DESIGN_TOKENS.md`.
 

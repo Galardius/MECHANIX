@@ -103,11 +103,15 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 
 ---
 
-## 7. ארכיטקטורה עתידית (שלב 3 ואילך — טרם מומשה)
+## 7. תשתית Backend — שלב 3 (Milestone 1.5, מקומית בלבד)
 
-- **Backend:** Cloudflare Workers + Hono (`/api/v1/*`)
-- **Database / ORM:** Cloudflare D1 + Drizzle ORM (**סכמת מסד הנתונים טרם אושרה ואין להנפיק סכמה סופית לפני שלב 3**)
-- **Object Storage:** Cloudflare R2 לקבצים פרטיים (בדיקת סוג, גודל ותוכן לפני הנגשה)
-- **אבטחה וזהות:** אימות אמיתי (סיסמאות מגובבות/ספק זהות ארגוני), מושבים בצד שרת (`HttpOnly`, `Secure`, `SameSite`), הגנת CSRF, אכיפת RBAC ובידוד יחידה **בכל** endpoint, יומן ביקורת (Audit Log) בלתי ניתן לעריכה.
-- **אמינות והתאוששות:** גיבוי יומי ולפני מיגרציה (נתונים + יומן + קבצי R2 + מניפסט), בדיקות שחזור בסביבה מבודדת, וכשל שרת שאינו עובר לכתיבה מקומית שקטה.
-- **נתונים ועבודה לא מקוונת:** ייבוא/ייצוא מבוקר עם תצוגת הפרשים ואישור מפורש; נעילה אופטימית למניעת דריסת עריכות מקבילות; מצב offline מוגבל לקריאה שאושרה בלבד במכשירים משותפים.
+### מומש מקומית (טרם מחובר לייצור)
+- **API & Routing:** Hono תחת `server/index.ts` ו־`server/routes/v1.ts` (`/api/v1/health`, `/api/v1/me`, `/api/v1/equipment`, `/api/v1/equipment/:id`, `/api/v1/locations`), עם `X-Request-Id`, מעטפת תגובה אחידה, טיפול שגיאות מרכזי וולידציית Zod (`shared/schemas/api.ts`).
+- **Database & Migrations:** סכמת Drizzle SQLite/D1 ראשונית (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ומיגרציה מקומית תחת `drizzle/`. תצורת פיתוח מקומית נפרדת ב־`wrangler.dev.jsonc` (`wrangler.jsonc` נשאר ללא שינוי).
+- **Auth, RBAC, Unit Isolation & CSRF:** Deny-by-default ב־`server/middleware/auth.ts`, `D1SessionResolver` עם גיבוב SHA-256 ל־tokens (`server/auth/session.ts`), ממשק `IdentityProvider` להרחבה עתידית, הגנת CSRF (`server/auth/csrf.ts`), ויומן ביקורת מצרף־בלבד (`server/repositories/auditRepository.ts`) שמסתיר שדות רגישים.
+- **הכנת Frontend:** `MechanixApiClient`, `ApiMechanixService` ו־`createMechanixDataService` (`src/services/providerFactory.ts`). ברירת המחדל נשארת `demo`; מצב `api` מעביר שגיאות ללא fallback שקט לדמו.
+
+### טרם מומש / טרם חובר
+- בחירת ספק זהות סופי ונקודות כניסה/יציאה (`login`/`logout`).
+- הקמת משאבי D1/R2 אמיתיים, מיגרציות מרוחקות וחיבור API לייצור.
+- גיבויים, שחזור, ייבוא נתוני מקור מותאמים ומצב offline.

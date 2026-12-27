@@ -6,6 +6,7 @@ import type {MechanixDatabase} from '../db/client';
 import {rolePermissions, roles, sessions, units, users} from '../db/schema';
 import type {PrincipalSessionResolver} from './identityProvider';
 
+export const DEFAULT_SESSION_ABSOLUTE_TIMEOUT_MS = 8 * 60 * 60 * 1000;
 export const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 export const DEFAULT_SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -29,6 +30,23 @@ export interface ResolvedSession {
   readonly principal: AuthenticatedPrincipal;
   /** Server-only SHA-256 hex digest from sessions.csrf_token_hash; never return to clients. */
   readonly csrfTokenHash: string;
+}
+
+/**
+ * Generates a cryptographically strong URL-safe opaque token using Web Crypto CSPRNG.
+ * Compatible with Cloudflare Workers, Bun, and Node without importing node:crypto.
+ */
+export function generateOpaqueToken(byteLength = 32): string {
+  if (!Number.isInteger(byteLength) || byteLength < 16 || byteLength > 128) {
+    throw new RangeError('byteLength must be an integer between 16 and 128.');
+  }
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 /**
@@ -88,6 +106,29 @@ export function serializeSessionCookie(rawToken: string, options: SessionCookieO
 
 export function serializeClearSessionCookie(name: string, secure: boolean): string {
   const parts = [`${name}=`, 'Path=/', 'Max-Age=0', 'HttpOnly', 'SameSite=Lax'];
+  if (secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+/**
+ * Serializes the session-bound CSRF cookie (readable by JS so the SPA can echo it in
+ * X-CSRF-Token; validated server-side against sessions.csrf_token_hash).
+ */
+export function serializeCsrfCookie(rawCsrfToken: string, options: SessionCookieOptions): string {
+  const parts = [
+    `${options.name}=${encodeURIComponent(rawCsrfToken)}`,
+    `Path=${options.path ?? '/'}`,
+    `Max-Age=${options.maxAgeSeconds}`,
+    'SameSite=Lax',
+  ];
+  if (options.secure) {
+    parts.push('Secure');
+  }
+  return parts.join('; ');
+}
+
+export function serializeClearCsrfCookie(name: string, secure: boolean): string {
+  const parts = [`${name}=`, 'Path=/', 'Max-Age=0', 'SameSite=Lax'];
   if (secure) parts.push('Secure');
   return parts.join('; ');
 }

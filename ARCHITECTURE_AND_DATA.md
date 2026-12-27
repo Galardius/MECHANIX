@@ -1,6 +1,6 @@
 # ARCHITECTURE_AND_DATA.md — ארכיטקטורה, גבולות מודולים ומודל נתונים
 
-מסמך זה מבחין באופן ברור בין **המימוש הנוכחי (Milestone 1.4 — הדגמה מודולרית בצד לקוח)** לבין **ארכיטקטורת היעד העתידית (שלב 3 ואילך)**.
+שלב 3 בתהליך. הממשק פועל בהדגמה מבודדת ותשתית השרת זמינה לפיתוח מקומי בלבד.
 
 ---
 
@@ -34,7 +34,7 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 - **`src/components/common|forms|tables|navigation|feedback/`**: מבני פריסה ו־UX משותפים (`PageContainer`, `PageHeader`, `PageToolbar`, `PageSection`, `ActionBar`, `DialogLayout`, `FormLayout`, `DataTable`, `LoadingState`, `EmptyState`, `ErrorState`, `StatusIndicators`).
 - **`src/features/`**: כל מודול אחראי למסכים ולזרימות שלו בלבד. אין ייבוא פנימי שרירותי של קומפוננטות עסקיות ממודול אחר (למעט `AppearanceControls` המשותף למגירת המראה בכותרת ולעמוד `/settings/appearance`).
 - **`src/features/dev/DesignSystemPreviewPage.tsx`**: נטען אך ורק תחת `import.meta.env.DEV` ומוסר לחלוטין מ־`dist/`.
-- **`src/services/`**: שכבת הגישה לנתונים מוגדרת דרך הממשק `MechanixDataService` (`src/services/types.ts`). החלפה עתידית ל־API אמיתי תיעשה דרך מימוש נוסף של הממשק ללא שינוי רכיבי UI.
+- **`src/services/`**: שכבת הגישה לנתונים מוגדרת דרך הממשק `MechanixDataService` (`src/services/types.ts`). מימוש API נפרד קיים לצד שירות ההדגמה, כמפורט בסעיף 7.
 - **`shared/`**: קוד טהור המתאים לשימוש חוזר עתידי בשרת (`Cloudflare Workers`). אין להכניס לשם `import.meta.env` או APIs של דפדפן.
 
 ---
@@ -64,12 +64,12 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 - **פרמטרי URL בקטלוג הציוד (`equipmentSearch` ב־`shared/schemas/equipment.ts`):** `tab`, `q`, `category`, `family`, `location`, `status` — נשמרים ומאופשרים לשיתוף וניווט Back/Forward.
 
 ### ישויות עיקריות (`shared/types/domain.ts`)
-- `DemoUser` (`userId`, `username`, `fullName`, `role`, `unit`, `email`, `phone`)
-- `EquipmentRecord` (`eqId`, `name`, `family`, `category`, `status`, `location`, `serialNumber?`, `qrCode?`, `quantity?`, `recordType?`, `schedulesSummary?`)
+- `DemoUser` (`userId`, `username`, `fullName`, `role`, `unit`, `email`, `phone`, `isDemoAccount`)
+- `EquipmentRecord` (`eqId`, `name`, `family`, `category`, `status`, `location`, `serialNumber?`, `qrCode?`, `quantity`, `recordKind`, `isUnscheduled`, `scheduleSummary?`)
 - `InspectionTemplate` (`templateId`, `model`, `items[]` עם `isMandatory`, `isCritical`, `requireNaJustification`)
 - `OperationalTask` (`taskId`, `title`, `dueIso`, `status`, `eqId?`, `frequency?`, `isExternalVendor?`)
 - `OperationalAlert` (`alertId`, `severity`, `title`, `detail`, `targetRoute`, `createdIso`, `unread`)
-- `UpcomingInspectionPreview`, `ContactPreview`, `KnowledgeDocPreview`, `GlobalSearchResultGroup`
+- `UpcomingInspectionPreview`, `ContactPreview`, `KnowledgePreview`, `GlobalSearchResultGroup`
 
 ---
 
@@ -103,15 +103,19 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 
 ---
 
-## 7. תשתית Backend — שלב 3 (Milestone 1.5, מקומית בלבד)
+## 7. תשתית Backend — שלב 3 (Milestone 1.5.1, מקומית בלבד)
 
 ### מומש מקומית (טרם מחובר לייצור)
 - **API & Routing:** Hono תחת `server/index.ts` ו־`server/routes/v1.ts` (`/api/v1/health`, `/api/v1/me`, `/api/v1/equipment`, `/api/v1/equipment/:id`, `/api/v1/locations`), עם `X-Request-Id`, מעטפת תגובה אחידה, טיפול שגיאות מרכזי וולידציית Zod (`shared/schemas/api.ts`).
-- **Database & Migrations:** סכמת Drizzle SQLite/D1 ראשונית (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ומיגרציה מקומית תחת `drizzle/`. תצורת פיתוח מקומית נפרדת ב־`wrangler.dev.jsonc` (`wrangler.jsonc` נשאר ללא שינוי).
+- **Database & Migrations:** סכמת Drizzle SQLite/D1 ראשונית (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ושתי מיגרציות מקומיות תחת `drizzle/`. תצורת פיתוח מקומית נפרדת ב־`wrangler.dev.jsonc` (`wrangler.jsonc` נשאר ללא שינוי).
 - **Auth, RBAC, Unit Isolation & CSRF:** Deny-by-default ב־`server/middleware/auth.ts`, `D1SessionResolver` עם גיבוב SHA-256 ל־tokens (`server/auth/session.ts`), ממשק `IdentityProvider` להרחבה עתידית, הגנת CSRF (`server/auth/csrf.ts`), ויומן ביקורת מצרף־בלבד (`server/repositories/auditRepository.ts`) שמסתיר שדות רגישים.
 - **הכנת Frontend:** `MechanixApiClient`, `ApiMechanixService` ו־`createMechanixDataService` (`src/services/providerFactory.ts`). ברירת המחדל נשארת `demo`; מצב `api` מעביר שגיאות ללא fallback שקט לדמו.
 
+### תרגול שחזור מקומי
+הריצו `node scripts/check-local-recovery.mjs` עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה ומשחזר לקובץ זמני נפרד. הוא משווה סכמה ותוכן, בודק שלמות וקשרים, ומשווה שדרוג מעותק משוחזר לשדרוג המקור. שינוי הרשאות בעותק בודק שההשוואה מזהה פער ושהמקור והגיבוי נשארים ללא שינוי. הקבצים הזמניים נמחקים בסיום.
+
+התרגול אינו מתחבר ל־Cloudflare. הוא אינו בודק שחזור D1 מרוחק, קבצי R2 או התחברות משתמשים. לפני מעבר לשלב 4 יש לבדוק גישה לכל תפקיד, בידוד יחידות ותפוגת מושבים בסביבת בדיקות, ולתרגל בה שחזור מבודד עם מדידת זמן ובדיקת הרשאות.
+
 ### טרם מומש / טרם חובר
-- בחירת ספק זהות סופי ונקודות כניסה/יציאה (`login`/`logout`).
-- הקמת משאבי D1/R2 אמיתיים, מיגרציות מרוחקות וחיבור API לייצור.
-- גיבויים, שחזור, ייבוא נתוני מקור מותאמים ומצב offline.
+- **שלב 3:** בחירת ספק זהות סופי, נקודות כניסה/יציאה (`login`/`logout`), הקמת סביבת בדיקות/D1/R2 מאושרות, מיגרציות מרוחקות, תרגול גיבוי ושחזור בסביבה מרוחקת וחיבור API לייצור.
+- **שלבים מתקדמים:** ייבוא נתוני מקור מותאמים (שלב 4) ומצב offline מבוקר לקריאה בלבד (שלב 6).

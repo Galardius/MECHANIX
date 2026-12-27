@@ -52,7 +52,12 @@ export function extractCookieValue(cookieHeader: string | undefined, name: strin
     if (eqIndex < 0) continue;
     const key = pair.slice(0, eqIndex).trim();
     if (key === name) {
-      return decodeURIComponent(pair.slice(eqIndex + 1).trim());
+      const raw = pair.slice(eqIndex + 1).trim();
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        return null;
+      }
     }
   }
   return null;

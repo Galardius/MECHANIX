@@ -222,6 +222,13 @@ describe('Stage 3 backend foundation (Hono + Drizzle D1 + RBAC + Unit Isolation)
         {DB: d1},
       );
       expect(revoked.status).toBe(401);
+
+      const malformed = await apiApp.request(
+        pathName,
+        {method: 'GET', headers: {cookie: 'mechanix_session=%E0%A4%A'}},
+        {DB: d1},
+      );
+      expect(malformed.status).toBe(401);
     }
   });
 
@@ -310,16 +317,35 @@ describe('Stage 3 backend foundation (Hono + Drizzle D1 + RBAC + Unit Isolation)
       resourceType: 'session',
       resourceId: 's-tech-a',
       outcome: 'success',
-      metadata: {note: 'ok', rawToken: 'super-secret', password: 'pw', csrfToken: 'c'},
+      metadata: {
+        note: 'ok',
+        rawToken: 'super-secret',
+        password: 'pw',
+        csrfToken: 'c',
+        nested: {cookie: 'session=abc', authorization: 'Bearer xyz', safe: 1},
+        items: [{secret: 'hidden', label: 'visible'}],
+      },
     });
 
     const rows = await db.select().from(auditLogs);
     expect(rows).toHaveLength(1);
-    const meta = JSON.parse(rows[0].metadataJson ?? '{}') as Record<string, unknown>;
+    const meta = JSON.parse(rows[0].metadataJson ?? '{}') as {
+      note: string;
+      rawToken: string;
+      password: string;
+      csrfToken: string;
+      nested: {cookie: string; authorization: string; safe: number};
+      items: {secret: string; label: string}[];
+    };
     expect(meta.note).toBe('ok');
     expect(meta.rawToken).toBe('[REDACTED]');
     expect(meta.password).toBe('[REDACTED]');
     expect(meta.csrfToken).toBe('[REDACTED]');
+    expect(meta.nested.cookie).toBe('[REDACTED]');
+    expect(meta.nested.authorization).toBe('[REDACTED]');
+    expect(meta.nested.safe).toBe(1);
+    expect(meta.items[0].secret).toBe('[REDACTED]');
+    expect(meta.items[0].label).toBe('visible');
   });
 
   it('validates invalid query params and enforces loud errors without demo fallback in ApiMechanixService', async () => {

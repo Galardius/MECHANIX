@@ -1,0 +1,1076 @@
+import * as React from 'react';
+import {useNavigate, useSearch} from '@tanstack/react-router';
+import {Controller, useForm, useWatch} from 'react-hook-form';
+import {zodResolver} from '@hookform/resolvers/zod';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  FileCheck2,
+  RotateCcw,
+  Save,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react';
+import {toast} from 'sonner';
+import {getTodayIso, formatDisplayDate} from '@shared/domain/clock';
+import {evaluateInspectionCompletion} from '@shared/domain/inspectionRules';
+import {
+  INSPECTION_RESULT_LABELS,
+  SIGNATURE_STATUS_LABELS,
+} from '@shared/constants/labels';
+import {
+  inspectionPreviewFormSchema,
+  type InspectionPreviewFormValues,
+} from '@shared/schemas/inspection';
+import type {InspectionItemValue, InspectionResult, SignatureStatus} from '@shared/types/domain';
+import {useTheme} from '@/app/providers/ThemeProvider';
+import {
+  useDemoInspectionTemplates,
+  useDemoUsers,
+  useEquipmentList,
+} from '@/hooks/useDemoData';
+import {
+  demoInspectionDraftRepository,
+  type InspectionDraftSnapshot,
+} from '@/services/demoInspectionDraftRepository';
+import {PageContainer} from '@/components/common/PageContainer';
+import {PageHeader} from '@/components/common/PageHeader';
+import {ActionBar} from '@/components/common/ActionBar';
+import {DialogLayout} from '@/components/common/DialogLayout';
+import {
+  EquipmentStatusBadge,
+  TechCode,
+} from '@/components/common/StatusIndicators';
+import {FormField, FormLayout, FormSection} from '@/components/forms/FormLayout';
+import {Combobox} from '@/components/ui/combobox';
+import {Input} from '@/components/ui/input';
+import {Textarea} from '@/components/ui/textarea';
+import {Button} from '@/components/ui/button';
+import {Badge} from '@/components/ui/badge';
+import {Alert} from '@/components/ui/alert';
+import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
+import {Separator} from '@/components/ui/separator';
+import {cn} from '@/lib/utils';
+
+interface CompletedPreviewRecord {
+  readonly eqId: string;
+  readonly eqName: string;
+  readonly equipmentStatusUnchanged: string;
+  readonly inspectionDate: string;
+  readonly technicianName: string;
+  readonly signatureName: string;
+  readonly result: InspectionResult;
+  readonly signatureStatus: SignatureStatus;
+  readonly failedItemsCount: number;
+  readonly opensCorrectiveAction: boolean;
+}
+
+const ITEM_CHOICES: readonly {
+  readonly value: Exclude<InspectionItemValue, ''>;
+  readonly label: string;
+  readonly activeClass: string;
+}[] = [
+  {
+    value: 'pass',
+    label: 'תקין',
+    activeClass:
+      'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  },
+  {
+    value: 'fail',
+    label: 'ליקוי',
+    activeClass:
+      'border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]',
+  },
+  {
+    value: 'na',
+    label: 'לא רלוונטי',
+    activeClass:
+      'border-[var(--status-archived-border)] bg-[var(--status-archived-bg)] text-[var(--status-archived-fg)]',
+  },
+];
+
+export function InspectionPreviewPage() {
+  const navigate = useNavigate();
+  const search = useSearch({strict: false}) as {eqId?: string};
+  const {activeUserId} = useTheme();
+  const {data: users = []} = useDemoUsers();
+  const {data: equipmentList = []} = useEquipmentList();
+  const {data: templates = []} = useDemoInspectionTemplates();
+
+  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
+
+  type PendingTransition =
+    | {readonly type: 'equipment'; readonly nextEqId: string}
+    | {readonly type: 'template'; readonly nextTemplateId: string}
+    | {readonly type: 'restore'; readonly draft: InspectionDraftSnapshot}
+    | {readonly type: 'url-equipment'; readonly nextEqId: string};
+
+  const [selectedTemplateId, setSelectedTemplateId] = React.useState('demo-tpl-single');
+  const [draftRevision, setDraftRevision] = React.useState(0);
+  const [draftSavedAt, setDraftSavedAt] = React.useState<string | null>(null);
+  const [completedRecord, setCompletedRecord] = React.useState<CompletedPreviewRecord | null>(null);
+  const [signatureInvalidated, setSignatureInvalidated] = React.useState(false);
+  const [signedSnapshot, setSignedSnapshot] = React.useState<string | null>(null);
+  const [lastSavedSnapshot, setLastSavedSnapshot] = React.useState<string | null>(null);
+  const [pendingTransition, setPendingTransition] = React.useState<PendingTransition | null>(null);
+  const [lastSyncedUrlEqId, setLastSyncedUrlEqId] = React.useState<string>('');
+
+  const savedDrafts = React.useMemo(() => {
+    void draftRevision;
+    return demoInspectionDraftRepository.listDrafts(activeUserId);
+  }, [activeUserId, draftRevision]);
+
+  const activeTemplate = React.useMemo(
+    () => templates.find((t) => t.templateId === selectedTemplateId) ?? templates[0],
+    [templates, selectedTemplateId],
+  );
+
+  const defaultEqId = React.useMemo(() => {
+    if (search.eqId && equipmentList.some((e) => e.eqId === search.eqId)) {
+      return search.eqId;
+    }
+    return '';
+  }, [search.eqId, equipmentList]);
+
+  const form = useForm<InspectionPreviewFormValues>({
+    resolver: zodResolver(inspectionPreviewFormSchema),
+    defaultValues: {
+      eqId: defaultEqId,
+      inspectionDate: getTodayIso(),
+      technicianName: currentUser?.fullName ?? 'טכנאי הדגמה',
+      items: (activeTemplate?.items ?? []).map((item) => ({
+        index: item.index,
+        value: '',
+        note: '',
+      })),
+      generalNotes: '',
+      // Signature confirmation MUST begin unsigned; technician identity never implies signature.
+      signatureName: '',
+    },
+  });
+
+  const refreshDrafts = React.useCallback(() => {
+    setDraftRevision((prev) => prev + 1);
+  }, []);
+
+  const invalidateSignatureIfNeeded = React.useCallback(() => {
+    setCompletedRecord((prev) => {
+      if (prev) {
+        setSignatureInvalidated(true);
+        setSignedSnapshot(null);
+        return null;
+      }
+      return prev;
+    });
+  }, []);
+
+  const buildContentSnapshot = React.useCallback(
+    (values: InspectionPreviewFormValues, templateId: string) => {
+      const targetTemplate = templates.find((t) => t.templateId === templateId) ?? activeTemplate;
+      return JSON.stringify({
+        eqId: values.eqId ?? '',
+        templateId,
+        inspectionDate: values.inspectionDate ?? '',
+        technicianName: values.technicianName ?? '',
+        generalNotes: values.generalNotes ?? '',
+        items: (targetTemplate?.items ?? []).map((item, idx) => ({
+          index: item.index,
+          value: values.items?.[idx]?.value ?? '',
+          note: values.items?.[idx]?.note ?? '',
+        })),
+      });
+    },
+    [templates, activeTemplate],
+  );
+
+  const hasMeaningfulUnsavedChanges = React.useCallback(() => {
+    const values = form.getValues();
+    const hasItemAnswerOrNote = (values.items ?? []).some(
+      (item) => (item?.value ?? '') !== '' || (item?.note ?? '').trim().length > 0,
+    );
+    const hasGeneralNotes = (values.generalNotes ?? '').trim().length > 0;
+    const hasSignature = (values.signatureName ?? '').trim().length > 0;
+    const defaultTechName = currentUser?.fullName ?? 'טכנאי הדגמה';
+    const defaultDate = getTodayIso();
+    const hasTechnicianChange =
+      (values.technicianName ?? '').trim() !== defaultTechName.trim();
+    const hasDateChange = (values.inspectionDate ?? '') !== defaultDate;
+    const hasAnyContent =
+      hasItemAnswerOrNote ||
+      hasGeneralNotes ||
+      hasSignature ||
+      hasTechnicianChange ||
+      hasDateChange ||
+      completedRecord !== null;
+
+    // Clearing the final saved field is also an edit.
+    if (lastSavedSnapshot && activeTemplate) {
+      const currentSnapshot = buildContentSnapshot(values, activeTemplate.templateId);
+      return currentSnapshot !== lastSavedSnapshot || hasSignature || completedRecord !== null;
+    }
+    return hasAnyContent;
+  }, [form, currentUser, completedRecord, lastSavedSnapshot, activeTemplate, buildContentSnapshot]);
+
+  // Populate initial item indices and empty defaults once templates load asynchronously
+  React.useEffect(() => {
+    if (!activeTemplate) return;
+    const currentItems = form.getValues('items') ?? [];
+    const needsSync =
+      currentItems.length !== activeTemplate.items.length ||
+      activeTemplate.items.some((_tplItem, idx) => typeof currentItems[idx]?.index !== 'number');
+    if (needsSync) {
+      form.setValue(
+        'items',
+        activeTemplate.items.map((tplItem, idx) => ({
+          index: tplItem.index,
+          value: currentItems[idx]?.value ?? '',
+          note: currentItems[idx]?.note ?? '',
+        })),
+      );
+    }
+  }, [activeTemplate, form]);
+
+  const watchedEqId = useWatch({control: form.control, name: 'eqId'});
+  const watchedInspectionDate = useWatch({control: form.control, name: 'inspectionDate'});
+  const watchedTechnicianName = useWatch({control: form.control, name: 'technicianName'});
+  const watchedItems = useWatch({control: form.control, name: 'items'});
+  const watchedGeneralNotes = useWatch({control: form.control, name: 'generalNotes'});
+  const watchedSignature = useWatch({control: form.control, name: 'signatureName'}) ?? '';
+
+  // Invalidate prior demonstration signature if any relevant field changes after signing
+  React.useEffect(() => {
+    if (!completedRecord || !signedSnapshot) return;
+    const currentSnapshot = JSON.stringify({
+      eqId: watchedEqId ?? '',
+      inspectionDate: watchedInspectionDate ?? '',
+      technicianName: watchedTechnicianName ?? '',
+      signatureName: (watchedSignature ?? '').trim(),
+      generalNotes: watchedGeneralNotes ?? '',
+      items: (activeTemplate?.items ?? []).map((item, idx) => ({
+        index: item.index,
+        value: watchedItems?.[idx]?.value ?? '',
+        note: watchedItems?.[idx]?.note ?? '',
+      })),
+    });
+    if (currentSnapshot !== signedSnapshot) {
+      invalidateSignatureIfNeeded();
+    }
+  }, [
+    completedRecord,
+    signedSnapshot,
+    watchedEqId,
+    watchedInspectionDate,
+    watchedTechnicianName,
+    watchedSignature,
+    watchedGeneralNotes,
+    watchedItems,
+    activeTemplate,
+    invalidateSignatureIfNeeded,
+  ]);
+
+  const selectedEquipment = React.useMemo(
+    () => equipmentList.find((e) => e.eqId === watchedEqId) ?? null,
+    [equipmentList, watchedEqId],
+  );
+
+  const normalizedWatchedItems = React.useMemo(() => {
+    if (!activeTemplate) return [];
+    return activeTemplate.items.map((item, idx) => ({
+      index: item.index,
+      value: watchedItems?.[idx]?.value ?? '',
+      note: watchedItems?.[idx]?.note ?? '',
+    }));
+  }, [activeTemplate, watchedItems]);
+
+  const evaluation = React.useMemo(() => {
+    if (!activeTemplate) return null;
+    return evaluateInspectionCompletion(activeTemplate, normalizedWatchedItems);
+  }, [activeTemplate, normalizedWatchedItems]);
+
+  const equipmentOptions = React.useMemo(
+    () =>
+      equipmentList.map((eq) => ({
+        value: eq.eqId,
+        label: eq.name,
+        meta: `${eq.eqId} · ${eq.location.department}`,
+      })),
+    [equipmentList],
+  );
+
+  const clearFormForTarget = React.useCallback(
+    (nextEqId: string, targetTemplateId: string) => {
+      const targetTemplate = templates.find((t) => t.templateId === targetTemplateId) ?? activeTemplate;
+      form.reset({
+        eqId: nextEqId,
+        inspectionDate: getTodayIso(),
+        technicianName: currentUser?.fullName ?? 'טכנאי הדגמה',
+        items: (targetTemplate?.items ?? []).map((item) => ({
+          index: item.index,
+          value: '',
+          note: '',
+        })),
+        generalNotes: '',
+        signatureName: '',
+      });
+      setCompletedRecord(null);
+      setSignedSnapshot(null);
+      setSignatureInvalidated(false);
+      setDraftSavedAt(null);
+      setLastSavedSnapshot(null);
+    },
+    [templates, activeTemplate, form, currentUser],
+  );
+
+  const syncUrlEqId = React.useCallback(
+    (nextEqId: string, replace = false) => {
+      setLastSyncedUrlEqId(nextEqId);
+      void navigate({
+        to: '/inspections',
+        search: nextEqId ? {eqId: nextEqId} : {},
+        replace,
+      });
+    },
+    [navigate],
+  );
+
+  const applyTransition = React.useCallback(
+    (transition: PendingTransition) => {
+      if (transition.type === 'equipment') {
+        clearFormForTarget(transition.nextEqId, selectedTemplateId);
+        syncUrlEqId(transition.nextEqId, false);
+        return;
+      }
+
+      if (transition.type === 'url-equipment') {
+        clearFormForTarget(transition.nextEqId, selectedTemplateId);
+        setLastSyncedUrlEqId(transition.nextEqId);
+        return;
+      }
+
+      if (transition.type === 'template') {
+        setSelectedTemplateId(transition.nextTemplateId);
+        clearFormForTarget(form.getValues('eqId'), transition.nextTemplateId);
+        return;
+      }
+
+      if (transition.type === 'restore') {
+        const {draft} = transition;
+        const targetTemplate = templates.find((t) => t.templateId === draft.templateId);
+        if (!targetTemplate) {
+          toast.error('לא ניתן לשחזר טיוטה: התבנית המקורית אינה זמינה.');
+          return;
+        }
+        setSelectedTemplateId(targetTemplate.templateId);
+        const answerByIndex = new Map(draft.items.map((item) => [item.index, item]));
+        const restoredItems = targetTemplate.items.map((item) => {
+          const saved = answerByIndex.get(item.index);
+          return {
+            index: item.index,
+            value: saved?.value ?? '',
+            note: saved?.note ?? '',
+          };
+        });
+        const nextValues: InspectionPreviewFormValues = {
+          eqId: draft.eqId,
+          inspectionDate: draft.inspectionDate,
+          technicianName: draft.technicianName,
+          items: restoredItems,
+          generalNotes: draft.generalNotes,
+          // Restoring a draft never restores a signed state.
+          signatureName: '',
+        };
+        form.reset(nextValues);
+        setCompletedRecord(null);
+        setSignedSnapshot(null);
+        setSignatureInvalidated(false);
+        setDraftSavedAt(draft.savedAtIso);
+        setLastSavedSnapshot(buildContentSnapshot(nextValues, targetTemplate.templateId));
+        if (draft.eqId !== search.eqId) {
+          syncUrlEqId(draft.eqId, false);
+        } else {
+          setLastSyncedUrlEqId(draft.eqId);
+        }
+        toast.success('טיוטת ההדגמה שוחזרה. החתימה נשארת לא חתומה עד לאישור מפורש.');
+      }
+    },
+    [
+      clearFormForTarget,
+      selectedTemplateId,
+      syncUrlEqId,
+      form,
+      templates,
+      buildContentSnapshot,
+      search.eqId,
+    ],
+  );
+
+  const requestTransition = React.useCallback(
+    (transition: PendingTransition) => {
+      if (transition.type === 'equipment') {
+        const prevEqId = form.getValues('eqId');
+        if (prevEqId === transition.nextEqId) return;
+        if (!prevEqId && !hasMeaningfulUnsavedChanges()) {
+          form.setValue('eqId', transition.nextEqId, {shouldDirty: true, shouldValidate: true});
+          syncUrlEqId(transition.nextEqId, false);
+          return;
+        }
+      }
+      if (transition.type === 'template' && transition.nextTemplateId === selectedTemplateId) {
+        return;
+      }
+
+      if (hasMeaningfulUnsavedChanges()) {
+        setPendingTransition(transition);
+        return;
+      }
+
+      applyTransition(transition);
+    },
+    [form, selectedTemplateId, hasMeaningfulUnsavedChanges, applyTransition, syncUrlEqId],
+  );
+
+  // Sync URL-driven eqId changes (direct navigation / back / forward) through the exact same transition guard
+  React.useEffect(() => {
+    if (defaultEqId === lastSyncedUrlEqId) return;
+    const currentEqId = form.getValues('eqId');
+    if (!currentEqId) {
+      if (defaultEqId) {
+        form.setValue('eqId', defaultEqId);
+      }
+      setLastSyncedUrlEqId(defaultEqId);
+      return;
+    }
+    if (currentEqId !== defaultEqId) {
+      requestTransition({type: 'url-equipment', nextEqId: defaultEqId});
+      return;
+    }
+    setLastSyncedUrlEqId(defaultEqId);
+  }, [defaultEqId, lastSyncedUrlEqId, form, requestTransition]);
+
+  const handleSelectTemplate = (nextTemplateId: string) => {
+    requestTransition({type: 'template', nextTemplateId});
+  };
+
+  const handleEquipmentChange = (nextEqId: string) => {
+    requestTransition({type: 'equipment', nextEqId});
+  };
+
+  const saveCurrentDraft = React.useCallback(() => {
+    if (!activeTemplate) {
+      toast.error('לא נבחרה תבנית ביקורת לשמירת טיוטה.');
+      return {ok: false as const};
+    }
+    const values = form.getValues();
+    const saveResult = demoInspectionDraftRepository.saveDraft({
+      userId: activeUserId,
+      eqId: values.eqId,
+      templateId: activeTemplate.templateId,
+      inspectionDate: values.inspectionDate,
+      technicianName: values.technicianName,
+      items: activeTemplate.items.map((tplItem, idx) => ({
+        index: tplItem.index,
+        value: values.items?.[idx]?.value ?? '',
+        note: values.items?.[idx]?.note ?? '',
+      })),
+      generalNotes: values.generalNotes,
+    });
+
+    if (!saveResult.ok) {
+      toast.error(saveResult.error);
+      return saveResult;
+    }
+
+    setDraftSavedAt(saveResult.draft.savedAtIso);
+    setLastSavedSnapshot(buildContentSnapshot(values, activeTemplate.templateId));
+    refreshDrafts();
+    toast.success('טיוטת הדגמה נשמרה במאגר הטיוטות המבודד (ללא כתיבה לאחסון הייצור).');
+    return saveResult;
+  }, [activeTemplate, activeUserId, form, refreshDrafts, buildContentSnapshot]);
+
+  const handleSaveDraft = () => {
+    saveCurrentDraft();
+  };
+
+  const handleRestoreDraft = (draft: InspectionDraftSnapshot) => {
+    requestTransition({type: 'restore', draft});
+  };
+
+  const handleConfirmSaveAndContinue = () => {
+    if (!pendingTransition) return;
+    const result = saveCurrentDraft();
+    if (!result.ok) {
+      // Do NOT switch equipment or discard unsaved form if draft saving failed.
+      return;
+    }
+    const target = pendingTransition;
+    setPendingTransition(null);
+    applyTransition(target);
+  };
+
+  const handleConfirmDiscardAndContinue = () => {
+    if (!pendingTransition) return;
+    const target = pendingTransition;
+    setPendingTransition(null);
+    applyTransition(target);
+  };
+
+  const handleCancelTransition = () => {
+    if (pendingTransition?.type === 'url-equipment') {
+      const currentEqId = form.getValues('eqId');
+      syncUrlEqId(currentEqId, true);
+    }
+    setPendingTransition(null);
+  };
+
+  const handleDeleteDraft = (draft: InspectionDraftSnapshot) => {
+    const removed = demoInspectionDraftRepository.deleteDraft(
+      draft.userId,
+      draft.templateId,
+      draft.eqId,
+    );
+    if (!removed) {
+      toast.error('לא ניתן למחוק את טיוטת ההדגמה.');
+      return;
+    }
+    refreshDrafts();
+    if (draft.eqId === watchedEqId && draft.templateId === activeTemplate?.templateId) {
+      setLastSavedSnapshot(null);
+      setDraftSavedAt(null);
+    }
+    toast.info('טיוטת ההדגמה הוסרה.');
+  };
+
+  const handleCompleteSubmit = form.handleSubmit((values) => {
+    if (!activeTemplate || !evaluation) return;
+
+    if (!evaluation.canComplete || !evaluation.result) {
+      toast.error(evaluation.blockingReasons[0] ?? 'לא ניתן להשלים את הטופס');
+      return;
+    }
+
+    if (!values.signatureName.trim()) {
+      form.setError('signatureName', {message: 'נדרשת חתימה מפורשת להשלמת תצוגת הביקורת'});
+      return;
+    }
+
+    const eq = equipmentList.find((e) => e.eqId === values.eqId);
+    setSignedSnapshot(
+      JSON.stringify({
+        eqId: values.eqId,
+        inspectionDate: values.inspectionDate,
+        technicianName: values.technicianName,
+        signatureName: values.signatureName.trim(),
+        generalNotes: values.generalNotes,
+        items: activeTemplate.items.map((item, idx) => ({
+          index: item.index,
+          value: values.items?.[idx]?.value ?? '',
+          note: values.items?.[idx]?.note ?? '',
+        })),
+      }),
+    );
+    setSignatureInvalidated(false);
+    setCompletedRecord({
+      eqId: values.eqId,
+      eqName: eq?.name ?? values.eqId,
+      equipmentStatusUnchanged: eq?.status ?? 'active',
+      inspectionDate: values.inspectionDate,
+      technicianName: values.technicianName,
+      signatureName: values.signatureName.trim(),
+      result: evaluation.result,
+      signatureStatus: 'signed_and_filed',
+      failedItemsCount: evaluation.failedIndices.length,
+      opensCorrectiveAction: evaluation.requiresCorrectiveAction,
+    });
+
+    toast.success('תצוגת השלמת ביקורת נחתמה והושלמה (מצב הדגמה בלבד).');
+  });
+
+  // Invalidate prior signature whenever checklist items or general notes change
+  const markFormEdited = React.useCallback(() => {
+    if (completedRecord) {
+      invalidateSignatureIfNeeded();
+    }
+  }, [completedRecord, invalidateSignatureIfNeeded]);
+
+  void watchedGeneralNotes;
+
+  return (
+    <PageContainer maxWidth="inspection">
+      <PageHeader
+        title="ביקורות — תצוגת טופס הדגמה"
+        description="תצוגת טופס ביקורת מבוססת React Hook Form ו־Zod. כל הפעולות והסעיפים במסך זה הם להדגמה בלבד ואינם יוצרים רשומות מחייבות."
+        meta={
+          draftSavedAt ? (
+            <Badge variant="info">
+              <span>{SIGNATURE_STATUS_LABELS.draft}</span>
+            </Badge>
+          ) : null
+        }
+      />
+
+      {/* Template model switcher */}
+      <div className="flex flex-wrap items-center gap-2">
+        {templates.map((tpl) => {
+          const active = tpl.templateId === activeTemplate?.templateId;
+          return (
+            <Button
+              key={tpl.templateId}
+              type="button"
+              variant={active ? 'default' : 'secondary'}
+              size="sm"
+              onClick={() => handleSelectTemplate(tpl.templateId)}
+            >
+              <span>
+                {tpl.model === 'single_equipment' ? 'דגם ציוד יחיד (הדגמה)' : 'דגם סבב קבוצה (הדגמה)'}
+              </span>
+            </Button>
+          );
+        })}
+      </div>
+
+      {/* Saved demonstration drafts */}
+      {savedDrafts.length > 0 ? (
+        <Card>
+          <CardHeader className="border-b border-border pb-2.5">
+            <CardTitle className="text-[length:var(--fs-table)]">
+              טיוטות הדגמה שמורות ({savedDrafts.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
+            {savedDrafts.map((draft) => {
+              const eqLabel =
+                equipmentList.find((e) => e.eqId === draft.eqId)?.name ||
+                draft.eqId ||
+                'ללא ציוד משויך';
+              const tplLabel =
+                templates.find((t) => t.templateId === draft.templateId)?.title ?? draft.templateId;
+              return (
+                <div
+                  key={draft.draftKey}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="truncate text-[length:var(--fs-table)] font-medium text-foreground">
+                      {eqLabel}
+                      {draft.eqId ? (
+                        <>
+                          {' '}
+                          (<TechCode>{draft.eqId}</TechCode>)
+                        </>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 text-[length:var(--fs-badge)] text-muted-foreground">
+                      <span className="truncate">{tplLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <TechCode>{formatDisplayDate(draft.inspectionDate)}</TechCode>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => handleRestoreDraft(draft)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>שחזור טיוטה</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => handleDeleteDraft(draft)}
+                      aria-label={`מחיקת טיוטה עבור ${eqLabel}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>מחיקה</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {signatureInvalidated ? (
+        <Alert variant="warning" title="החתימה הקודמת בוטלה עקב שינוי בטופס">
+          בוצעה עריכה בפרטי הביקורת לאחר החתימה. כדי לסמן את התצוגה כ״חתום ומתויק״ יש לאשר חתימה
+          מפורשת מחדש.
+        </Alert>
+      ) : null}
+
+      {/* Completion Preview Card (when signed in demo) */}
+      {completedRecord ? (
+        <Card className="border-primary/40">
+          <CardHeader className="border-b border-border pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FileCheck2 className="h-5 w-5 text-[var(--interactive-fg)]" strokeWidth={1.75} />
+                <CardTitle>תצוגה מקדימה של עותק חתום (הדגמה בלבד)</CardTitle>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={completedRecord.result === 'passed_with_issues' ? 'warning' : 'success'}
+                >
+                  {INSPECTION_RESULT_LABELS[completedRecord.result]}
+                </Badge>
+                <Badge variant="info">
+                  {SIGNATURE_STATUS_LABELS[completedRecord.signatureStatus]}
+                </Badge>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3 pt-4">
+            <div className="grid grid-cols-1 gap-3 text-[length:var(--fs-table)] sm:grid-cols-3">
+              <div>
+                <div className="text-[length:var(--fs-badge)] text-muted-foreground">ציוד</div>
+                <div className="font-medium">
+                  {completedRecord.eqName} (<TechCode>{completedRecord.eqId}</TechCode>)
+                </div>
+              </div>
+              <div>
+                <div className="text-[length:var(--fs-badge)] text-muted-foreground">תאריך ביקורת</div>
+                <TechCode className="font-medium">
+                  {formatDisplayDate(completedRecord.inspectionDate)}
+                </TechCode>
+              </div>
+              <div>
+                <div className="text-[length:var(--fs-badge)] text-muted-foreground">חתימת מבצע</div>
+                <div className="font-medium">{completedRecord.signatureName}</div>
+              </div>
+            </div>
+
+            {completedRecord.opensCorrectiveAction ? (
+              <Alert variant="warning" title="נפתחת משימת טיפול מתקן נפרדת (Corrective Action)">
+                הביקורת תועדה כ״בוצעה עם ליקויים״ ({completedRecord.failedItemsCount} סעיפים) לצד
+                סטטוס החתימה ״חתום ומתויק״. התראת הליקוי נשארת פעילה עד לאישור סגירה מורשה.
+              </Alert>
+            ) : null}
+
+            <Alert variant="info" title="סטטוס כשירות הציוד לא שונה אוטומטית">
+              חתימה על ביקורת לעולם אינה מחזירה ציוד אוטומטית לכשירות (active). החזרה לשירות היא
+              פעולה נפרדת ומפורשת בצירוף נימוק.
+            </Alert>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <FormLayout onSubmit={handleCompleteSubmit}>
+        {/* Section 1: Equipment Identification & Metadata */}
+        <FormSection
+          title="זיהוי ציוד ופרטי ביקורת"
+          description="בחרו ציוד מהרשימה. תאריך הביקורת מחושב לפי שעון Asia/Jerusalem."
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormField
+              label="בחירת ציוד"
+              htmlFor="inspection-eq-select"
+              required
+              error={form.formState.errors.eqId?.message}
+              className="md:col-span-2"
+            >
+              <Controller
+                control={form.control}
+                name="eqId"
+                render={({field}) => (
+                  <Combobox
+                    id="inspection-eq-select"
+                    options={equipmentOptions}
+                    value={field.value}
+                    onValueChange={handleEquipmentChange}
+                    placeholder="בחרו ציוד לביקורת..."
+                    searchPlaceholder="חיפוש לפי שם או קוד ציוד..."
+                    invalid={Boolean(form.formState.errors.eqId)}
+                  />
+                )}
+              />
+            </FormField>
+
+            {selectedEquipment ? (
+              <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-dropdown)] border border-border bg-secondary/40 px-4 py-3">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <TechCode className="font-semibold text-[var(--interactive-fg)]">
+                      {selectedEquipment.eqId}
+                    </TechCode>
+                    <span className="font-medium text-foreground">{selectedEquipment.name}</span>
+                  </div>
+                  <div className="text-[length:var(--fs-badge)] text-muted-foreground">
+                    {selectedEquipment.location.building} · {selectedEquipment.location.department}
+                    {selectedEquipment.serialNumber ? (
+                      <>
+                        {' '}
+                        · סידורי: <TechCode>{selectedEquipment.serialNumber}</TechCode>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+                <EquipmentStatusBadge status={selectedEquipment.status} />
+              </div>
+            ) : null}
+
+            <FormField
+              label="תאריך ביקורת"
+              htmlFor="inspection-date"
+              required
+              error={form.formState.errors.inspectionDate?.message}
+            >
+              <Input
+                id="inspection-date"
+                type="date"
+                className="mech-code"
+                aria-invalid={Boolean(form.formState.errors.inspectionDate)}
+                {...form.register('inspectionDate')}
+              />
+            </FormField>
+
+            <FormField
+              label="מבצע הביקורת"
+              htmlFor="inspection-technician"
+              required
+              error={form.formState.errors.technicianName?.message}
+            >
+              <Input
+                id="inspection-technician"
+                aria-invalid={Boolean(form.formState.errors.technicianName)}
+                {...form.register('technicianName')}
+              />
+            </FormField>
+          </div>
+        </FormSection>
+
+        {/* Section 2: Demonstration Checklist */}
+        {activeTemplate ? (
+          <FormSection
+            title={activeTemplate.title}
+            description="סמנו עבור כל סעיף: תקין, ליקוי או לא רלוונטי. סעיפי חובה נגזרים מהתבנית בלבד."
+          >
+            <div className="divide-y divide-border rounded-[var(--radius-dropdown)] border border-border bg-card">
+              {activeTemplate.items.map((item, idx) => {
+                const currentAnswer = watchedItems?.[idx];
+                const selectedVal = currentAnswer?.value ?? '';
+                const needsNaNote =
+                  selectedVal === 'na' &&
+                  activeTemplate.requireNaJustification &&
+                  (currentAnswer?.note ?? '').trim().length === 0;
+
+                return (
+                  <div key={item.index} className="space-y-3 p-4">
+                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="mech-code text-[length:var(--fs-badge)] font-semibold text-muted-foreground">
+                            {String(item.index + 1).padStart(2, '0')}
+                          </span>
+                          <span className="text-[length:var(--fs-table)] font-medium text-foreground">
+                            {item.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {item.isMandatory ? <Badge variant="neutral">חובה בתבנית</Badge> : null}
+                          {item.isCritical ? <Badge variant="warning">סעיף קריטי</Badge> : null}
+                        </div>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label={`תוצאת ${item.label}`}
+                        className="inline-flex shrink-0 flex-wrap items-center gap-1.5"
+                      >
+                        {ITEM_CHOICES.map((choice) => {
+                          const isSelected = selectedVal === choice.value;
+                          return (
+                            <button
+                              key={choice.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              onClick={() => {
+                                form.setValue(`items.${idx}.index`, item.index, {
+                                  shouldDirty: false,
+                                });
+                                form.setValue(`items.${idx}.value`, choice.value, {
+                                  shouldDirty: true,
+                                });
+                                markFormEdited();
+                              }}
+                              className={cn(
+                                'min-h-[var(--control-h-sm)] rounded-[var(--radius-btn-sm)] border px-3 text-[length:var(--fs-secondary)] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring',
+                                isSelected
+                                  ? choice.activeClass
+                                  : 'border-border bg-secondary/45 text-muted-foreground hover:text-foreground',
+                              )}
+                            >
+                              {choice.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <Input
+                        placeholder={
+                          selectedVal === 'na'
+                            ? 'נימוק חובה לסימון לא רלוונטי (NA)...'
+                            : selectedVal === 'fail'
+                              ? 'תיאור הליקוי שנמצא...'
+                              : 'הערה לסעיף (אופציונלי)...'
+                        }
+                        aria-label={`הערה לסעיף ${item.index + 1}`}
+                        aria-invalid={needsNaNote || undefined}
+                        {...form.register(`items.${idx}.note`)}
+                      />
+                      {needsNaNote ? (
+                        <p className="mt-1 text-[length:var(--fs-badge)] font-medium text-[var(--status-error-fg)]">
+                          נדרש נימוק בעת סימון ״לא רלוונטי״ לפי הגדרת התבנית.
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </FormSection>
+        ) : null}
+
+        {/* Section 3: Notes, Validation & Signature Preview */}
+        <FormSection title="הערות כלליות וחתימת תצוגה מקדימה">
+          <FormField
+            label="הערות כלליות"
+            htmlFor="inspection-notes"
+            error={form.formState.errors.generalNotes?.message}
+          >
+            <Textarea
+              id="inspection-notes"
+              placeholder="הערות משלימות להדגמת הטופס..."
+              {...form.register('generalNotes')}
+            />
+          </FormField>
+
+          <Separator />
+
+          {/* Live Domain Rule Evaluation Banner */}
+          {evaluation ? (
+            evaluation.canComplete ? (
+              evaluation.result === 'passed_with_issues' ? (
+                <Alert variant="warning" title={`תוצאה צפויה: ${INSPECTION_RESULT_LABELS.passed_with_issues}`}>
+                  נמצאו {evaluation.failedIndices.length} ליקויים. התוצאה לא תוצג כ״בוצעה ללא
+                  ליקויים״ ותיפתח משימת טיפול מתקן נפרדת.
+                </Alert>
+              ) : (
+                <Alert variant="success" title={`תוצאה צפויה: ${INSPECTION_RESULT_LABELS.passed}`}>
+                  כל סעיפי החובה מולאו וניתן להציג חתימת הדגמה.
+                </Alert>
+              )
+            ) : (
+              <Alert variant="error" title="לא ניתן להשלים את הביקורת">
+                <ul className="mt-1 list-disc space-y-0.5 ps-4">
+                  {evaluation.blockingReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </Alert>
+            )
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormField
+              label="שם מלא לחתימת הדגמה"
+              htmlFor="inspection-signature"
+              required
+              hint="זהות המבצע אינה מהווה חתימה. יש להזין שם ולאשר חתימה מפורשת לתצוגה מקדימה בלבד."
+              error={form.formState.errors.signatureName?.message}
+            >
+              <Input
+                id="inspection-signature"
+                placeholder="הזינו שם מלא לאישור חתימה..."
+                aria-invalid={Boolean(form.formState.errors.signatureName)}
+                {...form.register('signatureName')}
+              />
+            </FormField>
+
+            <div className="flex flex-col justify-center rounded-[var(--radius-dropdown)] border border-dashed border-border bg-secondary/35 p-3.5 text-[length:var(--fs-secondary)]">
+              <div className="flex items-center gap-2 font-medium text-foreground">
+                <ShieldAlert className="h-4 w-4 text-[var(--interactive-fg)]" strokeWidth={1.75} />
+                <span>תצוגת חתימה</span>
+              </div>
+              <div className="mt-1 text-muted-foreground" data-testid="signature-preview-status">
+                {completedRecord
+                  ? `חתום (הדגמה): ${completedRecord.signatureName} · ${SIGNATURE_STATUS_LABELS.signed_and_filed}`
+                  : watchedSignature.trim()
+                    ? `טרם נחתם — ממתין ללחיצה על ״חתימה והשלמת תצוגה״ (${watchedSignature.trim()})`
+                    : 'טרם נחתם — הזינו שם חותם ולחצו על ״חתימה והשלמת תצוגה״'}
+              </div>
+            </div>
+          </div>
+        </FormSection>
+
+        <ActionBar
+          sticky
+          leading={
+            <span className="inline-flex items-center gap-1.5">
+              {evaluation?.canComplete ? (
+                <CheckCircle2 className="h-4 w-4 text-[var(--status-success)]" strokeWidth={1.75} />
+              ) : (
+                <AlertTriangle className="h-4 w-4 text-[var(--status-warning)]" strokeWidth={1.75} />
+              )}
+              <span>
+                {evaluation?.canComplete
+                  ? 'מוכן להשלמת תצוגה מקדימה'
+                  : 'יש להשלים את סעיפי החובה לפני חתימה'}
+              </span>
+            </span>
+          }
+          trailing={
+            <>
+              <Button type="button" variant="secondary" onClick={handleSaveDraft}>
+                <Save className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                <span>שמירת טיוטה</span>
+              </Button>
+              <Button type="submit" disabled={!evaluation?.canComplete}>
+                <ClipboardCheck className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                <span>חתימה והשלמת תצוגה</span>
+              </Button>
+            </>
+          }
+        />
+      </FormLayout>
+
+      <DialogLayout
+        open={pendingTransition !== null}
+        onOpenChange={(open) => {
+          if (!open) handleCancelTransition();
+        }}
+        title="שינויים שלא נשמרו בטופס הביקורת"
+        description={
+          pendingTransition?.type === 'restore'
+            ? 'שחזור הטיוטה יחליף את הנתונים הנוכחיים בטופס. בחרו כיצד להמשיך.'
+            : 'מעבר לציוד או לתבנית אחרת יאפס את הנתונים הנוכחיים כדי למנוע העברה בין רשומות.'
+        }
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={handleCancelTransition}>
+              ביטול והישארות ברשומה הנוכחית
+            </Button>
+            <Button type="button" variant="destructive" onClick={handleConfirmDiscardAndContinue}>
+              התעלמות משינויים והמשך
+            </Button>
+            <Button type="button" onClick={handleConfirmSaveAndContinue}>
+              <Save className="h-4 w-4" strokeWidth={1.75} />
+              <span>שמירת טיוטה והמשך</span>
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[length:var(--fs-secondary)] text-muted-foreground">
+          תשובות סעיפים, הערות לסעיפים, הערות כלליות וחתימות לעולם אינם מועברים אוטומטית בין
+          רשומות ציוד או תבניות ביקורת.
+        </p>
+      </DialogLayout>
+    </PageContainer>
+  );
+}

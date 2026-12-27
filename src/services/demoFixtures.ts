@@ -1,0 +1,556 @@
+import {addCalendarDaysIso, getTodayIso} from '@shared/domain/clock';
+import type {
+  ContactPreview,
+  DemoUser,
+  EquipmentRecord,
+  InspectionTemplate,
+  KnowledgePreview,
+  OperationalAlert,
+  OperationalTask,
+  UpcomingInspectionPreview,
+} from '@shared/types/domain';
+
+/**
+ * Isolated demonstration fixtures for Milestone 1 visual approval.
+ * Preserves documented identifiers from ARCHITECTURE_AND_DATA.md without fabricating
+ * unverified hospital-specific technical specs, certifications, or schedules.
+ */
+export const DEMO_USERS: readonly DemoUser[] = [
+  {
+    userId: 'demo-tech-1',
+    fullName: 'טכנאי הדגמה',
+    username: 'demo.tech',
+    role: 'technician',
+    unit: 'יחידת אלקטרו־מכניקה',
+    email: 'tech.demo@mechanix.local',
+    phone: '08-674-0001',
+    isDemoAccount: true,
+  },
+  {
+    userId: 'demo-manager-1',
+    fullName: 'מנהל תחום (הדגמה)',
+    username: 'demo.manager',
+    role: 'manager',
+    unit: 'יחידת אלקטרו־מכניקה',
+    email: 'manager.demo@mechanix.local',
+    phone: '08-674-0002',
+    isDemoAccount: true,
+  },
+  {
+    userId: 'demo-admin-1',
+    fullName: 'מנהל מערכת (הדגמה)',
+    username: 'demo.admin',
+    role: 'admin',
+    unit: 'יחידת אלקטרו־מכניקה',
+    email: 'admin.demo@mechanix.local',
+    phone: '08-674-0003',
+    isDemoAccount: true,
+  },
+  {
+    userId: 'demo-viewer-1',
+    fullName: 'צופה (הדגמה)',
+    username: 'demo.viewer',
+    role: 'viewer',
+    unit: 'יחידת אלקטרו־מכניקה',
+    email: 'viewer.demo@mechanix.local',
+    phone: '08-674-0004',
+    isDemoAccount: true,
+  },
+];
+
+export function buildDemoEquipment(): readonly EquipmentRecord[] {
+  const today = getTodayIso();
+
+  return [
+    {
+      eqId: 'AC-OR-01',
+      name: 'אוטוקלב גיבוי חדר ניתוח',
+      family: 'אוטוקלבים',
+      category: 'עיקור וחיטוי',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מבנה כירורגי',
+        department: 'חדר ניתוח',
+      },
+      status: 'active',
+      scheduleSummary: {
+        frequency: 'annual',
+        policy: 'fixed_calendar',
+        isExternalVendor: true,
+        nextDueIso: addCalendarDaysIso(today, 24),
+      },
+      isUnscheduled: false,
+      qrCode: 'MECH:AC-OR-01',
+    },
+    {
+      eqId: 'AC-DN-01',
+      name: 'אוטוקלב מרפאת שיניים — ילדים',
+      family: 'אוטוקלבים',
+      category: 'עיקור וחיטוי',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מרפאות חוץ',
+        department: 'מרפאת שיניים',
+      },
+      status: 'active',
+      isUnscheduled: true,
+      unscheduledReason: 'תוכנית ניקוי עצמאית לפי התראה — לא נדרש טיפול מתוכנן',
+      qrCode: 'MECH:AC-DN-01',
+    },
+    {
+      eqId: 'AC-DN-02',
+      name: 'אוטוקלב מרפאת שיניים — מבוגרים',
+      family: 'אוטוקלבים',
+      category: 'עיקור וחיטוי',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מרפאות חוץ',
+        department: 'מרפאת שיניים',
+      },
+      status: 'active',
+      isUnscheduled: true,
+      unscheduledReason: 'תוכנית ניקוי עצמאית לפי התראה — לא נדרש טיפול מתוכנן',
+      qrCode: 'MECH:AC-DN-02',
+    },
+    {
+      eqId: 'ML-02',
+      name: 'מערכת תפעולית ML-02',
+      family: 'מערכות ML',
+      category: 'אלקטרו־מכניקה',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מבנה מרכזי',
+        department: 'תשתיות טכניות',
+      },
+      status: 'active',
+      scheduleSummary: {
+        frequency: 'quarterly',
+        policy: 'fixed_calendar',
+        isExternalVendor: false,
+        nextDueIso: addCalendarDaysIso(today, 9),
+      },
+      isUnscheduled: false,
+      qrCode: 'MECH:ML-02',
+    },
+    {
+      eqId: 'ML-03',
+      name: 'מערכת תפעולית ML-03',
+      family: 'מערכות ML',
+      category: 'אלקטרו־מכניקה',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מבנה מרכזי',
+        department: 'תשתיות טכניות',
+      },
+      status: 'maintenance',
+      scheduleSummary: {
+        frequency: 'quarterly',
+        policy: 'fixed_calendar',
+        isExternalVendor: true,
+        nextDueIso: addCalendarDaysIso(today, 4),
+      },
+      isUnscheduled: false,
+      qrCode: 'MECH:ML-03',
+    },
+    {
+      eqId: 'US-80-1',
+      name: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 1',
+      family: 'אמבטיות אולטרסוניק',
+      category: 'עיקור וחיטוי',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מבנה כירורגי',
+        department: 'אספקה סטרילית',
+      },
+      status: 'active',
+      scheduleSummary: {
+        frequency: 'quarterly',
+        policy: 'fixed_calendar',
+        isExternalVendor: false,
+        nextDueIso: addCalendarDaysIso(today, 14),
+      },
+      isUnscheduled: false,
+      qrCode: 'MECH:US-80-1',
+    },
+    {
+      eqId: 'US-80-2',
+      name: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 2',
+      family: 'אמבטיות אולטרסוניק',
+      category: 'עיקור וחיטוי',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מבנה כירורגי',
+        department: 'אספקה סטרילית',
+      },
+      status: 'active',
+      scheduleSummary: {
+        frequency: 'quarterly',
+        policy: 'fixed_calendar',
+        isExternalVendor: false,
+        nextDueIso: addCalendarDaysIso(today, 14),
+      },
+      isUnscheduled: false,
+      qrCode: 'MECH:US-80-2',
+    },
+    {
+      eqId: 'US-RED-1',
+      name: 'אמבטיית אולטרסוניק אדומה',
+      family: 'אמבטיות אולטרסוניק',
+      category: 'עיקור וחיטוי',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מבנה כירורגי',
+        department: 'אספקה סטרילית',
+      },
+      status: 'active',
+      scheduleSummary: {
+        frequency: 'quarterly',
+        policy: 'fixed_calendar',
+        isExternalVendor: false,
+        nextDueIso: addCalendarDaysIso(today, 14),
+      },
+      isUnscheduled: false,
+      qrCode: 'MECH:US-RED-1',
+    },
+    {
+      eqId: 'ELV-MAIN',
+      name: 'מעלית ראשית',
+      family: 'מעליות והרמה',
+      category: 'מערכות הרמה',
+      recordKind: 'individual',
+      quantity: 1,
+      location: {
+        building: 'מבנה אשפוז מרכזי',
+        department: 'תשתיות בניין',
+      },
+      status: 'active',
+      scheduleSummary: {
+        schedId: 'sch-25',
+        frequency: 'annual',
+        policy: 'fixed_calendar',
+        isExternalVendor: true,
+        nextDueIso: addCalendarDaysIso(today, 31),
+      },
+      isUnscheduled: false,
+      templateNote: 'מקושר זמנית לתבנית hoists (sch-25) — ממתין לתבנית ייעודית מאושרת למעליות',
+      qrCode: 'MECH:ELV-MAIN',
+    },
+    {
+      eqId: 'DEMO-GRP-01',
+      name: 'שוטפי סירים — קבוצת הדגמה',
+      family: 'שוטפי סירים',
+      category: 'עיקור וחיטוי',
+      recordKind: 'group',
+      quantity: 6,
+      manufacturer: 'דוגמת יצרן',
+      model: 'DEMO-W200',
+      serialNumber: 'SN-DEMO-2026-GRP',
+      location: {
+        building: 'אגף אשפוז (הדגמה)',
+        floor: 'קומה 2',
+        department: 'מחלקות אשפוז',
+      },
+      status: 'active',
+      scheduleSummary: {
+        frequency: 'monthly',
+        policy: 'fixed_calendar',
+        isExternalVendor: false,
+        nextDueIso: addCalendarDaysIso(today, 2),
+      },
+      isUnscheduled: false,
+      isSyntheticDemo: true,
+      qrCode: 'MECH:DEMO-GRP-01',
+    },
+    {
+      eqId: 'DEMO-CMP-02',
+      name: 'מדחס אוויר טכני (דוגמה)',
+      family: 'אוויר דחוס',
+      category: 'מערכות אוויר ומים',
+      recordKind: 'individual',
+      quantity: 1,
+      manufacturer: 'דוגמת יצרן',
+      model: 'DEMO-AIR-55',
+      serialNumber: 'SN-DEMO-88412',
+      location: {
+        building: 'חדר מכונות (הדגמה)',
+        floor: 'קומה 1-',
+        department: 'תשתיות טכניות',
+      },
+      status: 'down',
+      scheduleSummary: {
+        frequency: 'monthly',
+        policy: 'floating',
+        isExternalVendor: false,
+        nextDueIso: addCalendarDaysIso(today, -2),
+      },
+      isUnscheduled: false,
+      isSyntheticDemo: true,
+      qrCode: 'MECH:DEMO-CMP-02',
+    },
+  ];
+}
+
+export function buildDemoTasks(): readonly OperationalTask[] {
+  const today = getTodayIso();
+
+  return [
+    {
+      taskId: 'TSK-DEMO-101',
+      title: 'בדיקת פעולת תיקון למערכת אוויר דחוס (הדגמה)',
+      eqId: 'DEMO-CMP-02',
+      eqName: 'מדחס אוויר טכני (דוגמה)',
+      locationLabel: 'חדר מכונות (הדגמה) · תשתיות טכניות',
+      dueIso: today,
+      status: 'open',
+      frequency: 'monthly',
+      isExternalVendor: false,
+      assigneeName: 'טכנאי הדגמה',
+      source: 'corrective_action',
+    },
+    {
+      taskId: 'TSK-DEMO-102',
+      title: 'סבב בדיקה חודשי — קבוצת שוטפי סירים (הדגמה)',
+      eqId: 'DEMO-GRP-01',
+      eqName: 'שוטפי סירים — קבוצת הדגמה',
+      locationLabel: 'אגף אשפוז (הדגמה) · קומה 2',
+      dueIso: addCalendarDaysIso(today, 2),
+      status: 'in_progress',
+      frequency: 'monthly',
+      isExternalVendor: false,
+      assigneeName: 'טכנאי הדגמה',
+      source: 'maintenance_plan',
+    },
+    {
+      taskId: 'TSK-DEMO-103',
+      title: 'תיאום טיפול רבעוני עם גורם חוץ — ML-03',
+      eqId: 'ML-03',
+      eqName: 'מערכת תפעולית ML-03',
+      locationLabel: 'מבנה מרכזי · תשתיות טכניות',
+      dueIso: addCalendarDaysIso(today, 4),
+      status: 'pending_approval',
+      frequency: 'quarterly',
+      isExternalVendor: true,
+      assigneeName: 'מנהל תחום (הדגמה)',
+      source: 'maintenance_plan',
+    },
+    {
+      taskId: 'TSK-DEMO-104',
+      title: 'הכנת ביקורת תלת־חודשית — אמבטיות אולטרסוניק',
+      eqId: 'US-80-1',
+      eqName: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 1',
+      locationLabel: 'מבנה כירורגי · אספקה סטרילית',
+      dueIso: addCalendarDaysIso(today, 14),
+      status: 'open',
+      frequency: 'quarterly',
+      isExternalVendor: false,
+      assigneeName: 'טכנאי הדגמה',
+      source: 'maintenance_plan',
+    },
+    {
+      taskId: 'TSK-DEMO-105',
+      title: 'מעקב ביקורת חצי־שנתית בודק מוסמך (sch-25)',
+      eqId: 'ELV-MAIN',
+      eqName: 'מעלית ראשית',
+      locationLabel: 'מבנה אשפוז מרכזי · תשתיות בניין',
+      dueIso: addCalendarDaysIso(today, 31),
+      status: 'open',
+      frequency: 'annual',
+      isExternalVendor: true,
+      assigneeName: 'מנהל תחום (הדגמה)',
+      source: 'maintenance_plan',
+    },
+  ];
+}
+
+export function buildDemoUpcomingInspections(): readonly UpcomingInspectionPreview[] {
+  const today = getTodayIso();
+
+  return [
+    {
+      schedId: 'demo-sch-1',
+      eqId: 'DEMO-GRP-01',
+      eqName: 'שוטפי סירים — קבוצת הדגמה',
+      locationLabel: 'אגף אשפוז (הדגמה)',
+      dueIso: addCalendarDaysIso(today, 2),
+      frequency: 'monthly',
+      isExternalVendor: false,
+      policy: 'fixed_calendar',
+    },
+    {
+      schedId: 'demo-sch-2',
+      eqId: 'ML-03',
+      eqName: 'מערכת תפעולית ML-03',
+      locationLabel: 'מבנה מרכזי · תשתיות טכניות',
+      dueIso: addCalendarDaysIso(today, 4),
+      frequency: 'quarterly',
+      isExternalVendor: true,
+      policy: 'fixed_calendar',
+    },
+    {
+      schedId: 'demo-sch-3',
+      eqId: 'US-80-1',
+      eqName: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 1',
+      locationLabel: 'מבנה כירורגי · אספקה סטרילית',
+      dueIso: addCalendarDaysIso(today, 14),
+      frequency: 'quarterly',
+      isExternalVendor: false,
+      policy: 'fixed_calendar',
+    },
+    {
+      schedId: 'sch-25',
+      eqId: 'ELV-MAIN',
+      eqName: 'מעלית ראשית',
+      locationLabel: 'מבנה אשפוז מרכזי · תשתיות בניין',
+      dueIso: addCalendarDaysIso(today, 31),
+      frequency: 'annual',
+      isExternalVendor: true,
+      policy: 'fixed_calendar',
+    },
+  ];
+}
+
+export function buildDemoAlerts(): readonly OperationalAlert[] {
+  const today = getTodayIso();
+
+  return [
+    {
+      alertId: 'ALRT-DEMO-1',
+      severity: 'error',
+      title: 'ציוד מושבת ממתין להחזרה לשירות מאושרת',
+      detail: 'DEMO-CMP-02 במצב מושבת — החזרה לשירות דורשת אישור מנהל תחום או מנהל מערכת עם נימוק.',
+      targetRoute: '/equipment/DEMO-CMP-02',
+      eqId: 'DEMO-CMP-02',
+      createdIso: addCalendarDaysIso(today, -1),
+      unread: true,
+    },
+    {
+      alertId: 'ALRT-DEMO-2',
+      severity: 'warning',
+      title: 'ציוד ללא תבנית ייעודית מאושרת (ELV-MAIN)',
+      detail: 'sch-25 מקושר זמנית לתבנית hoists עד לאישור תבנית מעליות ייעודית.',
+      targetRoute: '/equipment/ELV-MAIN',
+      eqId: 'ELV-MAIN',
+      createdIso: today,
+      unread: true,
+    },
+  ];
+}
+
+export const DEMO_INSPECTION_TEMPLATES: readonly InspectionTemplate[] = [
+  {
+    templateId: 'demo-tpl-single',
+    title: 'טופס ביקורת לדוגמה — ציוד יחיד (הדגמה בלבד)',
+    model: 'single_equipment',
+    requireNaJustification: true,
+    mandatoryItemIndices: [0, 1],
+    criticalItemIndices: [0],
+    isDemoTemplate: true,
+    items: [
+      {
+        index: 0,
+        label: 'סעיף הדגמה 1 — בדיקת שלמות חיצונית ושילוט זיהוי (סעיף חובה לדוגמה)',
+        isMandatory: true,
+        isCritical: true,
+      },
+      {
+        index: 1,
+        label: 'סעיף הדגמה 2 — אימות חיבורים ותצוגת פיקוד תקינה (סעיף חובה לדוגמה)',
+        isMandatory: true,
+        isCritical: false,
+      },
+      {
+        index: 2,
+        label: 'סעיף הדגמה 3 — בדיקת תקינות מחזור הפעלה בסיסי',
+        isMandatory: false,
+        isCritical: false,
+      },
+      {
+        index: 3,
+        label: 'סעיף הדגמה 4 — ניקיון סביבת עבודה וגישה תפעולית חופשית',
+        isMandatory: false,
+        isCritical: false,
+      },
+    ],
+  },
+  {
+    templateId: 'demo-tpl-fleet',
+    title: 'טופס ביקורת לדוגמה — סבב קבוצת ציוד (הדגמה בלבד)',
+    model: 'fleet_round',
+    requireNaJustification: true,
+    mandatoryItemIndices: [0],
+    criticalItemIndices: [],
+    isDemoTemplate: true,
+    items: [
+      {
+        index: 0,
+        label: 'סעיף סבב לדוגמה 1 — זיהוי וספירת יחידות פעילות בקבוצה (סעיף חובה)',
+        isMandatory: true,
+        isCritical: false,
+      },
+      {
+        index: 1,
+        label: 'סעיף סבב לדוגמה 2 — בדיקת התראות או חיווי תקלה ביחידות הסבב',
+        isMandatory: false,
+        isCritical: false,
+      },
+      {
+        index: 2,
+        label: 'סעיף סבב לדוגמה 3 — רישום חריגים ליחידה פרטנית במידת הצורך',
+        isMandatory: false,
+        isCritical: false,
+      },
+    ],
+  },
+];
+
+export const DEMO_CONTACTS: readonly ContactPreview[] = [
+  {
+    contactId: 'CNT-DEMO-1',
+    name: 'מוקד אחזקה אלקטרו־מכנית (הדגמה)',
+    roleTitle: 'תורנות טכנית',
+    departmentOrVendor: 'יחידת אלקטרו־מכניקה',
+    phone: '08-674-0100',
+    kind: 'department',
+  },
+  {
+    contactId: 'CNT-DEMO-2',
+    name: 'אחראית אספקה סטרילית (הדגמה)',
+    roleTitle: 'תיאום גישה לציוד',
+    departmentOrVendor: 'אספקה סטרילית',
+    phone: '08-674-0210',
+    kind: 'department',
+  },
+  {
+    contactId: 'CNT-DEMO-3',
+    name: 'נציג שירות חיצוני (הדגמה)',
+    roleTitle: 'ספק שירות שנתי',
+    departmentOrVendor: 'ספק שירות הדגמה',
+    phone: '03-555-0190',
+    kind: 'vendor',
+  },
+];
+
+export const DEMO_KNOWLEDGE: readonly KnowledgePreview[] = [
+  {
+    docId: 'KNW-DEMO-1',
+    code: 'FLT-DEMO-01',
+    title: 'רשומת תקלה לדוגמה — התראת לחץ אוויר נמוך',
+    relatedModel: 'DEMO-AIR-55',
+    partsNote: 'אטם שסתום כניסה (מק״ט דוגמה P-104)',
+    kind: 'fault',
+  },
+  {
+    docId: 'KNW-DEMO-2',
+    code: 'DOC-DEMO-02',
+    title: 'נוהל תיעוד החזרה לשירות (סיכום כללי המערכת)',
+    kind: 'guide',
+  },
+];

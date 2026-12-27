@@ -1,32 +1,46 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-theme="mechanix-blue" data-density="default" data-text-size="default">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#17191e" />
+    <title>MECHANIX — פורטל ניהול ותחזוקת מערכות אלקטרו־מכניות</title>
+    <meta
+      name="description"
+      content="פורטל ניהול ותחזוקת מערכות אלקטרו־מכניות — ציוד, תחזוקה מונעת, ביקורות ותפעול שוטף."
+    />
+    <meta property="og:title" content="MECHANIX" />
+    <meta
+      property="og:description"
+      content="פורטל ניהול ותחזוקת מערכות אלקטרו־מכניות"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
-      (() => {
-        let theme = 'dark';
+      (function () {
         try {
-          const prefs = localStorage.getItem('mechanix_2_ui_prefs_v1');
-          const legacy = localStorage.getItem('mechanix_2_ssot_v1');
-          const saved = prefs ? JSON.parse(prefs) : legacy ? JSON.parse(legacy) : null;
-          if (saved?.theme === 'light' || saved?.theme === 'dark') theme = saved.theme;
-        } catch {
-          // Use the documented dark default when browser storage is unavailable or invalid.
+          var raw = localStorage.getItem('mechanix_2_ui_prefs_v1');
+          var prefs = raw ? JSON.parse(raw) : null;
+          var activeUserId = (prefs && prefs.currentUserId) || 'demo-tech-1';
+          var userPrefs = (prefs && prefs.byUser && prefs.byUser[activeUserId]) || {};
+          var mode = userPrefs.mode || (prefs && prefs.theme === 'dark' ? 'dark' : prefs && prefs.theme === 'light' ? 'light' : 'system');
+          var palette = userPrefs.palette || 'mechanix-blue';
+          var density = userPrefs.density || 'default';
+          var textSize = userPrefs.textSize || 'default';
+          var reducedMotion = Boolean(userPrefs.reducedMotion);
+          var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolvedDark = mode === 'dark' || (mode === 'system' && systemDark);
+          var root = document.documentElement;
+          root.classList.toggle('dark', resolvedDark);
+          root.setAttribute('data-theme', palette);
+          root.setAttribute('data-density', density);
+          root.setAttribute('data-text-size', textSize);
+          root.setAttribute('data-reduced-motion', reducedMotion ? 'true' : 'false');
+        } catch (e) {
+          var fallbackDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.classList.toggle('dark', fallbackDark);
         }
-        document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]')?.setAttribute(
-          'content',
-          theme === 'dark' ? '#17191e' : '#fafbfc'
-        );
       })();
     </script>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-    <title>MECHANIX — מערכת אלקטרו-מכניקה אחודה</title>
   </head>
   <body>
     <div id="root"></div>

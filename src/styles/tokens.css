@@ -1,0 +1,137 @@
+/* ==========================================================================
+   Level 1: Primitive Design Tokens
+   Spacing (4px grid), radii, control heights, shell dimensions, z-index,
+   typography families, motion durations & easing.
+   ========================================================================== */
+
+:root {
+  /* Typography Families */
+  --font-sans: 'Heebo Variable', 'Heebo', 'Noto Sans Hebrew', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-wordmark: 'Play', 'Heebo Variable', system-ui, sans-serif;
+
+  /* Spacing Scale (4px foundation: 4, 8, 12, 16, 20, 24, 32, 48) */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-12: 3rem;     /* 48px */
+
+  /* Border Radius Scale (Milestone 1.2 Section 13) */
+  --radius-checkbox: 0.25rem;    /* 4px */
+  --radius-tooltip: 0.375rem;    /* 6px */
+  --radius-nav: 0.5rem;          /* 8px */
+  --radius-btn-sm: 0.5rem;       /* 8px */
+  --radius-btn: 0.625rem;        /* 10px */
+  --radius-input: 0.625rem;      /* 10px */
+  --radius-card: 0.75rem;        /* 12px */
+  --radius-dropdown: 0.75rem;    /* 12px */
+  --radius-scan: 0.875rem;       /* 14px */
+  --radius-dialog: 1rem;         /* 16px */
+  --radius-sheet-top: 1.25rem;   /* 20px */
+  --radius-badge: 9999px;
+
+  /* Icon Dimensions (Milestone 1.2 Section 12) */
+  --icon-inline: 0.875rem;       /* 14px */
+  --icon-sm: 1rem;               /* 16px */
+  --icon-btn: 1.125rem;          /* 18px */
+  --icon-nav: 1.25rem;           /* 20px */
+  --icon-header: 1.25rem;        /* 20px */
+  --icon-mobile-nav: 1.375rem;   /* 22px */
+  --icon-quick: 1.5rem;          /* 24px */
+  --icon-empty: 2.5rem;          /* 40px */
+
+  /* Control Minimum Heights — Desktop */
+  --control-h-xs: 1.625rem;     /* 26px */
+  --control-h-sm: 2rem;         /* 32px */
+  --control-h-md: 2.5rem;       /* 40px */
+  --control-h-lg: 2.75rem;      /* 44px */
+  --control-h-xl: 3rem;         /* 48px */
+
+  /* Shell & Layout Dimensions (Milestone 1.2 Section 6) */
+  --header-height: 4rem;        /* 64px desktop min-height */
+  --sidebar-width: 14.5rem;     /* 232px expanded */
+  --sidebar-width-collapsed: 4rem; /* 64px collapsed */
+  --mobile-drawer-max: 20rem;   /* 320px */
+  --bottom-nav-height: 4rem;    /* 64px + safe-area */
+  --search-max-w: 35rem;        /* 560px desktop global search */
+  --notifications-max-w: 22.5rem; /* 360px popover */
+  --avatar-size: 2.125rem;      /* 34px desktop */
+
+  --page-padding: 1.5rem;       /* 24px desktop */
+  --card-padding: 1.25rem;      /* 20px desktop */
+  --card-gap: 1rem;             /* 16px standard */
+
+  /* Content Max Widths */
+  --max-w-dashboard: 100rem;    /* 1600px */
+  --max-w-equipment-detail: 75rem; /* 1200px */
+  --max-w-settings: 68.75rem;   /* 1100px */
+  --max-w-inspection: 60rem;    /* 960px */
+  --max-w-profile: 50rem;       /* 800px */
+
+  /* Table Row Minimum Heights (controlled by density) */
+  --table-row-h: 3rem;          /* 48px default */
+  --table-cell-px: 0.875rem;
+  --table-cell-py: 0.625rem;
+
+  /* Motion Tokens (Milestone 1.2 Section 13) */
+  --duration-fast: 140ms;
+  --duration-default: 220ms;
+  --duration-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Z-Index Scale */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-sidebar: 35;
+  --z-dropdown: 40;
+  --z-overlay: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+}
+
+/* Mobile Control & Shell Overrides (< 1024px) */
+@media (max-width: 1023.98px) {
+  :root {
+    --control-h-xs: 2rem;       /* 32px */
+    --control-h-sm: 2.25rem;    /* 36px */
+    --control-h-md: 2.75rem;    /* 44px */
+    --control-h-lg: 3rem;       /* 48px */
+    --control-h-xl: 3.25rem;    /* 52px */
+
+    --header-height: 3.5rem;    /* 56px mobile */
+    --avatar-size: 2rem;        /* 32px mobile */
+    --page-padding: 1rem;       /* 16px mobile */
+    --card-padding: 1rem;       /* 16px mobile */
+    --card-gap: 0.75rem;        /* 12px mobile compact */
+    --radius-input: 0.75rem;    /* 12px mobile search/input */
+  }
+}
+
+/* Density Modes */
+:root[data-density='compact'] {
+  --table-row-h: 2.25rem;       /* 36px */
+  --table-cell-px: 0.75rem;
+  --table-cell-py: 0.375rem;
+  --card-padding: 1rem;
+  --card-gap: 0.875rem;
+}
+
+:root[data-density='default'] {
+  --table-row-h: 3rem;          /* 48px */
+  --table-cell-px: 0.875rem;
+  --table-cell-py: 0.625rem;
+}
+
+:root[data-density='comfortable'] {
+  --table-row-h: 3.5rem;        /* 56px */
+  --table-cell-px: 1rem;
+  --table-cell-py: 0.875rem;
+  --card-padding: 1.5rem;
+  --card-gap: 1.5rem;
+}

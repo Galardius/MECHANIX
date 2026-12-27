@@ -1,0 +1,225 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@import "./tokens.css";
+@import "./typography.css";
+@import "./shadows.css";
+@import "./animations.css";
+@import "./status.css";
+@import "./themes/mechanix-blue.css";
+@import "./themes/ice-blue.css";
+@import "./themes/graphite.css";
+@import "./themes/neutral.css";
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-interactive-fg: var(--interactive-fg);
+}
+
+/* ==========================================================================
+   Level 3: Base & Component Surface Treatments
+   Base resets live inside @layer base so Tailwind v4 utility classes
+   (e.g. border-transparent, border-sidebar-border) win cleanly in the cascade.
+   ========================================================================== */
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--border);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: var(--fs-body);
+    line-height: 1.55;
+  }
+
+  /* Visible keyboard focus standard */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle physical depth surfaces */
+.mech-card {
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.mech-btn-primary {
+  background: linear-gradient(180deg, var(--primary-top) 0%, var(--primary-bottom) 100%);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-foreground);
+  box-shadow: var(--shadow-button-primary);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.mech-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--primary-hover-top) 0%, var(--primary-hover-bottom) 100%);
+}
+
+.mech-btn-primary:active:not(:disabled) {
+  box-shadow: var(--shadow-button-primary-active);
+  transform: translateY(0.5px);
+}
+
+.mech-btn-secondary {
+  background: linear-gradient(180deg, var(--secondary-top) 0%, var(--secondary-bottom) 100%);
+  border: 1px solid var(--border);
+  color: var(--secondary-foreground);
+  box-shadow: var(--shadow-button-secondary);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.mech-btn-secondary:hover:not(:disabled) {
+  background: var(--secondary-hover);
+  border-color: var(--input);
+}
+
+.mech-btn-secondary:active:not(:disabled) {
+  box-shadow: var(--shadow-button-secondary-active);
+  transform: translateY(0.5px);
+}
+
+.mech-btn-destructive {
+  background: linear-gradient(180deg, var(--destructive-top) 0%, var(--destructive-bottom) 100%);
+  border: 1px solid var(--destructive-border);
+  color: var(--destructive-foreground);
+  box-shadow: var(--shadow-button-primary);
+  transition:
+    filter var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.mech-btn-destructive:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.mech-btn-destructive:active:not(:disabled) {
+  box-shadow: var(--shadow-button-primary-active);
+  transform: translateY(0.5px);
+}
+
+/* Recessed input field treatment */
+.mech-field {
+  background-color: var(--input-bg);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-input);
+  color: var(--foreground);
+  box-shadow: var(--shadow-field-inset);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.mech-field:hover:not(:disabled):not(:focus):not(:focus-visible) {
+  border-color: var(--ring);
+}
+
+.mech-field:focus,
+.mech-field:focus-visible,
+.mech-field[data-state='open'] {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow:
+    0 0 0 3px var(--ring-alpha),
+    var(--shadow-field-inset);
+}
+
+.mech-field[aria-invalid='true'] {
+  border-color: var(--status-error);
+}
+
+/* Elevated active tab */
+.mech-tab-trigger[data-state='active'] {
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
+  color: var(--foreground);
+  border-color: var(--border);
+  box-shadow: var(--shadow-tab-active);
+}
+
+/* Active sidebar item (borderless tinted surface, no heavy outline) */
+.mech-nav-active {
+  background-color: var(--sidebar-active-bg);
+  color: var(--sidebar-active-fg);
+}
+
+/* Safe area helper for mobile bottom navigation */
+.pb-safe-bottom {
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+/* A4 Clean Print Override */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #FFFFFF;
+    color: #0F172A;
+  }
+
+  .no-print {
+    display: none;
+  }
+
+  .mech-card {
+    background: #FFFFFF;
+    box-shadow: none;
+    border: 1px solid #CBD5E1;
+  }
+}

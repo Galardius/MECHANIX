@@ -28,3 +28,9 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+.wrangler/
+.dev.vars*
+test-results/
+playwright-report/
+coverage/
+visual-review/candidates/

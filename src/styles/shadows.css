@@ -1,0 +1,81 @@
+/* ==========================================================================
+   Physical Depth & Elevation Shadows (UI-SDK-DJ Nova Neutral Language)
+   Soft external shadows, subtle top bevel highlights, recessed inputs.
+   ========================================================================== */
+
+:root {
+  --shadow-xs: 0 1px 2px 0 oklch(0.18 0.015 255 / 5%);
+  --shadow-header-scrolled: 0 2px 8px -2px oklch(0.18 0.02 255 / 7%);
+  --shadow-bottom-nav: 0 -2px 10px -3px oklch(0.18 0.02 255 / 7%);
+  --shadow-card:
+    0 1px 2px 0 oklch(0.18 0.02 255 / 4%),
+    0 2px 6px -2px oklch(0.18 0.02 255 / 3%),
+    inset 0 1px 0 0 oklch(1 0 0 / 80%);
+  --shadow-popover:
+    0 4px 12px -2px oklch(0.16 0.02 255 / 9%),
+    0 10px 24px -6px oklch(0.16 0.02 255 / 7%),
+    inset 0 1px 0 0 oklch(1 0 0 / 70%);
+  --shadow-dialog:
+    0 16px 40px -8px oklch(0.16 0.025 255 / 16%),
+    0 4px 12px -2px oklch(0.16 0.025 255 / 7%);
+  --shadow-button-primary:
+    0 1px 2px 0 oklch(0.15 0.04 255 / 20%),
+    0 2px 4px -1px oklch(0.15 0.04 255 / 12%),
+    inset 0 1px 0 0 oklch(1 0 0 / 22%);
+  --shadow-button-primary-active:
+    0 1px 1px 0 oklch(0.15 0.04 255 / 16%),
+    inset 0 2px 4px 0 oklch(0.1 0.04 255 / 20%);
+  --shadow-button-secondary:
+    0 1px 2px 0 oklch(0.18 0.02 255 / 5%),
+    inset 0 1px 0 0 oklch(1 0 0 / 88%);
+  --shadow-button-secondary-active:
+    inset 0 1px 2px 0 oklch(0.18 0.02 255 / 10%);
+  --shadow-field-inset:
+    inset 0 1px 2px 0 oklch(0.18 0.02 255 / 6%),
+    0 1px 0 0 oklch(1 0 0 / 65%);
+  --shadow-tab-active:
+    0 1px 2px 0 oklch(0.18 0.02 255 / 8%),
+    0 1px 1px 0 oklch(0.18 0.02 255 / 4%),
+    inset 0 1px 0 0 oklch(1 0 0 / 88%);
+  --shadow-nav-active:
+    0 1px 2px 0 oklch(0.18 0.02 255 / 5%),
+    inset 0 1px 0 0 oklch(1 0 0 / 75%);
+}
+
+.dark {
+  --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 32%);
+  --shadow-header-scrolled: 0 4px 12px -4px oklch(0 0 0 / 45%);
+  --shadow-bottom-nav: 0 -4px 14px -4px oklch(0 0 0 / 45%);
+  --shadow-card:
+    0 1px 2px 0 oklch(0 0 0 / 36%),
+    0 3px 8px -2px oklch(0 0 0 / 24%),
+    inset 0 1px 0 0 oklch(1 0 0 / 5%);
+  --shadow-popover:
+    0 8px 20px -4px oklch(0 0 0 / 52%),
+    0 16px 36px -8px oklch(0 0 0 / 42%),
+    inset 0 1px 0 0 oklch(1 0 0 / 7%);
+  --shadow-dialog:
+    0 20px 48px -8px oklch(0 0 0 / 62%),
+    0 8px 16px -4px oklch(0 0 0 / 42%),
+    inset 0 1px 0 0 oklch(1 0 0 / 7%);
+  --shadow-button-primary:
+    0 1px 2px 0 oklch(0 0 0 / 40%),
+    0 2px 5px -1px oklch(0 0 0 / 26%),
+    inset 0 1px 0 0 oklch(1 0 0 / 18%);
+  --shadow-button-primary-active:
+    inset 0 2px 4px 0 oklch(0 0 0 / 36%);
+  --shadow-button-secondary:
+    0 1px 2px 0 oklch(0 0 0 / 32%),
+    inset 0 1px 0 0 oklch(1 0 0 / 6%);
+  --shadow-button-secondary-active:
+    inset 0 2px 3px 0 oklch(0 0 0 / 32%);
+  --shadow-field-inset:
+    inset 0 1px 2px 0 oklch(0 0 0 / 36%),
+    0 1px 0 0 oklch(1 0 0 / 4%);
+  --shadow-tab-active:
+    0 1px 3px 0 oklch(0 0 0 / 38%),
+    inset 0 1px 0 0 oklch(1 0 0 / 8%);
+  --shadow-nav-active:
+    0 1px 2px 0 oklch(0 0 0 / 30%),
+    inset 0 1px 0 0 oklch(1 0 0 / 6%);
+}

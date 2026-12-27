@@ -1,0 +1,142 @@
+/* ==========================================================================
+   Motion & Transitions
+   Fast 140ms / Default 220ms / Slow 240ms. Reduced-motion compliant.
+   ========================================================================== */
+
+@keyframes mech-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mech-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mech-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes mech-sheet-in-inline-start {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mech-sheet-in-inline-end {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mech-sheet-in-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mech-shimmer {
+  0% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+
+.mech-animate-fade {
+  animation: mech-fade-in var(--duration-fast) var(--ease-out);
+}
+
+.mech-animate-panel {
+  animation: mech-panel-in var(--duration-fast) var(--ease-out);
+}
+
+.mech-animate-dialog {
+  animation: mech-dialog-in var(--duration-default) var(--ease-out);
+}
+
+.mech-animate-sheet-start {
+  animation: mech-sheet-in-inline-start var(--duration-default) var(--ease-out);
+}
+
+.mech-animate-sheet-end {
+  animation: mech-sheet-in-inline-end var(--duration-default) var(--ease-out);
+}
+
+.mech-animate-sheet-bottom {
+  animation: mech-sheet-in-bottom var(--duration-default) var(--ease-out);
+}
+
+.mech-skeleton-pulse {
+  animation: mech-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-default: 0ms;
+    --duration-slow: 0ms;
+  }
+
+  .mech-animate-fade,
+  .mech-animate-panel,
+  .mech-animate-dialog,
+  .mech-animate-sheet-start,
+  .mech-animate-sheet-end,
+  .mech-animate-sheet-bottom,
+  .mech-skeleton-pulse {
+    animation: none;
+  }
+}
+
+:root[data-reduced-motion='true'] {
+  --duration-fast: 0ms;
+  --duration-default: 0ms;
+  --duration-slow: 0ms;
+}
+
+:root[data-reduced-motion='true'] .mech-animate-fade,
+:root[data-reduced-motion='true'] .mech-animate-panel,
+:root[data-reduced-motion='true'] .mech-animate-dialog,
+:root[data-reduced-motion='true'] .mech-animate-sheet-start,
+:root[data-reduced-motion='true'] .mech-animate-sheet-end,
+:root[data-reduced-motion='true'] .mech-animate-sheet-bottom,
+:root[data-reduced-motion='true'] .mech-skeleton-pulse {
+  animation: none;
+}

@@ -17,6 +17,8 @@ export interface WorkerBindings {
 export interface AppVariables {
   readonly requestId: string;
   readonly principal: AuthenticatedPrincipal | null;
+  /** Server-only SHA-256 hex digest from sessions.csrf_token_hash; never serialized to clients */
+  readonly sessionCsrfTokenHash: string | null;
 }
 
 export interface AppEnv {

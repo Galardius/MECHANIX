@@ -83,7 +83,7 @@ try {
           assert.notDeepEqual(snapshot(restored), beforeChange);
           assert.deepEqual(snapshot(saved), expected);
           assert.deepEqual(snapshot(source), expected);
-          console.log(name, 'isolated restore verified');
+          process.stdout.write(`${name} isolated restore verified\n`);
         } finally {
           restored.close();
         }

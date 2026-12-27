@@ -1,6 +1,7 @@
-import {and, asc, count, eq, like, or, type SQL} from 'drizzle-orm';
+import {and, asc, count, eq, or, type SQL} from 'drizzle-orm';
 import type {MechanixDatabase} from '../db/client';
 import {locations} from '../db/schema';
+import {likeContains} from './search';
 import type {
   LocationDto,
   LocationListFilters,
@@ -21,12 +22,11 @@ export class D1LocationRepository implements LocationRepository {
       conditions.push(eq(locations.building, filters.building));
     }
     if (filters.q) {
-      const pattern = `%${filters.q}%`;
       const searchExpr = or(
-        like(locations.locationId, pattern),
-        like(locations.building, pattern),
-        like(locations.department, pattern),
-        like(locations.room, pattern),
+        likeContains(locations.locationId, filters.q),
+        likeContains(locations.building, filters.q),
+        likeContains(locations.department, filters.q),
+        likeContains(locations.room, filters.q),
       );
       if (searchExpr) {
         conditions.push(searchExpr);

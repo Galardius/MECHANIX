@@ -8,6 +8,7 @@ export function requestContext() {
       incomingId && incomingId.length <= 128 ? incomingId : crypto.randomUUID();
     c.set('requestId', requestId);
     c.set('principal', null);
+    c.set('sessionCsrfTokenHash', null);
     c.header('X-Request-Id', requestId);
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('X-Frame-Options', 'DENY');

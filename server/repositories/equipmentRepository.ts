@@ -1,7 +1,8 @@
-import {and, asc, count, eq, like, or, type SQL} from 'drizzle-orm';
+import {and, asc, count, eq, or, type SQL} from 'drizzle-orm';
 import type {EquipmentOperationalStatus} from '../../shared/types/domain';
 import type {MechanixDatabase} from '../db/client';
 import {equipment, equipmentCategories, locations} from '../db/schema';
+import {likeContains} from './search';
 import type {
   EquipmentDto,
   EquipmentListFilters,
@@ -84,14 +85,13 @@ export class D1EquipmentRepository implements EquipmentRepository {
       conditions.push(eq(equipment.status, filters.status));
     }
     if (filters.q) {
-      const pattern = `%${filters.q}%`;
       const searchExpr = or(
-        like(equipment.eqId, pattern),
-        like(equipment.name, pattern),
-        like(equipment.family, pattern),
-        like(equipment.serialNumber, pattern),
-        like(equipment.qrCode, pattern),
-        like(equipment.assetNumber, pattern),
+        likeContains(equipment.eqId, filters.q),
+        likeContains(equipment.name, filters.q),
+        likeContains(equipment.family, filters.q),
+        likeContains(equipment.serialNumber, filters.q),
+        likeContains(equipment.qrCode, filters.q),
+        likeContains(equipment.assetNumber, filters.q),
       );
       if (searchExpr) {
         conditions.push(searchExpr);
@@ -102,6 +102,20 @@ export class D1EquipmentRepository implements EquipmentRepository {
     const [{total}] = await this.db
       .select({total: count()})
       .from(equipment)
+      .innerJoin(
+        equipmentCategories,
+        and(
+          eq(equipment.categoryId, equipmentCategories.categoryId),
+          eq(equipment.unitId, equipmentCategories.unitId),
+        ),
+      )
+      .innerJoin(
+        locations,
+        and(
+          eq(equipment.locationId, locations.locationId),
+          eq(equipment.unitId, locations.unitId),
+        ),
+      )
       .where(whereClause);
 
     const offset = (filters.page - 1) * filters.pageSize;

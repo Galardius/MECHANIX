@@ -9,7 +9,7 @@
     "preview": "vite preview --port=4173 --host=127.0.0.1",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src shared server tests scripts/audit-equipment.ts vite.config.ts vitest.config.ts playwright.config.ts drizzle.config.ts",
+    "lint": "oxlint src shared server tests scripts/audit-equipment.ts scripts/check-local-recovery.mjs vite.config.ts vitest.config.ts playwright.config.ts drizzle.config.ts",
     "lint:css": "stylelint \"src/styles/**/*.css\"",
     "db:generate": "drizzle-kit generate",
     "test": "vitest run",
@@ -21,7 +21,8 @@
     "check:design": "node scripts/design-governance-check.mjs",
     "check:design:source": "node scripts/design-governance-check.mjs --mode=source",
     "check:design:dist": "node scripts/design-governance-check.mjs --mode=dist",
-    "check": "bun run typecheck && bun run lint && bun run lint:css && bun run check:design:source && bun run test && bun run build"
+    "check:recovery": "node scripts/check-local-recovery.mjs",
+    "check": "bun run typecheck && bun run lint && bun run lint:css && bun run check:design:source && bun run test && bun run check:recovery && bun run build"
   },
   "dependencies": {
     "@fontsource-variable/heebo": "^6.0.0",

@@ -1,4 +1,4 @@
-import {and, eq, gt, isNull} from 'drizzle-orm';
+import {and, eq, exists, gt, isNull, lt, sql} from 'drizzle-orm';
 import {getNow} from '../../shared/domain/clock';
 import type {AuthenticatedPrincipal} from '../../shared/schemas/api';
 import type {UserRole} from '../../shared/types/domain';
@@ -135,16 +135,7 @@ export class D1SessionResolver implements PrincipalSessionResolver {
     return resolved ? resolved.principal : null;
   }
 
-  async resolveAuthenticatedSession(rawToken: string): Promise<ResolvedSession | null> {
-    if (!rawToken || rawToken.length < 16) {
-      return null;
-    }
-
-    const tokenHash = await hashOpaqueToken(rawToken);
-    const now = getNow();
-    const nowMs = now.getTime();
-    const nowIso = now.toISOString();
-
+  private async queryActiveSessionRow(tokenHash: string, nowIso: string) {
     const rows = await this.db
       .select({
         sessionId: sessions.sessionId,
@@ -179,7 +170,20 @@ export class D1SessionResolver implements PrincipalSessionResolver {
       )
       .limit(1);
 
-    const row = rows[0];
+    return rows[0] ?? null;
+  }
+
+  async resolveAuthenticatedSession(rawToken: string): Promise<ResolvedSession | null> {
+    if (!rawToken || rawToken.length < 16) {
+      return null;
+    }
+
+    const tokenHash = await hashOpaqueToken(rawToken);
+    const now = getNow();
+    const nowMs = now.getTime();
+    const nowIso = now.toISOString();
+
+    let row = await this.queryActiveSessionRow(tokenHash, nowIso);
     if (!row || !row.userActive || !row.roleActive || !row.unitActive) {
       return null;
     }
@@ -207,27 +211,76 @@ export class D1SessionResolver implements PrincipalSessionResolver {
       const nextIdleMs = Math.min(nowMs + this.idleTimeoutMs, expiresMs);
       const nextIdleIso = new Date(nextIdleMs).toISOString();
 
-      // Re-assert non-revoked, unexpired, and unit-matching invariants atomically in the UPDATE.
+      // Atomically revalidate session, user, role, unit, and expected bindings inside UPDATE,
+      // and prevent concurrent refreshes from regressing last_seen_at or idle_expires_at.
+      const activePrincipalExists = this.db
+        .select({ok: sql`1`})
+        .from(users)
+        .innerJoin(roles, eq(users.roleId, roles.roleId))
+        .innerJoin(units, eq(users.unitId, units.unitId))
+        .where(
+          and(
+            eq(users.userId, sessions.userId),
+            eq(users.unitId, sessions.unitId),
+            eq(users.roleId, row.roleId),
+            eq(users.isActive, true),
+            eq(roles.isActive, true),
+            eq(units.isActive, true),
+          ),
+        );
+
       const updated = await this.db
         .update(sessions)
         .set({
-          lastSeenAt: nowIso,
-          idleExpiresAt: nextIdleIso,
+          lastSeenAt: sql`CASE WHEN ${sessions.lastSeenAt} < ${nowIso} THEN ${nowIso} ELSE ${sessions.lastSeenAt} END`,
+          idleExpiresAt: sql`MIN(${sessions.expiresAt}, CASE WHEN ${sessions.idleExpiresAt} < ${nextIdleIso} THEN ${nextIdleIso} ELSE ${sessions.idleExpiresAt} END)`,
         })
         .where(
           and(
             eq(sessions.sessionId, row.sessionId),
+            eq(sessions.userId, row.userId),
+            eq(sessions.unitId, row.unitId),
             eq(sessions.tokenHash, tokenHash),
             isNull(sessions.revokedAt),
             gt(sessions.expiresAt, nowIso),
             gt(sessions.idleExpiresAt, nowIso),
-            eq(sessions.unitId, row.unitId),
+            lt(sessions.lastSeenAt, nowIso),
+            exists(activePrincipalExists),
           ),
         )
         .returning({sessionId: sessions.sessionId});
 
       if (updated.length === 0) {
-        return null;
+        // Either a concurrent refresh already advanced last_seen_at >= nowIso, OR the session /
+        // user / role / unit was invalidated between SELECT and UPDATE. Re-read to distinguish cleanly.
+        const rechecked = await this.queryActiveSessionRow(tokenHash, nowIso);
+        if (
+          !rechecked ||
+          rechecked.sessionId !== row.sessionId ||
+          rechecked.userId !== row.userId ||
+          rechecked.unitId !== row.unitId ||
+          rechecked.sessionUnitId !== rechecked.unitId ||
+          rechecked.roleId !== row.roleId ||
+          !rechecked.userActive ||
+          !rechecked.roleActive ||
+          !rechecked.unitActive
+        ) {
+          return null;
+        }
+        const recheckedLastSeenMs = Date.parse(rechecked.lastSeenAt);
+        const recheckedExpiresMs = Date.parse(rechecked.expiresAt);
+        const recheckedIdleMs = Date.parse(rechecked.idleExpiresAt);
+        if (
+          Number.isNaN(recheckedExpiresMs) ||
+          Number.isNaN(recheckedIdleMs) ||
+          recheckedExpiresMs <= nowMs ||
+          recheckedIdleMs <= nowMs ||
+          Number.isNaN(recheckedLastSeenMs) ||
+          recheckedLastSeenMs < nowMs
+        ) {
+          return null;
+        }
+        row = rechecked;
       }
     }
 

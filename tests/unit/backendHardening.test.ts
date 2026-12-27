@@ -339,6 +339,125 @@ describe('Milestone 1.6 — Backend Hardening & Access Control', () => {
       expect(await resolver.resolveAuthenticatedSession(TOKENS.viewer)).toBeNull();
       expect(snapshot()).toEqual(initial);
     });
+
+    it('atomically rejects refresh when user, role, unit, revocation, unit assignment, or role changes between SELECT and UPDATE', async () => {
+      function createInterceptingD1(onBeforeUpdate: () => void): {d1: D1Database; didFire: () => boolean} {
+        let fired = false;
+        const inner = createSqliteD1Adapter(sqlite);
+        const origPrepare = inner.prepare.bind(inner);
+        const fireOnce = () => {
+          if (!fired) {
+            fired = true;
+            onBeforeUpdate();
+          }
+        };
+        const db = {
+          ...inner,
+          prepare(sqlText: string) {
+            const stmt = origPrepare(sqlText);
+            if (!fired && /^\s*update\s+"?sessions"?/i.test(sqlText)) {
+              const wrap = (s: typeof stmt) => ({
+                ...s,
+                bind(...args: unknown[]) {
+                  return wrap(s.bind(...args));
+                },
+                async all<T = Record<string, unknown>>() {
+                  fireOnce();
+                  return s.all<T>();
+                },
+                async raw<T = unknown[]>() {
+                  fireOnce();
+                  return s.raw<T>();
+                },
+                async first<T = Record<string, unknown>>(col?: string) {
+                  fireOnce();
+                  return col !== undefined ? s.first<T>(col) : s.first<T>();
+                },
+                async run() {
+                  fireOnce();
+                  return s.run();
+                },
+              });
+              return wrap(stmt);
+            }
+            return stmt;
+          },
+        } as unknown as D1Database;
+        return {d1: db, didFire: () => fired};
+      }
+
+      const resetState = () => {
+        const nowIso = new Date(BASE_TIME_MS).toISOString();
+        const absExpiresIso = new Date(BASE_TIME_MS + 60 * 60 * 1000).toISOString();
+        const idleExpiresIso = new Date(BASE_TIME_MS + DEFAULT_SESSION_IDLE_TIMEOUT_MS).toISOString();
+        sqlite.prepare('UPDATE units SET is_active = 1 WHERE unit_id = ?').run('unit-a');
+        sqlite.prepare('UPDATE roles SET is_active = 1 WHERE role_id = ?').run('manager');
+        sqlite.prepare('UPDATE users SET is_active = 1, unit_id = ?, role_id = ? WHERE user_id = ?').run('unit-a', 'manager', 'u-manager');
+        sqlite
+          .prepare('UPDATE sessions SET revoked_at = NULL, expires_at = ?, idle_expires_at = ?, last_seen_at = ? WHERE session_id = ?')
+          .run(absExpiresIso, idleExpiresIso, nowIso, 's-manager');
+      };
+
+      const readSession = () =>
+        sqlite
+          .prepare('SELECT last_seen_at, idle_expires_at, revoked_at FROM sessions WHERE session_id = ?')
+          .get('s-manager') as {last_seen_at: string; idle_expires_at: string; revoked_at: string | null};
+
+      const raceCases: {name: string; mutate: () => void}[] = [
+        {name: 'user deactivated', mutate: () => sqlite.prepare('UPDATE users SET is_active = 0 WHERE user_id = ?').run('u-manager')},
+        {name: 'role deactivated', mutate: () => sqlite.prepare('UPDATE roles SET is_active = 0 WHERE role_id = ?').run('manager')},
+        {name: 'unit deactivated', mutate: () => sqlite.prepare('UPDATE units SET is_active = 0 WHERE unit_id = ?').run('unit-a')},
+        {name: 'unit reassigned', mutate: () => sqlite.prepare('UPDATE users SET unit_id = ? WHERE user_id = ?').run('unit-b', 'u-manager')},
+        {name: 'role changed', mutate: () => sqlite.prepare('UPDATE users SET role_id = ? WHERE user_id = ?').run('viewer', 'u-manager')},
+        {
+          name: 'session revoked',
+          mutate: () =>
+            sqlite.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(new Date(currentNowMs).toISOString(), 's-manager'),
+        },
+        {
+          name: 'session idle-expired concurrently',
+          mutate: () =>
+            sqlite.prepare('UPDATE sessions SET idle_expires_at = ? WHERE session_id = ?').run(new Date(currentNowMs - 1000).toISOString(), 's-manager'),
+        },
+      ];
+
+      for (const rc of raceCases) {
+        resetState();
+        currentNowMs = BASE_TIME_MS + DEFAULT_SESSION_TOUCH_INTERVAL_MS * 2;
+        let snapshotAfterMutation: {last_seen_at: string; idle_expires_at: string; revoked_at: string | null} | null = null;
+        const hook = createInterceptingD1(() => {
+          rc.mutate();
+          snapshotAfterMutation = readSession();
+        });
+        const resolver = new D1SessionResolver(createDatabase(hook.d1));
+        const resolved = await resolver.resolveAuthenticatedSession(TOKENS.manager);
+        expect(hook.didFire(), `${rc.name} hook must fire`).toBe(true);
+        expect(resolved, rc.name).toBeNull();
+        expect(snapshotAfterMutation, `${rc.name} snapshot captured`).not.toBeNull();
+        const after = readSession();
+        expect(after.last_seen_at, rc.name).toBe(snapshotAfterMutation!.last_seen_at);
+        expect(after.idle_expires_at, rc.name).toBe(snapshotAfterMutation!.idle_expires_at);
+      }
+
+      // Concurrent refresh already wrote a newer last_seen_at (+12m) and idle_expires_at (+42m);
+      // an in-flight older refresh (+10m) MUST NOT regress either timestamp and still succeeds.
+      resetState();
+      currentNowMs = BASE_TIME_MS + 10 * 60 * 1000;
+      const newerLastSeen = new Date(BASE_TIME_MS + 12 * 60 * 1000).toISOString();
+      const newerIdleExpires = new Date(BASE_TIME_MS + 42 * 60 * 1000).toISOString();
+      const concurrentHook = createInterceptingD1(() => {
+        sqlite
+          .prepare('UPDATE sessions SET last_seen_at = ?, idle_expires_at = ? WHERE session_id = ?')
+          .run(newerLastSeen, newerIdleExpires, 's-manager');
+      });
+      const concurrentResolver = new D1SessionResolver(createDatabase(concurrentHook.d1));
+      const concurrentResult = await concurrentResolver.resolveAuthenticatedSession(TOKENS.manager);
+      expect(concurrentHook.didFire()).toBe(true);
+      expect(concurrentResult).not.toBeNull();
+      expect(concurrentResult?.principal.userId).toBe('u-manager');
+      expect(readSession().last_seen_at).toBe(newerLastSeen);
+      expect(readSession().idle_expires_at).toBe(newerIdleExpires);
+    });
   });
 
   describe('B. Session-bound CSRF protection', () => {

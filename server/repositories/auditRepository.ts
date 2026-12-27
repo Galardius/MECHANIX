@@ -5,13 +5,23 @@ import type {AuditLogInput, AuditRepository} from './types';
 
 const REDACTED_KEYS = /(?:password|secret|token|cookie|authorization|csrf)/i;
 
+function redactValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(redactValue);
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const clean: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(value)) {
+      clean[key] = REDACTED_KEYS.test(key) ? '[REDACTED]' : redactValue(nested);
+    }
+    return clean;
+  }
+  return value;
+}
+
 function sanitizeMetadata(meta: Record<string, unknown> | undefined): string | null {
   if (!meta) return null;
-  const clean: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(meta)) {
-    clean[key] = REDACTED_KEYS.test(key) ? '[REDACTED]' : value;
-  }
-  return JSON.stringify(clean);
+  return JSON.stringify(redactValue(meta));
 }
 
 export class D1AuditRepository implements AuditRepository {

@@ -64,12 +64,12 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 - **פרמטרי URL בקטלוג הציוד (`equipmentSearch` ב־`shared/schemas/equipment.ts`):** `tab`, `q`, `category`, `family`, `location`, `status` — נשמרים ומאופשרים לשיתוף וניווט Back/Forward.
 
 ### ישויות עיקריות (`shared/types/domain.ts`)
-- `DemoUser` (`userId`, `username`, `fullName`, `role`, `unit`, `email`, `phone`)
-- `EquipmentRecord` (`eqId`, `name`, `family`, `category`, `status`, `location`, `serialNumber?`, `qrCode?`, `quantity?`, `recordType?`, `schedulesSummary?`)
+- `DemoUser` (`userId`, `username`, `fullName`, `role`, `unit`, `email`, `phone`, `isDemoAccount`)
+- `EquipmentRecord` (`eqId`, `name`, `family`, `category`, `status`, `location`, `serialNumber?`, `qrCode?`, `quantity`, `recordKind`, `isUnscheduled`, `scheduleSummary?`)
 - `InspectionTemplate` (`templateId`, `model`, `items[]` עם `isMandatory`, `isCritical`, `requireNaJustification`)
 - `OperationalTask` (`taskId`, `title`, `dueIso`, `status`, `eqId?`, `frequency?`, `isExternalVendor?`)
 - `OperationalAlert` (`alertId`, `severity`, `title`, `detail`, `targetRoute`, `createdIso`, `unread`)
-- `UpcomingInspectionPreview`, `ContactPreview`, `KnowledgeDocPreview`, `GlobalSearchResultGroup`
+- `UpcomingInspectionPreview`, `ContactPreview`, `KnowledgePreview`, `GlobalSearchResultGroup`
 
 ---
 
@@ -103,7 +103,7 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 
 ---
 
-## 7. תשתית Backend — שלב 3 (Milestone 1.5, מקומית בלבד)
+## 7. תשתית Backend — שלב 3 (Milestone 1.5.1, מקומית בלבד)
 
 ### מומש מקומית (טרם מחובר לייצור)
 - **API & Routing:** Hono תחת `server/index.ts` ו־`server/routes/v1.ts` (`/api/v1/health`, `/api/v1/me`, `/api/v1/equipment`, `/api/v1/equipment/:id`, `/api/v1/locations`), עם `X-Request-Id`, מעטפת תגובה אחידה, טיפול שגיאות מרכזי וולידציית Zod (`shared/schemas/api.ts`).
@@ -117,6 +117,5 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 התרגול אינו מתחבר ל־Cloudflare. הוא אינו בודק שחזור D1 מרוחק, קבצי R2 או התחברות משתמשים. לפני מעבר לשלב 4 יש לבדוק גישה לכל תפקיד, בידוד יחידות ותפוגת מושבים בסביבת בדיקות, ולתרגל בה שחזור מבודד עם מדידת זמן ובדיקת הרשאות.
 
 ### טרם מומש / טרם חובר
-- בחירת ספק זהות סופי ונקודות כניסה/יציאה (`login`/`logout`).
-- הקמת משאבי D1/R2 אמיתיים, מיגרציות מרוחקות וחיבור API לייצור.
-- גיבויים ושחזור בסביבה מרוחקת, ייבוא נתוני מקור מותאמים ומצב offline.
+- **שלב 3:** בחירת ספק זהות סופי, נקודות כניסה/יציאה (`login`/`logout`), הקמת סביבת בדיקות/D1/R2 מאושרות, מיגרציות מרוחקות, תרגול גיבוי ושחזור בסביבה מרוחקת וחיבור API לייצור.
+- **שלבים מתקדמים:** ייבוא נתוני מקור מותאמים (שלב 4) ומצב offline מבוקר לקריאה בלבד (שלב 6).

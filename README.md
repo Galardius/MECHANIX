@@ -6,7 +6,7 @@
 
 - **סביבת ייצור:** https://mechanix.barzilai.workers.dev/
 - **מאגר רשמי:** https://github.com/Galardius/MECHANIX
-- **אבן דרך נוכחית:** Milestone 1.5 (שלב 3 במפת הדרכים — תשתית Backend ו־D1 מקומית; ממשק המשתמש ממשיך לפעול במצב הדגמה מבודד כברירת מחדל)
+- **אבן דרך נוכחית:** Milestone 1.5.1 (שלב 3 במפת הדרכים — תשתית Backend ו־D1 מקומית; ממשק המשתמש ממשיך לפעול במצב הדגמה מבודד כברירת מחדל)
 
 > **הבהרה:** הגרסה הפעילה ב־UI עדיין מציגה **נתוני הדגמה מבודדים וסינתטיים בלבד**. תשתית `server/` ו־`drizzle/` זמינה לפיתוח מקומי בלבד ואינה מחוברת לייצור.
 
@@ -92,6 +92,8 @@ bun run dev
 ├── README.md                       # מסמך זה
 ├── ARCHITECTURE_AND_DATA.md        # ארכיטקטורה, גבולות מודולים ומפת נתונים
 ├── DESIGN_TOKENS.md                # חוזה העיצוב, טוקנים וממשל חזותי
+├── server/                         # תשתית Backend מקומית (Hono, Drizzle D1, Auth/RBAC, Audit)
+├── drizzle/                        # מיגרציות SQLite/D1 מקומיות ו-meta snapshots
 ├── shared/                         # דומיין טהור, קבועים, טיפוסים וסכמות Zod
 │   ├── constants/
 │   ├── domain/
@@ -104,11 +106,14 @@ bun run dev
 │   ├── hooks/                      # hooks משותפים (useDemoData, useMediaQuery)
 │   ├── layouts/                    # AppShell
 │   ├── routes/                     # TanStack Router עם טעינה עצלה לנתיבים משניים
-│   ├── services/                   # חוזה MechanixDataService ויישומי הדגמה
+│   ├── services/                   # חוזה MechanixDataService, יישום הדגמה ולקוח API
 │   └── styles/                     # tokens, typography, shadows, animations, status, 4 themes
 ├── scripts/
 │   ├── design-governance-check.mjs # בדיקת ממשל מערכת העיצוב ובידוד dist/
+│   ├── check-local-recovery.mjs    # תרגול גיבוי ושחזור SQLite סינתטי ומבודד
 │   └── audit-equipment.ts          # ביקורת קריאה בלבד להתאמת נתוני ציוד
+├── wrangler.dev.jsonc              # תצורת Worker/D1/R2 לפיתוח מקומי בלבד (ללא פריסה)
+├── wrangler.jsonc                  # תצורת ייצור פעילה (ללא שינוי)
 ├── tests/
 │   ├── unit/                       # בדיקות דומיין, קטלוג, טיוטות וממשל
 │   ├── components/                 # בדיקות אינטראקציה, ערכות נושא ונגישות
@@ -138,7 +143,7 @@ bun run dev
 | שלב 0 | שימור, הקמת מאגר ונקודות שחזור | הושלם |
 | שלב 1 | יסודות אפליקציה, מעטפת RTL, מערכת עיצוב, דף בית והדגמה אינטראקטיבית | הושלם |
 | שלב 2 | אישור עיצוב, ייצוב הנדסי, רגרסיה חזותית וממשל עיצוב | תשתית מוזגה, אישור חזותי מלא עדיין פתוח |
-| שלב 3 | תשתית Backend, אימות, הרשאות, audit logs, מיגרציות וגיבויים | **בתהליך (Milestone 1.5, מקומי)** |
+| שלב 3 | תשתית Backend, אימות, הרשאות, audit logs, מיגרציות וגיבויים | **בתהליך (Milestone 1.5.1, מקומי)** |
 | שלב 4 | ציוד, מיקומים ולוח תחזוקה מונעת עם נתוני מקור מותאמים | הכנה לקריאה בלבד |
 | שלב 5 | ביקורות, משימות, התראות, פעולות מתקנות והחזרה לשירות | מתוכנן |
 | שלב 6 | מאגר ידע, ספקים, אנשי קשר, מסמכים, דוחות, הגדרות ויכולות offline | מתוכנן |

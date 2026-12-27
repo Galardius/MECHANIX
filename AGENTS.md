@@ -117,7 +117,7 @@ bun run test:visual
 bun run test:visual:compare
 ```
 
-או בפקודה מאוחדת לבדיקות ליבה: `bun run check`.
+או בפקודה מאוחדת לבדיקות ליבה (ללא תרגול השחזור המקומי ובדיקות Playwright): `bun run check`.
 
 - אין לטעון שבדיקה עברה ללא הרצה ממשית.
 - שינוי CSS / מעטפת / רכיב משותף מחייב הרצת `bun run check:design`, `bun run test:e2e` ו־`bun run test:visual:compare`.

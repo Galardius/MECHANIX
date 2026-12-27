@@ -111,11 +111,54 @@
 
 ---
 
-## 7. מה עדיין פתוח לפני חיבור לייצור
+## 7. שילוב Frontend ומסך כניסה (Milestone 1.9)
 
-1. יצירת Clerk Development instance ע״י בעל המוצר וביצוע אימות חי (E2E אמיתי מול Clerk).
-2. החלטת UI מאושרת לשילוב מסך התחברות עם `@clerk/react` v6 (תואם React 19.3 + Vite 8; בדור SDK זה רכיב `<Show>` מחליף את `<SignedIn>`/`<SignedOut>` של Core 2). טרם הותקן כדי לא להוסיף תלות לא בשימוש לפני שינוי UI.
-3. חשיפת נתיב Webhook מאומת Svix (`POST /api/v1/auth/webhooks/clerk`) + Rate Limiting ב־Workers (לוודא שהנתיב ציבורי ומאומת אך ורק ע״י `verifyWebhook` + `CLERK_WEBHOOK_SIGNING_SECRET`).
-4. הקמת סביבת staging / D1 / R2 מרוחקות ב־Cloudflare, הרצת מיגרציות ותרגול שחזור מרוחק.
-5. הכרעה על שם ה־Worker ב־`wrangler.jsonc` (`"electrocore"` מול `"mechanix"`).
-6. החלטה עסקית על אכיפת MFA למשתמשים פריווילגיים (`admin`, `manager`) ומסלול תשלום מתאים לפני עלייה לייצור.
+- **חבילה מותקנת:** `@clerk/react@6.22.4` (Core 3 Signal-based `useSignIn()`, תואם React 19.3.1 ו־Vite 8).
+- **אתחול מותנה (`src/app/providers/AuthProvider.tsx`):** `<ClerkProvider>` נטען **רק** כאשר `VITE_AUTH_MODE=clerk` וקיים `VITE_CLERK_PUBLISHABLE_KEY` תקין (`pk_*`). במצב `demo` (ברירת מחדל) Clerk אינו נטען כלל. תצורה חסרה/פגומה או דליפת `sk_*` נכשלות סגור (`misconfigured`) ללא fallback לדמו.
+- **מסלול כניסה רשמי (`src/features/auth/LoginFormView.tsx`, `ClerkLoginFlow.tsx`, `LoginPage.tsx`):**
+  - עברית ו־RTL מובנה, כרטיס יחיד ומאופק עם טוקנים ורכיבים קיימים בלבד.
+  - כולל: `MECHANIX` wordmark, כותרת `כניסה למערכת`, `כתובת דוא״ל`, `סיסמה` עם כפתור הצגה/הסתרה נגיש, כפתור `כניסה`, ו־`שכחת סיסמה?` (`resetPasswordEmailCode`).
+  - תומך באתגרי `needs_second_factor` (TOTP / email / phone / backup code) וב־`needs_client_trust` (מכשיר חדש) ללא עקיפה.
+  - ללא הרשמה ציבורית, ללא כפתורי רשתות חברתיות, ללא גישה אנונימית וללא מספרי גרסה.
+- **ניהול מושב והגנת נתיבים (`src/components/auth/AuthGuard.tsx`, `src/services/authClient.ts`):**
+  - זהות Clerk תקפה **לעולם אינה** פותחת גישה לבדה; נדרש מושב MECHANIX מאומת (`/api/v1/me` או `POST /api/v1/auth/clerk/exchange`).
+  - שמירת יעד פנימי בטוח (`sanitizeReturnTo`), מניעת כפילות `exchange`, סנכרון יציאה/ביטול בין לשוניות (`BroadcastChannel('mechanix_auth_events_v1')` ללא אסימונים או PII), ומניעת שחזור שקט מאותו `sid` מבוטל.
+  - ניקוי מטמון `QueryClient` ביציאה/החלפת זהות תוך שימור `mechanix_2_ui_prefs_v1` ו־`mechanix_2_demo_inspection_drafts_v1`.
+
+## 8. הרצה מקומית ומיפוי זהות אידמפוטנטי
+
+1. שמרו משתני לקוח בלבד ב־`.env.local` (לא ב־Git): `VITE_AUTH_MODE=clerk` ו־`VITE_CLERK_PUBLISHABLE_KEY=pk_test_...`.
+2. שמרו סודות שרת בלבד ב־`.dev.vars` (לא ב־Git): `AUTH_MODE=clerk`, `CLERK_SECRET_KEY=sk_test_...`, `CLERK_PUBLISHABLE_KEY=pk_test_...`, `CLERK_ISSUER=https://<instance>.clerk.accounts.dev`, `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`.
+3. הריצו API מקומי (D1 מקומי): `bun x wrangler dev --config wrangler.dev.jsonc --port 8787`.
+4. הריצו Frontend מקומי (עם proxy `/api` אל `http://127.0.0.1:8787`): `bun run dev`.
+5. מיפוי מפורש של זהות בדיקה סינתטית למשתמש קיים פעיל במסד SQLite מקומי (ללא יצירת משתמשים או קישור לפי אימייל):
+   ```bash
+   bun run db:map-identity -- \
+     --db <path-to-local-d1.sqlite> \
+     --provider clerk \
+     --issuer https://<instance>.clerk.accounts.dev \
+     --subject user_<synthetic_id> \
+     --user-id <existing_active_user_id> \
+     --mapped-by <existing_active_admin_user_id> \
+     --dry-run
+   ```
+   לאחר אימות הפלט, הסירו `--dry-run`. הסקריפט אידמפוטנטי, דוחה `--remote`, דורש מנהל פעיל (`admin`) ומתעד רשומת `identity:mapped` ב־`audit_logs`.
+
+## 9. ממצאי בדיקה לקריאה בלבד של Clerk Development instance וצעדים שנותרו לבעל המוצר
+
+בבדיקה לקריאה בלבד של האפליקציה הקיימת `MECHANIX` (`app_3O4gocOUaHAVOxQE3j0Nzo7bQ5i`, instance: `ins_3O4goaPkAJ8PQ5fAdUoHmEQLETR`):
+- **תקין:** כל ספקי OAuth החברתיים מושבתים (`enabled: false`), סיסמה מופעלת ונדרשת (`min_length: 15`), `device_trust` פעיל.
+- **נדרשת פעולת בעל מוצר (לא שונה מרחוק ללא אישור):**
+  1. **מצב גישה (`auth_access_control.sign_up_mode`):** מוגדר כרגע כ־`public` — יש להעביר ל־**Invite-only / Restricted** ב־Clerk Dashboard.
+  2. **אסטרטגיות דוא״ל (`auth_email.sign_in_strategies`):** `email_code` פעיל לצד סיסמה — מומלץ לאמת אם להשאיר סיסמה בלבד או גם קוד חד־פעמי.
+  3. **הוספת מפתחות מקומיים:** הזנת `VITE_CLERK_PUBLISHABLE_KEY` ב־`.env.local` ו־`CLERK_SECRET_KEY`/`CLERK_PUBLISHABLE_KEY`/`CLERK_ISSUER`/`CLERK_AUTHORIZED_PARTIES` ב־`.dev.vars`.
+  4. **משתמש בדיקה סינתטי ומיפוי מפורש:** יצירת משתמש סינתטי אחד (ללא פרטים אמיתיים) ומיפויו באמצעות `bun run db:map-identity`.
+  5. **אימות חי מקצה לקצה:** בדיקת כניסה, רענון דף, שחזור סיסמה, אתגר מכשיר חדש (`needs_client_trust`), יציאה, ודחיית זהות לא ממופה מול השרת המקומי.
+
+## 10. מה עדיין פתוח לפני חיבור לייצור
+
+1. השלמת הקשחת Clerk Development instance ואימות חי מקצה לקצה (סעיף 9 לעיל).
+2. חשיפת נתיב Webhook מאומת Svix (`POST /api/v1/auth/webhooks/clerk`) + Rate Limiting ב־Workers (לוודא שהנתיב ציבורי ומאומת אך ורק ע״י `verifyWebhook` + `CLERK_WEBHOOK_SIGNING_SECRET`).
+3. הקמת סביבת staging / D1 / R2 מרוחקות ב־Cloudflare, הרצת מיגרציות ותרגול שחזור מרוחק.
+4. הכרעה על שם ה־Worker ב־`wrangler.jsonc` (`"electrocore"` מול `"mechanix"`).
+5. החלטה עסקית על אכיפת MFA למשתמשים פריווילגיים (`admin`, `manager`) ומסלול תשלום מתאים לפני עלייה לייצור.

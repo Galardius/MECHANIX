@@ -209,6 +209,64 @@
   color: var(--sidebar-active-fg);
 }
 
+/* Auth-scoped refined surface (zero global impact on existing app screens) */
+.mech-auth-surface {
+  background-color: var(--background);
+  background-image: radial-gradient(
+    ellipse 42rem 28rem at 50% 40%,
+    color-mix(in srgb, var(--primary) 7%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+.dark .mech-auth-surface {
+  background-image: radial-gradient(
+    ellipse 44rem 30rem at 50% 40%,
+    color-mix(in srgb, var(--primary) 13%, transparent) 0%,
+    transparent 72%
+  );
+}
+
+.mech-auth-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-popover);
+}
+
+.mech-auth-card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 10%,
+    color-mix(in srgb, var(--primary) 34%, transparent) 50%,
+    transparent 90%
+  );
+}
+
+.mech-auth-wordmark {
+  font-family: var(--font-wordmark);
+  font-size: var(--fs-metric);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.mech-auth-input:autofill,
+.mech-auth-input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px var(--input-bg) inset, var(--shadow-field-inset);
+  box-shadow: 0 0 0 100px var(--input-bg) inset, var(--shadow-field-inset);
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+}
+
 /* Safe area helper for mobile bottom navigation */
 .pb-safe-bottom {
   padding-block-end: env(safe-area-inset-bottom, 0px);

@@ -50,10 +50,23 @@ export class MechanixApiClient {
     return this.request<T>('GET', path, query);
   }
 
+  async post<T>(
+    path: string,
+    options?: {
+      readonly body?: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+      readonly query?: Record<string, string | number | boolean | undefined>;
+    },
+  ): Promise<ApiSuccessEnvelope<T>> {
+    return this.request<T>('POST', path, options?.query, options?.body, options?.headers);
+  }
+
   private async request<T>(
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     query?: Record<string, string | number | boolean | undefined>,
+    body?: unknown,
+    extraHeaders?: Readonly<Record<string, string>>,
   ): Promise<ApiSuccessEnvelope<T>> {
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
     const url = new URL(`${this.baseUrl}${cleanPath}`, 'http://placeholder.local');
@@ -69,15 +82,25 @@ export class MechanixApiClient {
       : `${url.pathname}${url.search}`;
 
     const headers = new Headers({Accept: 'application/json'});
+    if (extraHeaders) {
+      for (const [key, value] of Object.entries(extraHeaders)) {
+        if (value) headers.set(key, value);
+      }
+    }
     if (method !== 'GET') {
       const csrf = this.getCsrfToken?.();
       if (csrf) headers.set('x-csrf-token', csrf);
+    }
+    const hasBody = body !== undefined;
+    if (hasBody && !headers.has('content-type')) {
+      headers.set('content-type', 'application/json');
     }
 
     const response = await this.fetchImpl(targetUrl, {
       method,
       headers,
       credentials: 'include',
+      ...(hasBody ? {body: JSON.stringify(body)} : {}),
     });
 
     const payload = (await response.json().catch(() => null)) as

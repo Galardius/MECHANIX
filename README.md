@@ -6,9 +6,9 @@
 
 - **סביבת ייצור:** https://mechanix.barzilai.workers.dev/
 - **מאגר רשמי:** https://github.com/Galardius/MECHANIX
-- **אבן דרך נוכחית:** Milestone 1.8 (שלב 3 במפת הדרכים — שילוב Clerk, מיפוי זהויות תלוי־ספק ומוכנות לאימות; ממשק המשתמש ממשיך לפעול במצב הדגמה מבודד כברירת מחדל)
+- **אבן דרך נוכחית:** Milestone 1.9 (שלב 3 במפת הדרכים — שילוב `@clerk/react` מותנה, מסך כניסה רשמי ב־RTL, מיפוי זהות מקומי אידמפוטנטי ותהליך פיתוח מקומי; **מצב הדגמה נשאר ברירת המחדל**)
 
-> **הבהרה:** הגרסה הפעילה ב־UI עדיין מציגה **נתוני הדגמה מבודדים וסינתטיים בלבד**. תשתית `server/` ו־`drizzle/` (כולל מתאם Clerk) זמינה לפיתוח ובדיקה מקומיים בלבד; **טרם בוצע אימות חי מול Clerk instance** והייצור אינו מחובר ל־Clerk.
+> **הבהרה:** הגרסה הפעילה ב־UI ממשיכה לפעול במצב **הדגמה מבודד וסינתטי בלבד** כברירת מחדל. שילוב `@clerk/react@6.22.4` מותקן ופועל באופן מותנה רק כאשר `VITE_AUTH_MODE=clerk`. **טרם בוצע אימות חי מקצה לקצה מול Clerk Development instance** והייצור אינו מחובר ל־Clerk.
 
 ---
 
@@ -35,12 +35,13 @@
 - **ניהול מושבים והקשחה (Milestone 1.6):** עדכון אטומי ומרוכז של `last_seen_at` ו־`idle_expires_at` תוך אימות מחדש של פעילות משתמש/תפקיד/יחידה ומניעת רגרסיה מקבילית, שמירת תפוגה מוחלטת (`expires_at`), ו־CSRF קשור למושב (SHA-256 + השוואה קבועת־זמן + בדיקת `Origin` ותיעוד דחיות).
 - **תשתית אימות בלתי־תלויה בספק זהות (Milestone 1.7):** חוזה `IdentityProvider` מוכן ל־SSO/OIDC, מחזור חיי מושבים מלא ב־`AuthService` ו־`D1SessionRepository` (יצירה, רוטציה אטומית, `logout`, ביטול יחיד/מלא, השבתת משתמש, העברת יחידה ושינוי תפקיד עם ביטול מושבים אטומי ויומן ביקורת מלא), וספק בדיקות סינתטי החסום מחוץ ל־`appEnv="test"`.
 - **שילוב Clerk ומיפוי זהויות תלוי־ספק (Milestone 1.8):** מתאם `ClerkIdentityProvider` עם `@clerk/backend` ו־`@clerk/hono`, מיגרציה תוספתית `0002` לטבלת `user_identities` (`provider_id`, `issuer`, `subject`) וסנכרון ביטול מושבים למניעת שחזור שקט מאותו `sid`, תצורה fail-closed עם `.env.example`, מדיניות `invite_only` / `email_password`, ומדריך הגדרה מלא תחת `docs/auth/clerk-setup.md`. **אימות חי מול Clerk טרם בוצע.**
+- **שילוב Frontend ומסך כניסה רשמי (Milestone 1.9):** התקנת `@clerk/react@6.22.4` עם אתחול מותנה של `ClerkProvider` (`AuthProvider` בלתי־תלוי בספק), הגנת נתיבים (`AuthGuard`) עם שימור `returnTo` בטוח ומניעת לולאות הפניה/הבזק תוכן, מניעת כפילות בקשות `exchange`, סנכרון יציאה/ביטול בין לשוניות (`BroadcastChannel`), ניקוי מטמון `QueryClient` ביציאה/החלפת זהות תוך שימור מפתחות דמו מבודדים, מסך כניסה עברי RTL מאושר (`/login`) הכולל אימות דו־שלבי/`client_trust` ואיפוס סיסמה, proxy פיתוח `/api` ב־`vite.config.ts`, וכלי מיפוי זהות מקומי אידמפוטנטי (`scripts/map-local-identity.mjs`). **אימות חי מול Clerk טרם הושלם.**
 - **RBAC ובידוד יחידות:** בדיקה מלאה מול `role_permissions` במסד לכל 4 התפקידים (`viewer`, `technician`, `manager`, `admin`), תיעוד דחיות גישה חוצות־יחידה ב־`audit_logs`, ושלוש מיגרציות SQL מקומיות.
 - **עימוד וחיפוש מלאים:** עימוד עמודי ציוד מעבר ל־100 רשומות וחיפוש QR מעבר ל־25 התאמות ב־`ApiMechanixService` (ללא כפילויות וללא fallback שקט לדמו), והגנת `ESCAPE '\'` לתווים `%`, `_` ו־`\`.
 - **אוטומציה ו־CI:** פקודת `bun run check:recovery` כלולה ב־`bun run check` וב־Oxlint, ו־workflow קריאה בלבד `.github/workflows/ci.yml` ל־PR (ללא פריסה או סודות).
 
 ### ממתין לתשתית מרוחקת ולהחלטות בעל מוצר
-- הקמת **Clerk Development instance** חינמית ע״י בעל המוצר (לפי `docs/auth/clerk-setup.md`), אימות חי, והחלטת UI לחיבור `@clerk/react`.
+- הקשחת **Clerk Development instance** הקיימת ע״י בעל המוצר (מעבר `sign_up_mode` מ־`public` ל־`invite_only`, אימות אסטרטגיות כניסה, והזמנת משתמש בדיקה סינתטי — לפי `docs/auth/clerk-setup.md`), מילוי `.env.local` / `.dev.vars`, וביצוע אימות חי מקצה לקצה.
 - חשיפת webhook מאומת Svix לסנכרון ביטולי ספק, הגבלת קצב (`rate limiting`), והכרעה סופית על מדיניות מושבים בהעברת יחידה (`sessions`/`users`) ו־MFA בתשלום לייצור.
 - הקמת סביבת בדיקות/D1/R2 מאושרת, הרצת מיגרציות מרוחקות, תרגול גיבוי ושחזור מבודד בסביבה מרוחקת, וחיבור API לייצור.
 - ייבוא מבוקר של נתוני מקור לאחר השלמת התאמת הנתונים (שלב 4).
@@ -84,8 +85,9 @@ bun run dev
 | `bun run test:visual:compare` | השוואה בייט־לבייט מול צילומי ייחוס של המעטפת ו־`approved/` |
 | `bun run audit:equipment <path>` | ביקורת קריאה בלבד של קובץ מקור / JSON ציוד ומחלקות |
 | `bun run db:generate` | יצירת מיגרציות SQL מקומיות מ־`server/db/schema.ts` לתיקיית `drizzle/` |
+| `bun run db:map-identity` | מיפוי זהות חיצונית סינתטית למשתמש בדיקה פעיל במסד SQLite מקומי (אידמפוטנטי, ללא `--remote`) |
 
-> **תשתית Backend מקומית (שלב 3 — Milestone 1.7):** קוד ה־API (`server/`), סכמת Drizzle ותצורת הפיתוח הנפרדת (`wrangler.dev.jsonc`) נועדו לפיתוח ובדיקה מקומיים בלבד (`bun run test tests/unit/backendFoundation.test.ts tests/unit/backendHardening.test.ts tests/unit/authFoundation.test.ts`). קובץ הייצור `wrangler.jsonc` לא שונה.
+> **תשתית Backend מקומית (שלב 3 — Milestone 1.9):** קוד ה־API (`server/`), סכמת Drizzle ותצורת הפיתוח הנפרדת (`wrangler.dev.jsonc`) נועדו לפיתוח ובדיקה מקומיים בלבד. שרת הפיתוח של Vite מעביר בקשות `/api` אל `http://127.0.0.1:8787` (`MECHANIX_API_PROXY_TARGET`) תוך שימור `Origin` עבור בדיקות CSRF ו־`CLERK_AUTHORIZED_PARTIES`. קובץ הייצור `wrangler.jsonc` לא שונה.
 
 > **הערה להשוואה חזותית בלינוקס:** צילומי הייחוס ב־`visual-review/shell/` נוצרו עם החלקת גופנים בגווני אפור (`rgba=none`). בסביבות Linux שמפעילות `10-sub-pixel-rgb.conf` כברירת מחדל, עלול להופיע הפרש subpixel anti-aliasing סביב טקסטים גם ללא שינוי UI. ראה פירוט ב־`DESIGN_TOKENS.md`.
 
@@ -108,27 +110,29 @@ bun run dev
 │   ├── schemas/
 │   └── types/
 ├── src/
-│   ├── app/providers/              # ThemeProvider ו־AppProviders
-│   ├── components/                 # ui/, common/, feedback/, forms/, navigation/, tables/
+│   ├── app/providers/              # ThemeProvider, AuthProvider ו־AppProviders
+│   ├── components/                 # ui/, auth/, common/, feedback/, forms/, navigation/, tables/
 │   ├── features/                   # מודולים לפי תחום (auth, dashboard, equipment, inspections, notifications, settings, dev)
 │   ├── hooks/                      # hooks משותפים (useDemoData, useMediaQuery)
 │   ├── layouts/                    # AppShell
 │   ├── routes/                     # TanStack Router עם טעינה עצלה לנתיבים משניים
-│   ├── services/                   # חוזה MechanixDataService, יישום הדגמה ולקוח API
+│   ├── services/                   # חוזה MechanixDataService, יישום הדגמה, לקוח API ו־authClient
 │   └── styles/                     # tokens, typography, shadows, animations, status, 4 themes
 ├── scripts/
 │   ├── design-governance-check.mjs # בדיקת ממשל מערכת העיצוב ובידוד dist/
 │   ├── check-local-recovery.mjs    # תרגול גיבוי ושחזור SQLite סינתטי ומבודד
+│   ├── map-local-identity.mjs      # מיפוי זהות חיצונית סינתטית למשתמש מקומי פעיל
 │   └── audit-equipment.ts          # ביקורת קריאה בלבד להתאמת נתוני ציוד
 ├── wrangler.dev.jsonc              # תצורת Worker/D1/R2 לפיתוח מקומי בלבד (ללא פריסה)
 ├── wrangler.jsonc                  # תצורת ייצור פעילה (ללא שינוי)
 ├── tests/
-│   ├── unit/                       # בדיקות דומיין, קטלוג, טיוטות וממשל
-│   ├── components/                 # בדיקות אינטראקציה, ערכות נושא ונגישות
+│   ├── unit/                       # בדיקות דומיין, קטלוג, טיוטות, Backend ואימות
+│   ├── components/                 # בדיקות אינטראקציה, ערכות נושא, אימות ונגישות
 │   └── e2e/                        # מטריצת רספונסיביות, axe-core ובדיקות חזותיות
 ├── visual-review/
 │   └── shell/                      # 4 צילומי ייחוס טכניים למעטפת
 └── docs/
+    ├── auth/clerk-setup.md         # מדריך אימות, הגדרת Clerk פיתוח ומיפוי זהויות
     ├── design-system/DESIGN_CONTRACT.md
     ├── data/equipment-reconciliation.md
     └── archive/aistudio/           # תיעוד היסטורי בלבד (מחוץ ל-public/ ו-dist/)
@@ -151,7 +155,7 @@ bun run dev
 | שלב 0 | שימור, הקמת מאגר ונקודות שחזור | הושלם |
 | שלב 1 | יסודות אפליקציה, מעטפת RTL, מערכת עיצוב, דף בית והדגמה אינטראקטיבית | הושלם |
 | שלב 2 | אישור עיצוב, ייצוב הנדסי, רגרסיה חזותית וממשל עיצוב | תשתית מוזגה, אישור חזותי מלא עדיין פתוח |
-| שלב 3 | תשתית Backend, אימות, הרשאות, audit logs, מיגרציות וגיבויים | **בתהליך (Milestone 1.8, מקומי)** |
+| שלב 3 | תשתית Backend, אימות, הרשאות, audit logs, מיגרציות וגיבויים | **בתהליך (Milestone 1.9 — אימות חי מול Clerk ממתין)** |
 | שלב 4 | ציוד, מיקומים ולוח תחזוקה מונעת עם נתוני מקור מותאמים | הכנה לקריאה בלבד |
 | שלב 5 | ביקורות, משימות, התראות, פעולות מתקנות והחזרה לשירות | מתוכנן |
 | שלב 6 | מאגר ידע, ספקים, אנשי קשר, מסמכים, דוחות, הגדרות ויכולות offline | מתוכנן |

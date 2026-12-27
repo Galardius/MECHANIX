@@ -47,6 +47,7 @@ export interface FormFieldProps {
   readonly required?: boolean;
   readonly hint?: string;
   readonly error?: string;
+  readonly errorId?: string;
   readonly children: React.ReactNode;
   readonly className?: string;
 }
@@ -57,6 +58,7 @@ export function FormField({
   required = false,
   hint,
   error,
+  errorId,
   children,
   className,
 }: FormFieldProps) {
@@ -77,7 +79,7 @@ export function FormField({
       {/* Reserve vertical space for validation feedback to avoid layout jumps */}
       <div className="min-h-[1.125rem] text-[length:var(--fs-badge)] leading-snug">
         {error ? (
-          <p role="alert" className="text-[var(--status-error-fg)] font-medium">
+          <p id={errorId} role="alert" className="text-[var(--status-error-fg)] font-medium">
             {error}
           </p>
         ) : hint ? (

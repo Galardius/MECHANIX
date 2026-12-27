@@ -16,6 +16,7 @@ import {
 import {APP_BRAND_NAME, ROLE_LABELS} from '@shared/constants/labels';
 import {ROUTE_BREADCRUMBS} from '@shared/constants/navigation';
 import {useTheme} from '@/app/providers/ThemeProvider';
+import {useAppAuth} from '@/app/providers/AuthProvider';
 import {useDemoUsers, useOperationalAlerts} from '@/hooks/useDemoData';
 import {cn} from '@/lib/utils';
 import {Button} from '@/components/ui/button';
@@ -104,6 +105,7 @@ function getParentFallbackPath(pathname: string): string | null {
 export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
   const navigate = useNavigate();
   const {activeUserId, resolvedDark, toggleLightDark} = useTheme();
+  const auth = useAppAuth();
   const pathname = useRouterState({select: (s) => s.location.pathname});
   const {data: users} = useDemoUsers();
   const {data: alerts} = useOperationalAlerts();
@@ -123,12 +125,25 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const isAuthenticatedClerk = auth.mode === 'clerk' && auth.principal !== null;
   const activeUser = React.useMemo(
-    () => users?.find((u) => u.userId === activeUserId) ?? users?.[0],
-    [users, activeUserId],
+    () => (isAuthenticatedClerk ? undefined : users?.find((u) => u.userId === activeUserId) ?? users?.[0]),
+    [isAuthenticatedClerk, users, activeUserId],
   );
 
-  const userInitials = React.useMemo(() => getInitials(activeUser?.fullName), [activeUser]);
+  const displayUserName = isAuthenticatedClerk
+    ? auth.principal.fullName
+    : activeUser?.fullName ?? 'משתמש הדגמה';
+  const displayRoleLabel = isAuthenticatedClerk
+    ? ROLE_LABELS[auth.principal.role]
+    : activeUser
+      ? ROLE_LABELS[activeUser.role]
+      : 'מצב הדגמה';
+
+  const userInitials = React.useMemo(
+    () => getInitials(isAuthenticatedClerk ? auth.principal.fullName : activeUser?.fullName),
+    [isAuthenticatedClerk, auth.principal, activeUser],
+  );
 
   const recentAlerts = React.useMemo(() => (alerts ?? []).slice(0, 5), [alerts]);
   const unreadAlerts = React.useMemo(
@@ -412,9 +427,9 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
               </Tooltip>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel>
-                  <div className="truncate">{activeUser?.fullName ?? 'משתמש הדגמה'}</div>
+                  <div className="truncate">{displayUserName}</div>
                   <div className="text-[length:var(--fs-badge)] font-normal text-muted-foreground">
-                    {activeUser ? ROLE_LABELS[activeUser.role] : 'מצב הדגמה'}
+                    {displayRoleLabel}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -437,12 +452,25 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to="/login">
+                {isAuthenticatedClerk ? (
+                  <DropdownMenuItem
+                    disabled={auth.isLoggingOut}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      void auth.logout();
+                    }}
+                  >
                     <LogOut className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
-                    <span>מסך התחברות (הדגמה)</span>
-                  </Link>
-                </DropdownMenuItem>
+                    <span>יציאה מהמערכת</span>
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem asChild>
+                    <Link to="/login">
+                      <LogOut className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                      <span>מסך התחברות (הדגמה)</span>
+                    </Link>
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -522,9 +550,9 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
       <Sheet open={mobileProfileOpen} onOpenChange={setMobileProfileOpen}>
         <SheetContent side="bottom" className="rounded-t-[var(--radius-sheet-top)]">
           <SheetHeader>
-            <SheetTitle>{activeUser?.fullName ?? 'משתמש הדגמה'}</SheetTitle>
+            <SheetTitle>{displayUserName}</SheetTitle>
             <SheetDescription>
-              {activeUser ? ROLE_LABELS[activeUser.role] : 'מצב הדגמה'}
+              {displayRoleLabel}
             </SheetDescription>
           </SheetHeader>
           <SheetBody className="space-y-0.5 px-3 py-3 pb-safe-bottom">
@@ -562,17 +590,35 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
               <span>הגדרות</span>
             </Link>
             <Separator className="my-2 bg-border/80" />
-            <Link
-              to="/login"
-              onClick={() => setMobileProfileOpen(false)}
-              className="group flex min-h-[48px] items-center gap-3 rounded-[var(--radius-nav)] px-3 text-[length:var(--fs-nav)] font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground"
-            >
-              <LogOut
-                className="h-5 w-5 transition-colors group-hover:text-foreground"
-                strokeWidth={ICON_STROKE_WIDTH}
-              />
-              <span>מסך התחברות (הדגמה)</span>
-            </Link>
+            {isAuthenticatedClerk ? (
+              <button
+                type="button"
+                disabled={auth.isLoggingOut}
+                onClick={() => {
+                  setMobileProfileOpen(false);
+                  void auth.logout();
+                }}
+                className="group flex min-h-[48px] w-full items-center gap-3 rounded-[var(--radius-nav)] px-3 text-start text-[length:var(--fs-nav)] font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground disabled:opacity-50 cursor-pointer"
+              >
+                <LogOut
+                  className="h-5 w-5 transition-colors group-hover:text-foreground"
+                  strokeWidth={ICON_STROKE_WIDTH}
+                />
+                <span>יציאה מהמערכת</span>
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                onClick={() => setMobileProfileOpen(false)}
+                className="group flex min-h-[48px] items-center gap-3 rounded-[var(--radius-nav)] px-3 text-[length:var(--fs-nav)] font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground"
+              >
+                <LogOut
+                  className="h-5 w-5 transition-colors group-hover:text-foreground"
+                  strokeWidth={ICON_STROKE_WIDTH}
+                />
+                <span>מסך התחברות (הדגמה)</span>
+              </Link>
+            )}
           </SheetBody>
         </SheetContent>
       </Sheet>

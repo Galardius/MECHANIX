@@ -11,9 +11,12 @@ import type {
   TaskTimeRange,
   UpcomingInspectionPreview,
 } from '@shared/types/domain';
-import {catalogSummary} from '@shared/domain/equipmentCatalog';
+import {catalogSummary, lookupCode} from '@shared/domain/equipmentCatalog';
 import {ApiClientError, MechanixApiClient} from './apiClient';
 import type {MechanixDataService} from './types';
+
+const EQUIPMENT_PAGE_SIZE = 100;
+const MAX_PAGINATION_PAGES = 1000;
 
 interface ApiEquipmentRecord {
   readonly eqId: string;
@@ -74,16 +77,68 @@ function notImplementedEndpoint(name: string): never {
 export class ApiMechanixService implements MechanixDataService {
   constructor(private readonly client: MechanixApiClient) {}
 
+  private async fetchAllEquipmentPages(query?: string): Promise<readonly EquipmentRecord[]> {
+    const items: EquipmentRecord[] = [];
+    const seenIds = new Set<string>();
+    let page = 1;
+    let totalPages = 1;
+
+    while (page <= totalPages) {
+      if (page > MAX_PAGINATION_PAGES) {
+        throw new ApiClientError(
+          502,
+          'PAGINATION_LIMIT_EXCEEDED',
+          'מספר עמודי התוצאות חרג מהמגבלה המותרת.',
+        );
+      }
+
+      const res = await this.client.get<readonly ApiEquipmentRecord[]>('/equipment', {
+        q: query,
+        page,
+        pageSize: EQUIPMENT_PAGE_SIZE,
+      });
+
+      const pagination = res.meta?.pagination;
+      if (
+        !pagination ||
+        !Number.isInteger(pagination.page) ||
+        pagination.page !== page ||
+        !Number.isInteger(pagination.totalPages) ||
+        pagination.totalPages < 1 ||
+        !Number.isInteger(pagination.pageSize) ||
+        pagination.pageSize < 1
+      ) {
+        throw new ApiClientError(
+          502,
+          'INVALID_RESPONSE',
+          'תגובת השרת אינה כוללת נתוני עימוד תקינים.',
+          res.meta?.requestId,
+        );
+      }
+
+      for (const dto of res.data) {
+        if (!seenIds.has(dto.eqId)) {
+          seenIds.add(dto.eqId);
+          items.push(toEquipmentRecord(dto));
+        }
+      }
+
+      totalPages = pagination.totalPages;
+      if (res.data.length === 0) {
+        break;
+      }
+      page += 1;
+    }
+
+    return items;
+  }
+
   async getDemoUsers(): Promise<readonly DemoUser[]> {
     return notImplementedEndpoint('getDemoUsers');
   }
 
   async getEquipmentList(): Promise<readonly EquipmentRecord[]> {
-    const res = await this.client.get<readonly ApiEquipmentRecord[]>('/equipment', {
-      page: 1,
-      pageSize: 100,
-    });
-    return res.data.map(toEquipmentRecord);
+    return this.fetchAllEquipmentPages();
   }
 
   async getEquipmentById(eqId: string): Promise<EquipmentRecord | null> {
@@ -129,32 +184,24 @@ export class ApiMechanixService implements MechanixDataService {
   }
 
   async searchGlobal(query: string): Promise<GlobalSearchResultGroup> {
-    const res = await this.client.get<readonly ApiEquipmentRecord[]>('/equipment', {
-      q: query,
-      page: 1,
-      pageSize: 25,
-    });
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return {equipment: [], knowledge: [], contacts: []};
+    }
+    const equipment = await this.fetchAllEquipmentPages(trimmed);
     return {
-      equipment: res.data.map(toEquipmentRecord),
+      equipment,
       knowledge: [],
       contacts: [],
     };
   }
 
   async findEquipmentByQrCode(code: string): Promise<readonly EquipmentRecord[]> {
-    const res = await this.client.get<readonly ApiEquipmentRecord[]>('/equipment', {
-      q: code,
-      page: 1,
-      pageSize: 25,
-    });
-    const normalized = code.trim().toLowerCase();
-    return res.data
-      .map(toEquipmentRecord)
-      .filter(
-        (item) =>
-          item.qrCode?.toLowerCase() === normalized ||
-          item.eqId.toLowerCase() === normalized ||
-          item.serialNumber?.toLowerCase() === normalized,
-      );
+    const trimmed = code.trim();
+    if (!trimmed) {
+      return [];
+    }
+    const candidates = await this.fetchAllEquipmentPages(trimmed);
+    return lookupCode(candidates, trimmed);
   }
 }

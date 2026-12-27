@@ -31,12 +31,13 @@ export function requireAuth() {
 
     const db = createDatabase(c.env.DB);
     const resolver = new D1SessionResolver(db);
-    const principal = await resolver.resolveSession(rawToken);
-    if (!principal) {
+    const resolved = await resolver.resolveAuthenticatedSession(rawToken);
+    if (!resolved) {
       throw new ApiError(401, 'UNAUTHORIZED', 'המושב אינו תקף או שפג תוקפו.');
     }
 
-    c.set('principal', principal);
+    c.set('principal', resolved.principal);
+    c.set('sessionCsrfTokenHash', resolved.csrfTokenHash);
     return next();
   };
 }
@@ -86,4 +87,37 @@ export function resolveScopedUnitId(
     return requestedUnitId;
   }
   throw new ApiError(403, 'FORBIDDEN', 'אין הרשאה לגשת לנתונים של יחידה אחרת.');
+}
+
+/**
+ * Route-level wrapper around resolveScopedUnitId that records denied cross-unit access
+ * attempts in the append-only audit log before returning 403 FORBIDDEN.
+ */
+export async function enforceScopedUnitId(
+  c: Context<AppEnv>,
+  requestedUnitId?: string,
+): Promise<string> {
+  const principal = getRequiredPrincipal(c);
+  try {
+    return resolveScopedUnitId(principal, requestedUnitId);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 403) {
+      const audit = new AuditService(new D1AuditRepository(createDatabase(c.env.DB)));
+      await audit.record({
+        actorUserId: principal.userId,
+        actorUnitId: principal.unitId,
+        requestId: c.get('requestId'),
+        action: 'unit:cross_access',
+        resourceType: 'unit',
+        resourceId: requestedUnitId ?? null,
+        outcome: 'denied',
+        metadata: {
+          actorUnitId: principal.unitId,
+          requestedUnitId: requestedUnitId ?? null,
+          path: c.req.path,
+        },
+      });
+    }
+    throw err;
+  }
 }

@@ -78,7 +78,7 @@
 - **הגנת נתוני דמו:** נתוני ההדגמה (`src/services/demoFixtures.ts`) מבודדים וסינתטיים בלבד. אין לייבא נתוני ייצור או פרטים אישיים/רפואיים.
 - **הפרדת פיתוח מייצור:** עמוד קטלוג הרכיבים (`/dev/design-system`) וכל תיעוד פרטי (`docs/`, `docs/archive/aistudio/`) אינם נכללים ב־`public/` או ב־`dist/`. נאכף אוטומטית ע״י `scripts/design-governance-check.mjs`.
 - **ללא החלשות מלאכותיות:** אין להשתיק שגיאות עם `any`, אין לבטל חוקי lint גלובלית, אין להגדיל `chunkSizeWarningLimit`, אין להגדיל ספי השוואה חזותית בעיוורון ואין לערוך תמונות ייחוס כדי להעביר בדיקה.
-- **תשתית Backend (שלב 3):** Cloudflare Workers + Hono + Drizzle ORM + D1 בפיתוח מקומי בלבד. R2 מתוכנן. הממשק נשאר במצב הדגמה כברירת מחדל.
+- **תשתית Backend (שלב 3 — בתהליך, Milestone 1.6):** Cloudflare Workers + Hono + Drizzle ORM + D1 בפיתוח ובדיקה מקומיים בלבד (כולל הרצת CI קריאה בלבד ב־`.github/workflows/ci.yml`). R2 מתוכנן ואינו מוקם עדיין. הממשק נשאר במצב הדגמה כברירת מחדל.
 
 ---
 
@@ -105,19 +105,21 @@
 
 ```bash
 bun install --frozen-lockfile
-node scripts/check-local-recovery.mjs
 bun run typecheck
 bun run lint
 bun run lint:css
 bun run check:design
+bun x drizzle-kit check
 bun run test
+bun run check:recovery
 bun run build
 bun run test:e2e
 bun run test:visual
 bun run test:visual:compare
+git diff --check
 ```
 
-או בפקודה מאוחדת לבדיקות ליבה (ללא תרגול השחזור המקומי ובדיקות Playwright): `bun run check`.
+או בפקודה מאוחדת לבדיקות ליבה (כולל `check:recovery`, ללא `drizzle-kit check` ובדיקות Playwright): `bun run check`.
 
 - אין לטעון שבדיקה עברה ללא הרצה ממשית.
 - שינוי CSS / מעטפת / רכיב משותף מחייב הרצת `bun run check:design`, `bun run test:e2e` ו־`bun run test:visual:compare`.

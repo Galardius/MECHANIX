@@ -6,11 +6,29 @@ import type {MechanixDatabase} from '../db/client';
 import {rolePermissions, roles, sessions, units, users} from '../db/schema';
 import type {PrincipalSessionResolver} from './identityProvider';
 
+export const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+export const DEFAULT_SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
+
+const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/;
+
 export interface SessionCookieOptions {
   readonly name: string;
   readonly secure: boolean;
   readonly maxAgeSeconds: number;
   readonly path?: string;
+}
+
+export interface SessionResolverOptions {
+  /** Sliding idle timeout window in milliseconds (clamped by absolute expires_at). */
+  readonly idleTimeoutMs?: number;
+  /** Minimum elapsed interval before updating last_seen_at/idle_expires_at in DB. */
+  readonly touchIntervalMs?: number;
+}
+
+export interface ResolvedSession {
+  readonly principal: AuthenticatedPrincipal;
+  /** Server-only SHA-256 hex digest from sessions.csrf_token_hash; never return to clients. */
+  readonly csrfTokenHash: string;
 }
 
 /**
@@ -23,6 +41,35 @@ export async function hashOpaqueToken(rawToken: string): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+export function isSha256Hex(value: string): boolean {
+  return SHA256_HEX_PATTERN.test(value);
+}
+
+/**
+ * Constant-time comparison for fixed-length lowercase SHA-256 hex digests.
+ * Uses Cloudflare Workers' crypto.subtle.timingSafeEqual when available, with a pure
+ * constant-time byte XOR fallback compatible with Node and Bun without node:crypto.
+ */
+export function timingSafeEqualHex(expectedHex: string, actualHex: string): boolean {
+  if (!isSha256Hex(expectedHex) || !isSha256Hex(actualHex)) {
+    return false;
+  }
+  const encoder = new TextEncoder();
+  const expectedBytes = encoder.encode(expectedHex);
+  const actualBytes = encoder.encode(actualHex);
+  const subtle = crypto.subtle as SubtleCrypto & {
+    timingSafeEqual?: (a: BufferSource, b: BufferSource) => boolean;
+  };
+  if (typeof subtle.timingSafeEqual === 'function') {
+    return subtle.timingSafeEqual(expectedBytes, actualBytes);
+  }
+  let diff = 0;
+  for (let i = 0; i < expectedBytes.length; i++) {
+    diff |= expectedBytes[i] ^ actualBytes[i];
+  }
+  return diff === 0;
 }
 
 export function serializeSessionCookie(rawToken: string, options: SessionCookieOptions): string {
@@ -64,20 +111,48 @@ export function extractCookieValue(cookieHeader: string | undefined, name: strin
 }
 
 export class D1SessionResolver implements PrincipalSessionResolver {
-  constructor(private readonly db: MechanixDatabase) {}
+  private readonly idleTimeoutMs: number;
+  private readonly touchIntervalMs: number;
+
+  constructor(
+    private readonly db: MechanixDatabase,
+    options: SessionResolverOptions = {},
+  ) {
+    const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_SESSION_IDLE_TIMEOUT_MS;
+    const touchIntervalMs = options.touchIntervalMs ?? DEFAULT_SESSION_TOUCH_INTERVAL_MS;
+    if (!Number.isFinite(idleTimeoutMs) || idleTimeoutMs <= 0) {
+      throw new RangeError('idleTimeoutMs must be a positive finite number.');
+    }
+    if (!Number.isFinite(touchIntervalMs) || touchIntervalMs < 0) {
+      throw new RangeError('touchIntervalMs must be a non-negative finite number.');
+    }
+    this.idleTimeoutMs = idleTimeoutMs;
+    this.touchIntervalMs = touchIntervalMs;
+  }
 
   async resolveSession(rawToken: string): Promise<AuthenticatedPrincipal | null> {
+    const resolved = await this.resolveAuthenticatedSession(rawToken);
+    return resolved ? resolved.principal : null;
+  }
+
+  async resolveAuthenticatedSession(rawToken: string): Promise<ResolvedSession | null> {
     if (!rawToken || rawToken.length < 16) {
       return null;
     }
 
     const tokenHash = await hashOpaqueToken(rawToken);
-    const nowIso = getNow().toISOString();
+    const now = getNow();
+    const nowMs = now.getTime();
+    const nowIso = now.toISOString();
 
     const rows = await this.db
       .select({
         sessionId: sessions.sessionId,
         sessionUnitId: sessions.unitId,
+        csrfTokenHash: sessions.csrfTokenHash,
+        expiresAt: sessions.expiresAt,
+        idleExpiresAt: sessions.idleExpiresAt,
+        lastSeenAt: sessions.lastSeenAt,
         userId: users.userId,
         username: users.username,
         fullName: users.fullName,
@@ -112,6 +187,50 @@ export class D1SessionResolver implements PrincipalSessionResolver {
       return null;
     }
 
+    const expiresMs = Date.parse(row.expiresAt);
+    const idleExpiresMs = Date.parse(row.idleExpiresAt);
+    if (
+      Number.isNaN(expiresMs) ||
+      Number.isNaN(idleExpiresMs) ||
+      expiresMs <= nowMs ||
+      idleExpiresMs <= nowMs
+    ) {
+      return null;
+    }
+
+    const lastSeenMs = Date.parse(row.lastSeenAt);
+    const shouldTouch =
+      Number.isNaN(lastSeenMs) || nowMs - lastSeenMs >= this.touchIntervalMs;
+
+    if (shouldTouch) {
+      // Never extend idle_expires_at past the absolute session expiration (expires_at).
+      const nextIdleMs = Math.min(nowMs + this.idleTimeoutMs, expiresMs);
+      const nextIdleIso = new Date(nextIdleMs).toISOString();
+
+      // Re-assert non-revoked, unexpired, and unit-matching invariants atomically in the UPDATE.
+      const updated = await this.db
+        .update(sessions)
+        .set({
+          lastSeenAt: nowIso,
+          idleExpiresAt: nextIdleIso,
+        })
+        .where(
+          and(
+            eq(sessions.sessionId, row.sessionId),
+            eq(sessions.tokenHash, tokenHash),
+            isNull(sessions.revokedAt),
+            gt(sessions.expiresAt, nowIso),
+            gt(sessions.idleExpiresAt, nowIso),
+            eq(sessions.unitId, row.unitId),
+          ),
+        )
+        .returning({sessionId: sessions.sessionId});
+
+      if (updated.length === 0) {
+        return null;
+      }
+    }
+
     const dbPermRows = await this.db
       .select({permissionKey: rolePermissions.permissionKey})
       .from(rolePermissions)
@@ -121,16 +240,19 @@ export class D1SessionResolver implements PrincipalSessionResolver {
     const permissions = dbPermRows.map((p) => p.permissionKey);
 
     return {
-      userId: row.userId,
-      username: row.username,
-      fullName: row.fullName,
-      role,
-      unitId: row.unitId,
-      unitName: row.unitName,
-      email: row.email,
-      phone: row.phone,
-      sessionId: row.sessionId,
-      permissions,
+      principal: {
+        userId: row.userId,
+        username: row.username,
+        fullName: row.fullName,
+        role,
+        unitId: row.unitId,
+        unitName: row.unitName,
+        email: row.email,
+        phone: row.phone,
+        sessionId: row.sessionId,
+        permissions,
+      },
+      csrfTokenHash: row.csrfTokenHash,
     };
   }
 }

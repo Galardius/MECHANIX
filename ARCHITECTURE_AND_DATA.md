@@ -103,19 +103,36 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 
 ---
 
-## 7. תשתית Backend — שלב 3 (Milestone 1.5.1, מקומית בלבד)
+## 7. תשתית Backend — שלב 3 (Milestone 1.6 — בתהליך, מקומית בלבד)
 
 ### מומש מקומית (טרם מחובר לייצור)
 - **API & Routing:** Hono תחת `server/index.ts` ו־`server/routes/v1.ts` (`/api/v1/health`, `/api/v1/me`, `/api/v1/equipment`, `/api/v1/equipment/:id`, `/api/v1/locations`), עם `X-Request-Id`, מעטפת תגובה אחידה, טיפול שגיאות מרכזי וולידציית Zod (`shared/schemas/api.ts`).
-- **Database & Migrations:** סכמת Drizzle SQLite/D1 ראשונית (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ושתי מיגרציות מקומיות תחת `drizzle/`. תצורת פיתוח מקומית נפרדת ב־`wrangler.dev.jsonc` (`wrangler.jsonc` נשאר ללא שינוי).
-- **Auth, RBAC, Unit Isolation & CSRF:** Deny-by-default ב־`server/middleware/auth.ts`, `D1SessionResolver` עם גיבוב SHA-256 ל־tokens (`server/auth/session.ts`), ממשק `IdentityProvider` להרחבה עתידית, הגנת CSRF (`server/auth/csrf.ts`), ויומן ביקורת מצרף־בלבד (`server/repositories/auditRepository.ts`) שמסתיר שדות רגישים.
-- **הכנת Frontend:** `MechanixApiClient`, `ApiMechanixService` ו־`createMechanixDataService` (`src/services/providerFactory.ts`). ברירת המחדל נשארת `demo`; מצב `api` מעביר שגיאות ללא fallback שקט לדמו.
+- **Database & Migrations:** סכמת Drizzle SQLite/D1 (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ושתי מיגרציות מקומיות תחת `drizzle/`. תצורת פיתוח מקומית נפרדת ב־`wrangler.dev.jsonc` (`wrangler.jsonc` נשאר ללא שינוי).
+- **ניהול מושבים (Session Management):** `D1SessionResolver.resolveAuthenticatedSession` (`server/auth/session.ts`) מעדכן `last_seen_at` ו־`idle_expires_at` במרווח מצומצם (`DEFAULT_SESSION_TOUCH_INTERVAL_MS = 5m`, חלון חוסר פעילות `DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30m`) כדי למנוע כתיבה מיותרת בכל בקשה, חוסם חריגה מתפוגה מוחלטת (`expires_at`), מבצע עדכון מותנה אטומי ב־SQL, ואינו מחדש מושבים שפגו/בוטלו/לא תואמים ליחידה/שייכים לישות מושבתת. `csrf_token_hash` נשמר במשתנה הקשר פנימי בשרת בלבד ואינו נחשף ב־`/api/v1/me`.
+- **הגנת CSRF קשורה למושב:** `csrfProtection()` (`server/auth/csrf.ts`) מורצת בתוך `v1Routes` מיד לאחר `requireAuth()`. מאמתת `Origin` (כולל דחיית `Origin: null`), דורשת התאמת `mechanix_csrf` ו־`x-csrf-token`, ומשווה את גיבובי SHA-256 מול `sessions.csrf_token_hash` בהשוואה קבועת־זמן (`timingSafeEqualHex`). כל חסימה מאומתת מתועדת ב־`audit_logs` ללא חשיפת אסימונים.
+- **RBAC ובידוד יחידות:** `role_permissions` במסד הוא מקור האמת היחיד (ללא fallback סטטי ל־`shared/domain/permissions.ts`). deny-by-default לכל 4 התפקידים (`viewer`, `technician`, `manager`, `admin`). `enforceScopedUnitId` מתעד ניסיונות גישה חוצי־יחידות שנדחו ב־`audit_logs`.
+- **עימוד וחיפוש:** `server/repositories/search.ts` מספק `likeContains` עם `ESCAPE '\'` להגנה על חיפוש תווים מילוליים (`%`, `_`, `\`) בציוד ובמיקומים; שאילתת הספירה בציוד מיישרת `INNER JOIN` מול רשימת השורות. `ApiMechanixService` (`src/services/apiRepository.ts`) מאחזר את כל עמודי `/equipment` ב־`getEquipmentList`, `searchGlobal` ו־`findEquipmentByQrCode` (ללא קטיעה ב־100 או ב־25 התאמות), מסיר כפילויות לפי `eqId`, משתמש ב־`lookupCode`, זורק שגיאה מפורשת בעימוד פגום/חסר, ואינו מבצע fallback שקט לדמו.
+- **CI מקומי/PR:** `.github/workflows/ci.yml` מינימלי לקריאה בלבד (`permissions: contents: read`) עבור PR ל־`main`, ללא פריסה או סודות.
+
+### מאומת בבדיקות אוטומטיות מקומיות
+- `tests/unit/backendFoundation.test.ts` ו־`tests/unit/backendHardening.test.ts` (Vitest על SQLite בזיכרון עם שתי המיגרציות האמיתיות מ־`drizzle/` ואכיפת `PRAGMA foreign_keys = ON`): ריענון מושבים דטרמיניסטי דרך `clock.ts`, שמירת תפוגה מוחלטת, CSRF קשור למושב (חיובי + שלילי), מטריצת 4 תפקידים × 8 הרשאות מהמסד בלבד, בידוד יחידות ויומן דחיות, עימוד מעבר ל־100, חיפוש QR מעבר ל־25, וחיפוש תווים מילוליים (`%`, `_`, `\`).
+- תרגול שחזור SQLite מקומי מבודד דרך `bun run check:recovery` (`node scripts/check-local-recovery.mjs`).
+
+### ניתוח מפתח זר מורכב ב־`sessions` מול `users` (החלטה פתוחה)
+בסכמה הנוכחית (`server/db/schema.ts`), הטבלה `sessions` מחזיקה שני מפתחות זרים נפרדים: `user_id → users.user_id` (`ON DELETE CASCADE`) ו־`unit_id → units.unit_id` (`ON DELETE RESTRICT`), לצד בדיקת זמן ריצה מחמירה `row.sessionUnitId !== row.unitId` ב־`D1SessionResolver`.
+
+החלפה למפתח זר מורכב `(user_id, unit_id) → users(user_id, unit_id)` אינה מבוצעת כרגע משום ש:
+- עם `ON UPDATE RESTRICT`/`NO ACTION` היא תחסום העברת משתמש מיחידה ליחידה כאשר קיימים מושבים היסטוריים/מבוטלים.
+- עם `ON UPDATE CASCADE` היא תשכתב היסטוריית מושבים ועלולה להחיות מושב מיחידה קודמת ביחידה החדשה אם לא בוטל.
+
+**מצב:** הסכמה הקיימת נשמרת; נדרשת הכרעת בעל המוצר (האם לאכוף ביטול אטומי של מושבים בעת העברת משתמש בלוגיקת השירות בלבד, או לתכנן מודל אחר).
 
 ### תרגול שחזור מקומי
-הריצו `node scripts/check-local-recovery.mjs` עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה ומשחזר לקובץ זמני נפרד. הוא משווה סכמה ותוכן, בודק שלמות וקשרים, ומשווה שדרוג מעותק משוחזר לשדרוג המקור. שינוי הרשאות בעותק בודק שההשוואה מזהה פער ושהמקור והגיבוי נשארים ללא שינוי. הקבצים הזמניים נמחקים בסיום.
+הריצו `bun run check:recovery` (או `node scripts/check-local-recovery.mjs`) עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה ומשחזר לקובץ זמני נפרד. הוא משווה סכמה ותוכן, בודק שלמות וקשרים, ומשווה שדרוג מעותק משוחזר לשדרוג המקור. הקבצים הזמניים נמחקים בסיום.
 
-התרגול אינו מתחבר ל־Cloudflare. הוא אינו בודק שחזור D1 מרוחק, קבצי R2 או התחברות משתמשים. לפני מעבר לשלב 4 יש לבדוק גישה לכל תפקיד, בידוד יחידות ותפוגת מושבים בסביבת בדיקות, ולתרגל בה שחזור מבודד עם מדידת זמן ובדיקת הרשאות.
+התרגול אינו מתחבר ל־Cloudflare ואינו בודק שחזור D1 מרוחק, קבצי R2 או התחברות משתמשים.
 
-### טרם מומש / טרם חובר
-- **שלב 3:** בחירת ספק זהות סופי, נקודות כניסה/יציאה (`login`/`logout`), הקמת סביבת בדיקות/D1/R2 מאושרות, מיגרציות מרוחקות, תרגול גיבוי ושחזור בסביבה מרוחקת וחיבור API לייצור.
+### ממתין לתשתית מרוחקת ולהחלטות בעל מוצר (שלב 3 טרם הושלם)
+- **תשתית מרוחקת:** הקמת סביבת בדיקות/D1/R2 מאושרות, הרצת מיגרציות מרוחקות, תרגול גיבוי ושחזור מבודד עם מדידת זמן ובדיקת הרשאות בסביבה מרוחקת, וחיבור API לייצור.
+- **החלטות בעל מוצר:** בחירת ספק זהות (SSO/OIDC או מקומי) ומימוש `login`/`logout`, הכרעה בנושא העברת משתמש בין יחידות ו־`sessions`, אימות `wrangler.jsonc` (`"name": "electrocore"`), וסגירת פער נתוני המקור (החלטה 6 / `ELV-MAIN`).
 - **שלבים מתקדמים:** ייבוא נתוני מקור מותאמים (שלב 4) ומצב offline מבוקר לקריאה בלבד (שלב 6).

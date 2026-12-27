@@ -9,6 +9,8 @@ import {
 } from '@tanstack/react-router';
 import {BarChart3, BookOpen, Calendar, ListChecks, Users} from 'lucide-react';
 import {AppShell} from '@/layouts/AppShell';
+import {AuthGuard} from '@/components/auth/AuthGuard';
+import {sanitizeReturnTo} from '@/services/authClient';
 import {ModulePlaceholderPage} from '@/components/common/ModulePlaceholderPage';
 import {EmptyState} from '@/components/feedback/EmptyState';
 import {LoadingState} from '@/components/feedback/LoadingState';
@@ -83,9 +85,11 @@ function RootLayout() {
     return <Outlet />;
   }
   return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    <AuthGuard>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </AuthGuard>
   );
 }
 
@@ -103,6 +107,12 @@ const dashboardRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
+  validateSearch: (search: Record<string, unknown>): {returnTo?: string} => {
+    const raw = typeof search.returnTo === 'string' ? search.returnTo : undefined;
+    if (!raw) return {};
+    const sanitized = sanitizeReturnTo(raw);
+    return sanitized !== '/' ? {returnTo: sanitized} : {};
+  },
   component: () => withRouteSuspense(<LazyLoginPage />),
 });
 

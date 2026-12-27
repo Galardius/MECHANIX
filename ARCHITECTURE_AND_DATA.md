@@ -103,11 +103,17 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 
 ---
 
-## 7. תשתית Backend — שלב 3 (Milestone 1.8 — בתהליך, מקומית בלבד)
+## 7. תשתית Backend ושילוב Frontend — שלב 3 (Milestone 1.9 — בתהליך)
 
-> **הבהרה:** **Clerk** נבחר כספק הזהות המנוהל הראשון (תחילה ב־Development instance חינמי) עם שמירה על אי־תלות בספק ותאימות עתידית ל־SSO/OIDC ארגוני. הקוד מומש ונבדק מקומית מול JWT קריפטוגרפיים סינתטיים (RS256) דרך `@clerk/backend` ו־`@clerk/hono`; **אימות חי מול instance של Clerk טרם בוצע**. מצב הדגמה (`demo`) נשאר ברירת המחדל.
+> **הבהרה:** **Clerk** נבחר כספק הזהות המנוהל הראשון (תחילה ב־Development instance חינמי) עם שמירה על אי־תלות בספק ותאימות עתידית ל־SSO/OIDC ארגוני. צד השרת נבדק מול JWT קריפטוגרפיים סינתטיים (RS256) דרך `@clerk/backend` ו־`@clerk/hono`, וצד הלקוח חובר באופן מותנה דרך `@clerk/react@6.22.4` עם שכבת `AuthProvider` בלתי־תלויה בספק; **אימות חי מקצה לקצה מול instance של Clerk טרם הושלם**. מצב הדגמה (`demo`) נשאר ברירת המחדל.
 
 ### מומש מקומית (טרם מחובר לייצור)
+- **שילוב Frontend ואימות מותנה (Milestone 1.9):**
+  - `src/app/providers/AuthProvider.tsx`: חוזה `useAppAuth()` בלתי־תלוי בספק; טוען `<ClerkProvider>` אך ורק במצב `VITE_AUTH_MODE=clerk` עם מפתח `pk_*` תקין, ונכשל סגור (`misconfigured`) ללא חזרה לדמו.
+  - `src/services/authClient.ts` + `src/services/apiClient.ts`: שימוש חוזר ב־`GET /api/v1/me`, `POST /api/v1/auth/clerk/exchange` ו־`POST /api/v1/auth/clerk/logout`; `sanitizeReturnTo` למניעת open redirects ולולאות `/login`; סיווג שגיאות עברי לא־מזהה.
+  - `src/components/auth/AuthGuard.tsx`: חוסם רינדור תוכן מוגן במצב `clerk` עד לאימות מושב MECHANIX תקף, משמר `returnTo`, מונע כפילות `exchange`, מסנכרן `logout`/`revoked` בין לשוניות דרך `BroadcastChannel('mechanix_auth_events_v1')` (ללא אסימונים או PII), ומנקה את מטמון `QueryClient` ביציאה/שינוי זהות תוך שימור `mechanix_2_ui_prefs_v1` ו־`mechanix_2_demo_inspection_drafts_v1`.
+  - `src/features/auth/LoginFormView.tsx`, `src/features/auth/ClerkLoginFlow.tsx`, `src/features/auth/LoginPage.tsx`: מסך הכניסה העברי הרשמי (`כניסה למערכת`), ללא הרשמה ציבורית / כניסה חברתית / מספרי גרסה; כולל אימות MFA / `client_trust` ואיפוס סיסמה (`resetPasswordEmailCode`).
+  - `vite.config.ts` (`proxy` עבור `/api` אל `http://127.0.0.1:8787` עם `changeOrigin: false` לשימור `Origin` עבור CSRF/`azp`) ו־`scripts/map-local-identity.mjs` (`bun run db:map-identity`) למיפוי זהות סינתטית מפורש ואידמפוטנטי במסד SQLite מקומי בלבד.
 - **API & Routing:** Hono תחת `server/index.ts` ו־`server/routes/v1.ts` (`/api/v1/health`, `/api/v1/me`, `/api/v1/equipment`, `/api/v1/equipment/:id`, `/api/v1/locations`), וכן `/api/v1/auth/clerk/exchange` ו־`/api/v1/auth/clerk/logout` (מוחזרות `404` במצב `demo` ו־`503` בתצורת `clerk` חסרה/לא תקינה).
 - **Database & Migrations:** סכמת Drizzle SQLite/D1 (`server/db/schema.ts`: `units`, `roles`, `role_permissions`, `users`, `user_identities`, `sessions`, `audit_logs`, `locations`, `equipment_categories`, `equipment`) ושלוש מיגרציות מקומיות תחת `drizzle/`. מיגרציה `0002_yummy_rocket_racer.sql` היא תוספתית ותואמת לאחור בלבד (המיגרציות `0000` ו־`0001` לא שונו). תצורת הייצור `wrangler.jsonc` נשארה ללא שינוי.
 - **מיפוי זהויות תלוי־ספק (`user_identities`):**
@@ -116,7 +122,7 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
   - **ללא קישור אוטומטי לפי אימייל** — נדרש מיפוי מפורש ע״י `admin` (`AuthService.mapUserIdentity`). העמודה ההיסטורית `users.identity_subject` נשמרת רק לתאימות לאחור ואינה משמשת לאימות חדש.
 - **מתאם Clerk (`server/auth/clerkIdentityProvider.ts`, `server/middleware/clerkAuth.ts`):**
   - מבוסס SDK רשמיים: `@clerk/backend` (`verifyToken`, `verifyWebhook`) ו־`@clerk/hono` (`clerkMiddleware`, `getAuth`).
-  - מאמת חתימה, אלגוריתם, `iss`, `azp` (חובה), `exp`, `nbf`, `iat`, `sub`, `sid`, ודוחה `sts === 'pending'`.
+  - מאמת חתימה, אלגוריתם, `iss`, `azp` (חובה), `exp`, `nbf`, `iat`, `sub`, `sid`, דוחה `sts === 'pending'` ודוחה אסימוני התחזות (`act`).
   - מתעלם מתביעות `role`/`permissions`/`unitId`/`org_role`/`public_metadata`/`email` ב־JWT; הרשאות נפתרות אך ורק מהמסד.
   - מפריד בין זהות לא תקינה (`401`) לבין אי־זמינות ספק/JWKS/תצורה (`503`), ללא חשיפת סודות או אסימונים גולמיים.
 - **סנכרון מושבים ומניעת שחזור שקט (`sessions`):**
@@ -131,8 +137,7 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 - **CI מקומי/PR:** `.github/workflows/ci.yml` לקריאה בלבד (`permissions: contents: read`) עבור PR ל־`main`, ללא פריסה או סודות.
 
 ### מאומת בבדיקות אוטומטיות מקומיות
-- `tests/unit/backendFoundation.test.ts`, `tests/unit/backendHardening.test.ts`, `tests/unit/authFoundation.test.ts` ו־`tests/unit/clerkIntegration.test.ts` (SQLite בזיכרון עם כל שלוש המיגרציות האמיתיות מ־`drizzle/` ואכיפת `PRAGMA foreign_keys = ON`):
-  - אימות קריפטוגרפי RS256 אמיתי דרך `@clerk/backend`, דחיית חתימה/אלגוריתם/`iss`/`azp`/`exp`/`nbf`/`sub`/`sid`/`sts=pending`, מניעת התנגשות `sub` בין ספקים/מופעים, חסימת קישור אוטומטי לפי אימייל, מיפוי/ביטול מפורשים ע״י `admin`, חסימת שחזור שקט לאחר logout/ביטול/שינוי תפקיד/העברת יחידה/סנכרון ספק, אי־זמינות ספק (`503`), השחרת סודות, מצב `demo` כברירת מחדל וכישלון סגור, ושדרוג מיגרציה `0001 → 0002`.
+- `tests/unit/backendFoundation.test.ts`, `tests/unit/backendHardening.test.ts`, `tests/unit/authFoundation.test.ts`, `tests/unit/clerkIntegration.test.ts`, `tests/unit/frontendAuth.test.ts`, `tests/components/authFlow.test.tsx` ו־`tests/e2e/loginVisualAndA11y.spec.ts`.
 - תרגול שחזור SQLite מקומי מבודד דרך `bun run check:recovery` (`node scripts/check-local-recovery.mjs`, מאמת כעת את `0000`, `0001` ו־`0002`).
 
 ### ניתוח מפתח זר מורכב ב־`sessions` מול `users` (החלטה פתוחה)
@@ -144,8 +149,7 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 הריצו `bun run check:recovery` עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה (`0000`, `0001`, `0002`) ומשחזר לקובץ זמני נפרד, כולל אימות אילוצי הייחודיות והמפתחות הזרים ב־`user_identities`. התרגול אינו מתחבר ל־Cloudflare ואינו בודק שחזור D1 מרוחק או R2.
 
 ### דרישות להמשך שלב 3 (ממתין לבעל המוצר ולתשתית מרוחקת)
-- **הגדרת Clerk Development instance:** יצירת אפליקציה חינמית ע״י בעל המוצר לפי `docs/auth/clerk-setup.md` וביצוע אימות חי מלא (לא סינתטי).
-- **שילוב UI והתקנת `@clerk/react`:** ממתין לאישור עיצוב מסך התחברות (לא בוצע עיצוב מחדש ב־Milestone 1.8).
+- **הקשחת Clerk Development instance ואימות חי:** מעבר `sign_up_mode` מ־`public` ל־`invite_only` ב־Clerk Dashboard, הכנסת משתני `.env.local` ו־`.dev.vars`, וביצוע אימות חי מקצה לקצה מול משתמש סינתטי ממופה.
 - **Webhooks & Rate Limiting:** חשיפת נתיב webhook מאומת Svix (`verifyWebhook`) והגבלת קצב לפני חיבור API לייצור.
 - **תשתית staging/production:** הקמת סביבת בדיקות/D1/R2 מאושרות, סודות מנוהלים מחוץ למאגר, מיגרציות מרוחקות, תרגול גיבוי ושחזור מבודד עם מדידת זמן ובדיקת הרשאות לאחר שחזור.
 - **החלטות בעל מוצר:** אישור מדיניות ביטול מושבים בהעברת יחידה, משך תפוגת מושב מוחלטת/חוסר פעילות לייצור, החלטה עסקית על MFA בתשלום ב־Production, אימות `wrangler.jsonc` (`"name": "electrocore"`), סגירת פער נתוני המקור (החלטה 6 / `ELV-MAIN`), ואישור חזותי של מסכים מלאים (`visual-review/approved/`).

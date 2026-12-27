@@ -3,11 +3,13 @@ import {useNavigate, useSearch} from '@tanstack/react-router';
 import {useAppAuth} from '@/app/providers/AuthProvider';
 import {sanitizeReturnTo} from '@/services/authClient';
 import {AuthLoadingState, AuthStateCard} from './AuthStatusScreen';
-import {LoginFormView} from './LoginFormView';
+import {LoginFormView, PasswordRecoveryView} from './LoginFormView';
 
 const LazyClerkLoginFlow = React.lazy(() =>
   import('./ClerkLoginFlow').then((m) => ({default: m.ClerkLoginFlow})),
 );
+
+const DEMO_FOOTER_NOTE = 'מצב הדגמה מקומי — אימות זהות מופעל בחיבור ל־Clerk בלבד.';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -15,7 +17,18 @@ export function LoginPage() {
   const search = useSearch({strict: false}) as {readonly returnTo?: string};
   const safeDestination = React.useMemo(() => sanitizeReturnTo(search.returnTo), [search.returnTo]);
 
+  const [demoStep, setDemoStep] = React.useState<'sign_in' | 'reset_request'>('sign_in');
   const [demoNotice, setDemoNotice] = React.useState<string | null>(null);
+  const [demoSubmitting, setDemoSubmitting] = React.useState(false);
+  const demoTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (demoTimerRef.current !== null) {
+        window.clearTimeout(demoTimerRef.current);
+      }
+    };
+  }, []);
 
   const navigateToDestination = React.useCallback(() => {
     void navigate({to: safeDestination, replace: true});
@@ -108,17 +121,44 @@ export function LoginPage() {
     );
   }
 
+  if (demoStep === 'reset_request') {
+    return (
+      <PasswordRecoveryView
+        notice={demoNotice}
+        onSubmitEmail={() => {
+          setDemoNotice('איפוס סיסמה פעיל בחיבור למצב אימות אמיתי (Clerk) בלבד.');
+        }}
+        onBackToSignIn={() => {
+          setDemoNotice(null);
+          setDemoStep('sign_in');
+        }}
+        footerNote={DEMO_FOOTER_NOTE}
+      />
+    );
+  }
+
   return (
     <LoginFormView
+      isSubmitting={demoSubmitting}
       notice={demoNotice}
       onSubmitCredentials={() => {
         setDemoNotice(null);
-        navigateToDestination();
+        setDemoSubmitting(true);
+        if (demoTimerRef.current !== null) {
+          window.clearTimeout(demoTimerRef.current);
+        }
+        // Brief visual loading feedback strictly in Demo mode without hitting any server
+        demoTimerRef.current = window.setTimeout(() => {
+          demoTimerRef.current = null;
+          setDemoSubmitting(false);
+          navigateToDestination();
+        }, 180);
       }}
       onForgotPassword={() => {
-        setDemoNotice('איפוס סיסמה פעיל בחיבור למצב אימות אמיתי (Clerk) בלבד.');
+        setDemoNotice(null);
+        setDemoStep('reset_request');
       }}
-      footerNote="מצב הדגמה מקומי — אימות זהות מופעל בחיבור ל־Clerk בלבד."
+      footerNote={DEMO_FOOTER_NOTE}
     />
   );
 }

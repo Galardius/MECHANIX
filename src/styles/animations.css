@@ -79,12 +79,27 @@
   }
 }
 
+@keyframes mech-auth-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .mech-animate-fade {
   animation: mech-fade-in var(--duration-fast) var(--ease-out);
 }
 
 .mech-animate-panel {
   animation: mech-panel-in var(--duration-fast) var(--ease-out);
+}
+
+.mech-animate-auth-enter {
+  animation: mech-auth-enter var(--duration-default) var(--ease-out);
 }
 
 .mech-animate-dialog {
@@ -116,6 +131,7 @@
 
   .mech-animate-fade,
   .mech-animate-panel,
+  .mech-animate-auth-enter,
   .mech-animate-dialog,
   .mech-animate-sheet-start,
   .mech-animate-sheet-end,
@@ -133,6 +149,7 @@
 
 :root[data-reduced-motion='true'] .mech-animate-fade,
 :root[data-reduced-motion='true'] .mech-animate-panel,
+:root[data-reduced-motion='true'] .mech-animate-auth-enter,
 :root[data-reduced-motion='true'] .mech-animate-dialog,
 :root[data-reduced-motion='true'] .mech-animate-sheet-start,
 :root[data-reduced-motion='true'] .mech-animate-sheet-end,

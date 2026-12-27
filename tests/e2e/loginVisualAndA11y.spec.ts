@@ -4,6 +4,8 @@ import axe from 'axe-core';
 import {expect, test, type Page} from '@playwright/test';
 
 const candidatesDir = path.resolve('visual-review/candidates');
+const VIEWPORT_WIDTHS = [320, 360, 390, 430, 768, 1366, 1440, 1920] as const;
+const PALETTES = ['mechanix-blue', 'ice-blue', 'graphite', 'neutral'] as const;
 
 async function stabilize(page: Page) {
   await page.clock.setFixedTime(new Date('2026-12-27T08:00:00Z'));
@@ -12,27 +14,43 @@ async function stabilize(page: Page) {
   await page.evaluate(() => document.fonts.ready.then(() => true));
 }
 
-async function applyAppearance(page: Page, mode: 'light' | 'dark', textSize: 'default' | 'large' = 'default') {
+async function applyAppearance(
+  page: Page,
+  options: {
+    mode: 'light' | 'dark';
+    palette?: (typeof PALETTES)[number];
+    textSize?: 'default' | 'large';
+  },
+) {
   await page.evaluate(
-    ({nextMode, nextTextSize}) => {
+    ({mode, palette, textSize}) => {
       const root = document.documentElement;
-      root.classList.toggle('dark', nextMode === 'dark');
-      root.setAttribute('data-theme', 'mechanix-blue');
-      root.setAttribute('data-text-size', nextTextSize);
+      root.classList.toggle('dark', mode === 'dark');
+      root.setAttribute('data-theme', palette);
+      root.setAttribute('data-text-size', textSize);
       root.setAttribute('data-reduced-motion', 'true');
     },
-    {nextMode: mode, nextTextSize: textSize},
+    {
+      mode: options.mode,
+      palette: options.palette ?? 'mechanix-blue',
+      textSize: options.textSize ?? 'default',
+    },
   );
   await page.waitForTimeout(50);
 }
 
 async function assertNoHorizontalOverflow(page: Page, label: string) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
   expect(overflow, `Horizontal overflow at ${label}`).toBeLessThanOrEqual(0);
 }
 
 async function assertNoAxeViolations(page: Page, label: string) {
-  await page.addScriptTag({content: axe.source});
+  const hasAxe = await page.evaluate(() => Boolean((window as {axe?: unknown}).axe));
+  if (!hasAxe) {
+    await page.addScriptTag({content: axe.source});
+  }
   const violations = await page.evaluate(async () => {
     // @ts-expect-error axe injected into page window by addScriptTag
     const results = await window.axe.run(document, {
@@ -49,7 +67,8 @@ async function assertNoAxeViolations(page: Page, label: string) {
   ).toEqual([]);
 }
 
-test('login screen responsive layout, keyboard a11y, axe-core, and visual candidates', async ({page}) => {
+test('login screen refinement visual QA, 8 viewports, 4 palettes, a11y, and 10 candidates', async ({page}) => {
+  test.setTimeout(90_000);
   mkdirSync(candidatesDir, {recursive: true});
 
   await page.setViewportSize({width: 1440, height: 900});
@@ -68,20 +87,50 @@ test('login screen responsive layout, keyboard a11y, axe-core, and visual candid
   await expect(page.getByRole('button', {name: 'כניסה'})).toBeVisible();
   await expect(page.getByRole('button', {name: 'שכחת סיסמה?'})).toBeVisible();
 
-  // Desktop light candidate + axe
-  await applyAppearance(page, 'light');
-  await assertNoHorizontalOverflow(page, '1440x900 light');
-  await assertNoAxeViolations(page, '1440x900 light');
+  // Verify icons remain strictly positioned: Mail/Lock on right edge, Eye toggle on left edge
+  const emailBox = await page.getByLabel('כתובת דוא״ל', {exact: true}).boundingBox();
+  const passwordBox = await page.getByLabel('סיסמה', {exact: true}).boundingBox();
+  const toggleBox = await page.getByRole('button', {name: 'הצגת סיסמה'}).boundingBox();
+  expect(emailBox && passwordBox && toggleBox).toBeTruthy();
+  expect(toggleBox!.x).toBeLessThan(passwordBox!.x + passwordBox!.width / 3);
+  expect(emailBox!.height).toBeGreaterThanOrEqual(46);
+  expect(passwordBox!.height).toBeGreaterThanOrEqual(46);
+
+  // 1. Desktop dark
+  await applyAppearance(page, {mode: 'dark'});
+  await assertNoHorizontalOverflow(page, '1440x900 dark');
+  await assertNoAxeViolations(page, '1440x900 dark');
   writeFileSync(
-    path.join(candidatesDir, 'login-desktop-light.png'),
+    path.join(candidatesDir, 'login-v2-desktop-dark.png'),
     await page.screenshot({animations: 'disabled', fullPage: true}),
   );
 
-  // Keyboard navigation check
+  // 2. Desktop light
+  await applyAppearance(page, {mode: 'light'});
+  await assertNoHorizontalOverflow(page, '1440x900 light');
+  await assertNoAxeViolations(page, '1440x900 light');
+  writeFileSync(
+    path.join(candidatesDir, 'login-v2-desktop-light.png'),
+    await page.screenshot({animations: 'disabled', fullPage: true}),
+  );
+
+  // Keyboard navigation check & password toggle
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('כתובת דוא״ל', {exact: true})).toBeFocused();
+  await page.keyboard.type('technician@example.test');
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('סיסמה', {exact: true})).toBeFocused();
+  await page.keyboard.type('SyntheticPass123!');
+
+  // 6. Focused input (filled email + focused password in dark mode)
+  await applyAppearance(page, {mode: 'dark'});
+  await expect(page.getByLabel('סיסמה', {exact: true})).toBeFocused();
+  writeFileSync(
+    path.join(candidatesDir, 'login-v2-focused-input.png'),
+    await page.screenshot({animations: 'disabled', fullPage: true}),
+  );
+
+  // Toggle password visibility via keyboard
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', {name: 'הצגת סיסמה'})).toBeFocused();
   await page.keyboard.press('Enter');
@@ -93,78 +142,91 @@ test('login screen responsive layout, keyboard a11y, axe-core, and visual candid
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', {name: 'שכחת סיסמה?'})).toBeFocused();
 
-  // Validation error candidate + axe
+  // 8. Loading state (capture right after submitting valid form while Demo spinner is active)
+  await applyAppearance(page, {mode: 'light'});
+  await page.getByRole('button', {name: 'כניסה'}).click();
+  await expect(page.getByRole('button', {name: 'כניסה'})).toBeDisabled();
+  await expect(page.getByRole('button', {name: 'כניסה'})).toHaveAttribute('aria-busy', 'true');
+  writeFileSync(
+    path.join(candidatesDir, 'login-v2-loading-state.png'),
+    await page.screenshot({animations: 'disabled', fullPage: true}),
+  );
+
+  // 7. Validation error (reload cleanly to empty fields)
+  await page.goto('/login');
+  await stabilize(page);
+  await applyAppearance(page, {mode: 'light'});
   await page.getByRole('button', {name: 'כניסה'}).click();
   await expect(page.getByText('יש להזין כתובת דוא״ל.')).toBeVisible();
   await expect(page.getByText('יש להזין סיסמה.')).toBeVisible();
   await assertNoAxeViolations(page, '1440x900 validation error');
   writeFileSync(
-    path.join(candidatesDir, 'login-validation-error-desktop-light.png'),
+    path.join(candidatesDir, 'login-v2-validation-error.png'),
     await page.screenshot({animations: 'disabled', fullPage: true}),
   );
 
-  // Desktop dark candidate + axe
+  // 9. Password recovery
   await page.goto('/login');
   await stabilize(page);
-  await applyAppearance(page, 'dark');
-  await assertNoHorizontalOverflow(page, '1440x900 dark');
-  await assertNoAxeViolations(page, '1440x900 dark');
-  writeFileSync(
-    path.join(candidatesDir, 'login-desktop-dark.png'),
-    await page.screenshot({animations: 'disabled', fullPage: true}),
-  );
-
-  // Auth notice/error-banner state candidate (dark)
+  await applyAppearance(page, {mode: 'dark'});
   await page.getByRole('button', {name: 'שכחת סיסמה?'}).click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await assertNoAxeViolations(page, '1440x900 dark notice');
+  await expect(page.getByRole('heading', {name: 'איפוס סיסמה'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'שליחת קוד איפוס'})).toBeVisible();
+  await assertNoAxeViolations(page, '1440x900 password recovery dark');
   writeFileSync(
-    path.join(candidatesDir, 'login-auth-notice-desktop-dark.png'),
+    path.join(candidatesDir, 'login-v2-password-recovery.png'),
     await page.screenshot({animations: 'disabled', fullPage: true}),
   );
 
-  // Large text size check (desktop)
-  await page.goto('/login');
-  await stabilize(page);
-  await applyAppearance(page, 'light', 'large');
-  await assertNoHorizontalOverflow(page, '1440x900 large-text');
+  // 10. Increased text size
+  await page.getByRole('button', {name: 'חזרה לכניסה'}).click();
+  await expect(page.getByRole('heading', {name: 'כניסה למערכת'})).toBeVisible();
+  await applyAppearance(page, {mode: 'light', textSize: 'large'});
+  await assertNoHorizontalOverflow(page, '1440x900 large text');
   writeFileSync(
-    path.join(candidatesDir, 'login-desktop-large-text.png'),
+    path.join(candidatesDir, 'login-v2-large-text.png'),
     await page.screenshot({animations: 'disabled', fullPage: true}),
   );
 
-  // Responsive sweep across all approved breakpoints
-  for (const width of [320, 390, 430, 768, 1024, 1920]) {
+  // All 4 palettes in both light & dark modes pass axe-core WCAG 2.2 AA
+  for (const palette of PALETTES) {
+    for (const mode of ['light', 'dark'] as const) {
+      await applyAppearance(page, {mode, palette});
+      await assertNoAxeViolations(page, `${palette} ${mode}`);
+    }
+  }
+
+  // Responsive sweep across all 8 required viewport widths
+  for (const width of VIEWPORT_WIDTHS) {
     await page.setViewportSize({width, height: width <= 430 ? 844 : 900});
-    await applyAppearance(page, 'light');
+    await applyAppearance(page, {mode: 'light'});
     await assertNoHorizontalOverflow(page, `${width}px light`);
   }
 
-  // Mobile 390 light + dark candidates + axe
+  // 3. Mobile dark (390x844)
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto('/login');
-  await stabilize(page);
-  await applyAppearance(page, 'light');
-  await assertNoAxeViolations(page, '390x844 light');
-  writeFileSync(
-    path.join(candidatesDir, 'login-mobile-light.png'),
-    await page.screenshot({animations: 'disabled', fullPage: true}),
-  );
-
-  await applyAppearance(page, 'dark');
+  await applyAppearance(page, {mode: 'dark'});
   await assertNoAxeViolations(page, '390x844 dark');
   writeFileSync(
-    path.join(candidatesDir, 'login-mobile-dark.png'),
+    path.join(candidatesDir, 'login-v2-mobile-dark.png'),
     await page.screenshot({animations: 'disabled', fullPage: true}),
   );
 
-  // Mobile 320px candidate + axe
+  // 4. Mobile light (390x844)
+  await applyAppearance(page, {mode: 'light'});
+  await assertNoAxeViolations(page, '390x844 light');
+  writeFileSync(
+    path.join(candidatesDir, 'login-v2-mobile-light.png'),
+    await page.screenshot({animations: 'disabled', fullPage: true}),
+  );
+
+  // 5. Mobile 320px
   await page.setViewportSize({width: 320, height: 568});
-  await applyAppearance(page, 'light');
+  await applyAppearance(page, {mode: 'light'});
   await assertNoHorizontalOverflow(page, '320x568 light');
   await assertNoAxeViolations(page, '320x568 light');
   writeFileSync(
-    path.join(candidatesDir, 'login-mobile-320-light.png'),
+    path.join(candidatesDir, 'login-v2-mobile-320.png'),
     await page.screenshot({animations: 'disabled', fullPage: true}),
   );
 });

@@ -1,18 +1,17 @@
 import * as React from 'react';
+import {KeyRound, LockKeyhole} from 'lucide-react';
 import {useSignIn} from '@clerk/react';
-import {APP_BRAND_NAME} from '@shared/constants/labels';
 import {useAppAuth} from '@/app/providers/AuthProvider';
 import {Alert} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
-import {Card, CardContent, CardHeader} from '@/components/ui/card';
 import {Input} from '@/components/ui/input';
-import {FormField} from '@/components/forms/FormLayout';
-import {AuthCenteredLayout} from './AuthStatusScreen';
-import {LoginFormView} from './LoginFormView';
+import {ICON_STROKE_WIDTH} from '@/components/navigation/navIcons';
+import {AuthField} from './AuthField';
+import {AuthCardShell, AuthCenteredLayout} from './AuthStatusScreen';
+import {LoginFormView, PasswordRecoveryView} from './LoginFormView';
 import {
   mapClerkErrorToHebrew,
   passwordResetNewPasswordSchema,
-  passwordResetRequestSchema,
   verificationCodeSchema,
   type LoginCredentialsFormValues,
 } from './loginValidation';
@@ -54,7 +53,7 @@ export interface ClerkLoginFlowProps {
 }
 
 /**
- * Custom Clerk Core 3 authentication flow (`useSignIn`) bound to MECHANIX's approved Login UI.
+ * Custom Clerk Core 3 authentication flow (`useSignIn`) bound to MECHANIX's refined Auth UI.
  * Enforces explicit session exchange with MECHANIX backend after Clerk sign-in completes.
  * Supports MFA (`needs_second_factor`), device trust (`needs_client_trust`), and email password reset.
  */
@@ -174,6 +173,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
 
   const handleVerifyChallenge = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isBusy) return;
     const parsed = verificationCodeSchema.safeParse({code});
     if (!parsed.success) {
       setFieldError(parsed.error.flatten().fieldErrors.code?.[0] ?? 'יש להזין קוד אימות תקין.');
@@ -209,6 +209,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
   };
 
   const handleResendChallengeCode = async () => {
+    if (isBusy) return;
     setError(null);
     setNotice(null);
     if (challengeMethod === 'phone_code') {
@@ -222,20 +223,12 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
     }
   };
 
-  const handleResetRequest = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const parsed = passwordResetRequestSchema.safeParse({email});
-    if (!parsed.success) {
-      setFieldError(parsed.error.flatten().fieldErrors.email?.[0] ?? 'יש להזין כתובת דוא״ל תקינה.');
-      return;
-    }
-
-    setFieldError(null);
+  const handleResetRequest = async (targetEmail: string) => {
     setError(null);
     setNotice(null);
 
     await signIn.reset();
-    const {error: createErr} = await signIn.create({identifier: parsed.data.email});
+    const {error: createErr} = await signIn.create({identifier: targetEmail});
     if (createErr) {
       setError(mapClerkErrorToHebrew(createErr));
       return;
@@ -247,7 +240,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
       return;
     }
 
-    setEmail(parsed.data.email);
+    setEmail(targetEmail);
     setCode('');
     setNotice('אם הכתובת קיימת במערכת, נשלח אליה קוד לאיפוס סיסמה.');
     setStep('reset_verify');
@@ -255,6 +248,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
 
   const handleResetVerify = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isBusy) return;
     const parsed = verificationCodeSchema.safeParse({code});
     if (!parsed.success) {
       setFieldError(parsed.error.flatten().fieldErrors.code?.[0] ?? 'יש להזין קוד אימות תקין.');
@@ -285,6 +279,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
 
   const handleResetSubmitPassword = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isBusy) return;
     const parsed = passwordResetNewPasswordSchema.safeParse({
       password: newPassword,
       confirmPassword,
@@ -335,6 +330,19 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
     );
   }
 
+  if (step === 'reset_request') {
+    return (
+      <PasswordRecoveryView
+        initialEmail={email}
+        onSubmitEmail={handleResetRequest}
+        onBackToSignIn={() => void handleBackToSignIn()}
+        isSubmitting={isBusy}
+        serverError={error}
+        notice={notice}
+      />
+    );
+  }
+
   if (step === 'verify_challenge') {
     const copy = CHALLENGE_COPY[challengeMethod];
     const canResend = challengeMethod === 'email_code' || challengeMethod === 'phone_code';
@@ -342,22 +350,32 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
 
     return (
       <AuthCenteredLayout>
-        <Card>
-          <CardHeader className="items-center space-y-3 pb-4 text-center">
-            <div className="mech-wordmark text-foreground">{APP_BRAND_NAME}</div>
-            <h1 className="mech-section-title text-foreground">{copy.title}</h1>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={(e) => void handleVerifyChallenge(e)} noValidate className="space-y-4">
-              {notice ? <Alert variant="info">{notice}</Alert> : null}
-              {error ? <Alert variant="error">{error}</Alert> : null}
+        <AuthCardShell title={copy.title} stepKey={`challenge-${challengeMethod}`}>
+          <form onSubmit={(e) => void handleVerifyChallenge(e)} noValidate>
+            {notice ? (
+              <Alert variant="info" className="mech-animate-fade mb-4">
+                {notice}
+              </Alert>
+            ) : null}
+            {error ? (
+              <Alert variant="error" className="mech-animate-fade mb-4">
+                {error}
+              </Alert>
+            ) : null}
 
-              <FormField
-                label={copy.label}
-                htmlFor="login-challenge-code"
-                hint={copy.hint}
-                error={fieldError ?? undefined}
-              >
+            <AuthField
+              label={copy.label}
+              htmlFor="login-challenge-code"
+              hint={copy.hint}
+              error={fieldError ?? undefined}
+              errorId="login-challenge-error"
+            >
+              <div className="group relative" dir="rtl">
+                <KeyRound
+                  className="pointer-events-none absolute start-3.5 top-1/2 h-[var(--icon-sm)] w-[var(--icon-sm)] -translate-y-1/2 text-muted-foreground transition-colors duration-[var(--duration-fast)] group-focus-within:text-[var(--interactive-fg)]"
+                  strokeWidth={ICON_STROKE_WIDTH}
+                  aria-hidden="true"
+                />
                 <Input
                   id="login-challenge-code"
                   dir="ltr"
@@ -369,118 +387,68 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                     if (fieldError) setFieldError(null);
                   }}
                   aria-invalid={Boolean(fieldError) || undefined}
+                  aria-describedby={fieldError ? 'login-challenge-error' : undefined}
                   disabled={isBusy}
-                  className="mech-code text-start"
+                  className="mech-auth-input mech-code min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
                 />
-              </FormField>
-
-              <div className="space-y-2.5 pt-1">
-                <Button type="submit" loading={isBusy} className="w-full">
-                  אימות וכניסה
-                </Button>
-
-                {canResend ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => void handleResendChallengeCode()}
-                    disabled={isBusy}
-                    className="w-full"
-                  >
-                    שליחת קוד חדש
-                  </Button>
-                ) : null}
-
-                {hasBackup && challengeMethod !== 'backup_code' ? (
-                  <div className="flex justify-center">
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      onClick={() => {
-                        setChallengeMethod('backup_code');
-                        setCode('');
-                        setError(null);
-                        setNotice(null);
-                      }}
-                    >
-                      שימוש בקוד גיבוי
-                    </Button>
-                  </div>
-                ) : null}
-
-                <div className="flex justify-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void handleBackToSignIn()}
-                    disabled={isBusy}
-                  >
-                    חזרה לכניסה
-                  </Button>
-                </div>
               </div>
-            </form>
-          </CardContent>
-        </Card>
-      </AuthCenteredLayout>
-    );
-  }
+            </AuthField>
 
-  if (step === 'reset_request') {
-    return (
-      <AuthCenteredLayout>
-        <Card>
-          <CardHeader className="items-center space-y-3 pb-4 text-center">
-            <div className="mech-wordmark text-foreground">{APP_BRAND_NAME}</div>
-            <h1 className="mech-section-title text-foreground">איפוס סיסמה</h1>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={(e) => void handleResetRequest(e)} noValidate className="space-y-4">
-              {error ? <Alert variant="error">{error}</Alert> : null}
-
-              <FormField
-                label="כתובת דוא״ל"
-                htmlFor="reset-email"
-                error={fieldError ?? undefined}
+            <div className="space-y-2.5 pt-1">
+              <Button
+                type="submit"
+                loading={isBusy}
+                className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
               >
-                <Input
-                  id="reset-email"
-                  type="email"
-                  dir="ltr"
-                  inputMode="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (fieldError) setFieldError(null);
-                  }}
-                  aria-invalid={Boolean(fieldError) || undefined}
-                  disabled={isBusy}
-                  className="text-start"
-                />
-              </FormField>
+                אימות וכניסה
+              </Button>
 
-              <div className="space-y-2.5 pt-1">
-                <Button type="submit" loading={isBusy} className="w-full">
-                  שליחת קוד איפוס
+              {canResend ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void handleResendChallengeCode()}
+                  disabled={isBusy}
+                  className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+                >
+                  שליחת קוד חדש
                 </Button>
-                <div className="flex justify-center">
+              ) : null}
+
+              {hasBackup && challengeMethod !== 'backup_code' ? (
+                <div className="flex justify-center pt-1">
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="link"
                     size="sm"
-                    onClick={() => void handleBackToSignIn()}
-                    disabled={isBusy}
+                    onClick={() => {
+                      setChallengeMethod('backup_code');
+                      setCode('');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className="h-auto px-2 py-1 text-[length:var(--fs-secondary)] text-muted-foreground hover:text-[var(--interactive-fg)]"
                   >
-                    חזרה לכניסה
+                    שימוש בקוד גיבוי
                   </Button>
                 </div>
+              ) : null}
+
+              <div className="flex justify-center pt-1">
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={() => void handleBackToSignIn()}
+                  disabled={isBusy}
+                  className="h-auto px-2 py-1 text-[length:var(--fs-secondary)] text-muted-foreground hover:text-[var(--interactive-fg)]"
+                >
+                  חזרה לכניסה
+                </Button>
               </div>
-            </form>
-          </CardContent>
-        </Card>
+            </div>
+          </form>
+        </AuthCardShell>
       </AuthCenteredLayout>
     );
   }
@@ -488,21 +456,31 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
   if (step === 'reset_verify') {
     return (
       <AuthCenteredLayout>
-        <Card>
-          <CardHeader className="items-center space-y-3 pb-4 text-center">
-            <div className="mech-wordmark text-foreground">{APP_BRAND_NAME}</div>
-            <h1 className="mech-section-title text-foreground">אימות קוד איפוס</h1>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={(e) => void handleResetVerify(e)} noValidate className="space-y-4">
-              {notice ? <Alert variant="info">{notice}</Alert> : null}
-              {error ? <Alert variant="error">{error}</Alert> : null}
+        <AuthCardShell title="אימות קוד איפוס" stepKey="reset-verify">
+          <form onSubmit={(e) => void handleResetVerify(e)} noValidate>
+            {notice ? (
+              <Alert variant="info" className="mech-animate-fade mb-4">
+                {notice}
+              </Alert>
+            ) : null}
+            {error ? (
+              <Alert variant="error" className="mech-animate-fade mb-4">
+                {error}
+              </Alert>
+            ) : null}
 
-              <FormField
-                label="קוד אימות"
-                htmlFor="reset-code"
-                error={fieldError ?? undefined}
-              >
+            <AuthField
+              label="קוד אימות"
+              htmlFor="reset-code"
+              error={fieldError ?? undefined}
+              errorId="reset-code-error"
+            >
+              <div className="group relative" dir="rtl">
+                <KeyRound
+                  className="pointer-events-none absolute start-3.5 top-1/2 h-[var(--icon-sm)] w-[var(--icon-sm)] -translate-y-1/2 text-muted-foreground transition-colors duration-[var(--duration-fast)] group-focus-within:text-[var(--interactive-fg)]"
+                  strokeWidth={ICON_STROKE_WIDTH}
+                  aria-hidden="true"
+                />
                 <Input
                   id="reset-code"
                   dir="ltr"
@@ -514,50 +492,62 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                     if (fieldError) setFieldError(null);
                   }}
                   aria-invalid={Boolean(fieldError) || undefined}
+                  aria-describedby={fieldError ? 'reset-code-error' : undefined}
                   disabled={isBusy}
-                  className="mech-code text-start"
+                  className="mech-auth-input mech-code min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
                 />
-              </FormField>
-
-              <div className="space-y-2.5 pt-1">
-                <Button type="submit" loading={isBusy} className="w-full">
-                  המשך
-                </Button>
-                <div className="flex justify-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void handleBackToSignIn()}
-                    disabled={isBusy}
-                  >
-                    חזרה לכניסה
-                  </Button>
-                </div>
               </div>
-            </form>
-          </CardContent>
-        </Card>
+            </AuthField>
+
+            <div className="pt-1">
+              <Button
+                type="submit"
+                loading={isBusy}
+                className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+              >
+                המשך
+              </Button>
+              <div className="mt-4 flex justify-center">
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={() => void handleBackToSignIn()}
+                  disabled={isBusy}
+                  className="h-auto px-2 py-1 text-[length:var(--fs-secondary)] text-muted-foreground hover:text-[var(--interactive-fg)]"
+                >
+                  חזרה לכניסה
+                </Button>
+              </div>
+            </div>
+          </form>
+        </AuthCardShell>
       </AuthCenteredLayout>
     );
   }
 
   return (
     <AuthCenteredLayout>
-      <Card>
-        <CardHeader className="items-center space-y-3 pb-4 text-center">
-          <div className="mech-wordmark text-foreground">{APP_BRAND_NAME}</div>
-          <h1 className="mech-section-title text-foreground">בחירת סיסמה חדשה</h1>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={(e) => void handleResetSubmitPassword(e)} noValidate className="space-y-4">
-            {error ? <Alert variant="error">{error}</Alert> : null}
+      <AuthCardShell title="בחירת סיסמה חדשה" stepKey="reset-password">
+        <form onSubmit={(e) => void handleResetSubmitPassword(e)} noValidate>
+          {error ? (
+            <Alert variant="error" className="mech-animate-fade mb-4">
+              {error}
+            </Alert>
+          ) : null}
 
-            <FormField
-              label="סיסמה חדשה"
-              htmlFor="reset-new-password"
-              error={fieldError ?? undefined}
-            >
+          <AuthField
+            label="סיסמה חדשה"
+            htmlFor="reset-new-password"
+            error={fieldError ?? undefined}
+            errorId="reset-new-password-error"
+          >
+            <div className="group relative" dir="rtl">
+              <LockKeyhole
+                className="pointer-events-none absolute start-3.5 top-1/2 h-[var(--icon-sm)] w-[var(--icon-sm)] -translate-y-1/2 text-muted-foreground transition-colors duration-[var(--duration-fast)] group-focus-within:text-[var(--interactive-fg)]"
+                strokeWidth={ICON_STROKE_WIDTH}
+                aria-hidden="true"
+              />
               <Input
                 id="reset-new-password"
                 type="password"
@@ -569,16 +559,25 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                   if (fieldError) setFieldError(null);
                 }}
                 aria-invalid={Boolean(fieldError) || undefined}
+                aria-describedby={fieldError ? 'reset-new-password-error' : undefined}
                 disabled={isBusy}
-                className="text-start"
+                className="mech-auth-input min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
               />
-            </FormField>
+            </div>
+          </AuthField>
 
-            <FormField
-              label="אימות סיסמה חדשה"
-              htmlFor="reset-confirm-password"
-              error={confirmPasswordError ?? undefined}
-            >
+          <AuthField
+            label="אימות סיסמה חדשה"
+            htmlFor="reset-confirm-password"
+            error={confirmPasswordError ?? undefined}
+            errorId="reset-confirm-password-error"
+          >
+            <div className="group relative" dir="rtl">
+              <LockKeyhole
+                className="pointer-events-none absolute start-3.5 top-1/2 h-[var(--icon-sm)] w-[var(--icon-sm)] -translate-y-1/2 text-muted-foreground transition-colors duration-[var(--duration-fast)] group-focus-within:text-[var(--interactive-fg)]"
+                strokeWidth={ICON_STROKE_WIDTH}
+                aria-hidden="true"
+              />
               <Input
                 id="reset-confirm-password"
                 type="password"
@@ -590,30 +589,36 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                   if (confirmPasswordError) setConfirmPasswordError(null);
                 }}
                 aria-invalid={Boolean(confirmPasswordError) || undefined}
+                aria-describedby={confirmPasswordError ? 'reset-confirm-password-error' : undefined}
                 disabled={isBusy}
-                className="text-start"
+                className="mech-auth-input min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
               />
-            </FormField>
-
-            <div className="space-y-2.5 pt-1">
-              <Button type="submit" loading={isBusy} className="w-full">
-                שמירת סיסמה וכניסה
-              </Button>
-              <div className="flex justify-center">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void handleBackToSignIn()}
-                  disabled={isBusy}
-                >
-                  חזרה לכניסה
-                </Button>
-              </div>
             </div>
-          </form>
-        </CardContent>
-      </Card>
+          </AuthField>
+
+          <div className="pt-1">
+            <Button
+              type="submit"
+              loading={isBusy}
+              className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+            >
+              שמירת סיסמה וכניסה
+            </Button>
+            <div className="mt-4 flex justify-center">
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={() => void handleBackToSignIn()}
+                disabled={isBusy}
+                className="h-auto px-2 py-1 text-[length:var(--fs-secondary)] text-muted-foreground hover:text-[var(--interactive-fg)]"
+              >
+                חזרה לכניסה
+              </Button>
+            </div>
+          </div>
+        </form>
+      </AuthCardShell>
     </AuthCenteredLayout>
   );
 }

@@ -15,12 +15,19 @@ function createFixtureCopy(): string {
   return dir;
 }
 
-function runGovernance(targetRoot?: string): {ok: boolean; output: string} {
+function runGovernance(
+  targetRoot?: string,
+  extraArgs: readonly string[] = [],
+): {ok: boolean; output: string} {
   try {
-    const out = execFileSync(process.execPath, [SCRIPT, ...(targetRoot ? [targetRoot] : [])], {
-      encoding: 'utf8',
-      stdio: 'pipe',
-    });
+    const out = execFileSync(
+      process.execPath,
+      [SCRIPT, ...extraArgs, ...(targetRoot ? [targetRoot] : [])],
+      {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      },
+    );
     return {ok: true, output: out};
   } catch (err) {
     const error = err as {stdout?: string; stderr?: string};
@@ -123,5 +130,34 @@ describe('design-governance-check.mjs', () => {
     const result = runGovernance(dir);
     expect(result.ok).toBe(false);
     expect(result.output).toContain('dir="rtl"');
+  });
+
+  it('passes --mode=source when dist/ does not exist', () => {
+    const dir = createFixtureCopy();
+    const result = runGovernance(dir, ['--mode=source']);
+    expect(result.ok, result.output).toBe(true);
+  });
+
+  it('fails --mode=dist when dist/ is missing or empty of JS bundles', () => {
+    const dir = createFixtureCopy();
+    const missing = runGovernance(dir, ['--mode=dist']);
+    expect(missing.ok).toBe(false);
+    expect(missing.output).toContain('dist/ does not exist');
+
+    mkdirSync(path.join(dir, 'dist'), {recursive: true});
+    const empty = runGovernance(dir, ['--mode=dist']);
+    expect(empty.ok).toBe(false);
+    expect(empty.output).toContain('contains no JavaScript bundles');
+  });
+
+  it('fails --mode=dist when prohibited artifacts exist in dist/', () => {
+    const dir = createFixtureCopy();
+    mkdirSync(path.join(dir, 'dist/assets/aistudio'), {recursive: true});
+    writeFileSync(path.join(dir, 'dist/assets/aistudio/OLD.md'), '# legacy');
+    writeFileSync(path.join(dir, 'dist/assets/app.js'), 'console.log("ok")');
+    const result = runGovernance(dir, ['--mode=dist']);
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('dist/assets/aistudio');
+    expect(result.output).toContain('Markdown documentation leaked');
   });
 });

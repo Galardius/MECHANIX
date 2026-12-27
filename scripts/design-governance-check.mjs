@@ -1,7 +1,23 @@
 import fs from 'fs';
 import path from 'path';
 
-const root = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd();
+const args = process.argv.slice(2);
+let mode = 'all';
+let targetArg = null;
+for (const arg of args) {
+  if (arg.startsWith('--mode=')) {
+    mode = arg.slice('--mode='.length);
+  } else if (!arg.startsWith('-')) {
+    targetArg = arg;
+  }
+}
+if (mode !== 'all' && mode !== 'source' && mode !== 'dist') {
+  console.error(`Invalid --mode value: ${mode}. Expected "source", "dist", or "all".`);
+  process.exit(1);
+}
+const root = targetArg ? path.resolve(targetArg) : process.cwd();
+const runSourceChecks = mode === 'all' || mode === 'source';
+const runDistChecks = mode === 'all' || mode === 'dist';
 const errors = [];
 
 function exists(rel) {
@@ -74,6 +90,7 @@ function parseCssBlocks(source) {
   return blocks;
 }
 
+if (runSourceChecks) {
 const styles = listFiles('src/styles', file => file.endsWith('.css'));
 if (styles.length === 0) {
   errors.push('Missing stylesheet directory src/styles');
@@ -355,17 +372,29 @@ if (exists('public/assets/aistudio')) {
 for (const mdFile of listFiles('public', file => /\.md$/i.test(file))) {
   errors.push(`Private/documentation Markdown file exposed in public/: ${mdFile}`);
 }
-if (exists('dist')) {
-  if (exists('dist/assets/aistudio')) {
-    errors.push('Historical AI Studio docs leaked into production dist/assets/aistudio');
-  }
-  for (const mdFile of listFiles('dist', file => /\.md$/i.test(file))) {
-    errors.push(`Markdown documentation leaked into production build: ${mdFile}`);
-  }
-  for (const jsFile of listFiles('dist', file => file.endsWith('.js'))) {
-    const bundle = read(jsFile);
-    if (bundle.includes('DesignSystemPreview') || bundle.includes('/dev/design-system')) {
-      errors.push(`Development-only DesignSystemPreview leaked into production bundle: ${jsFile}`);
+} // end runSourceChecks
+
+if (runDistChecks) {
+  if (!exists('dist')) {
+    if (mode === 'dist') {
+      errors.push('Production build output directory dist/ does not exist. Run vite build first.');
+    }
+  } else {
+    if (exists('dist/assets/aistudio')) {
+      errors.push('Historical AI Studio docs leaked into production dist/assets/aistudio');
+    }
+    for (const mdFile of listFiles('dist', file => /\.md$/i.test(file))) {
+      errors.push(`Markdown documentation leaked into production build: ${mdFile}`);
+    }
+    const distJsFiles = listFiles('dist', file => file.endsWith('.js'));
+    if (mode === 'dist' && distJsFiles.length === 0) {
+      errors.push('Production build output dist/ contains no JavaScript bundles.');
+    }
+    for (const jsFile of distJsFiles) {
+      const bundle = read(jsFile);
+      if (bundle.includes('DesignSystemPreview') || bundle.includes('/dev/design-system')) {
+        errors.push(`Development-only DesignSystemPreview leaked into production bundle: ${jsFile}`);
+      }
     }
   }
 }
@@ -379,5 +408,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  'Design governance check passed (RTL, overflow, fonts, tokens, palettes, duplicates, var() refs, colors, build isolation).',
+  `Design governance check passed (mode=${mode}).`,
 );

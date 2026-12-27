@@ -97,8 +97,18 @@ export function InspectionPreviewPage() {
   const search = useSearch({strict: false}) as {eqId?: string};
   const {activeUserId} = useTheme();
   const {data: users = []} = useDemoUsers();
-  const {data: equipmentList = []} = useEquipmentList();
-  const {data: templates = []} = useDemoInspectionTemplates();
+  const {
+    data: equipmentList = [],
+    isSuccess: equipmentLoaded,
+    isLoading: equipmentLoading,
+    isError: equipmentError,
+  } = useEquipmentList();
+  const {
+    data: templates = [],
+    isSuccess: templatesLoaded,
+    isLoading: templatesLoading,
+    isError: templatesError,
+  } = useDemoInspectionTemplates();
 
   const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
 
@@ -116,6 +126,10 @@ export function InspectionPreviewPage() {
   const [signedSnapshot, setSignedSnapshot] = React.useState<string | null>(null);
   const [lastSavedSnapshot, setLastSavedSnapshot] = React.useState<string | null>(null);
   const [pendingTransition, setPendingTransition] = React.useState<PendingTransition | null>(null);
+  const [restoreError, setRestoreError] = React.useState<{
+    readonly draftKey: string;
+    readonly message: string;
+  } | null>(null);
   const lastSyncedUrlEqIdRef = React.useRef<string>('');
 
   const savedDrafts = React.useMemo(() => {
@@ -329,6 +343,59 @@ export function InspectionPreviewPage() {
     [navigate],
   );
 
+  const validateDraftReferences = React.useCallback(
+    (draft: InspectionDraftSnapshot) => {
+      if (equipmentError) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה: טעינת קטלוג הציוד נכשלה.',
+        };
+      }
+      if (!equipmentLoaded || equipmentLoading) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה לפני סיום טעינת קטלוג הציוד.',
+        };
+      }
+      if (templatesError) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה: טעינת תבניות הביקורת נכשלה.',
+        };
+      }
+      if (!templatesLoaded || templatesLoading) {
+        return {
+          ok: false as const,
+          reason: 'לא ניתן לשחזר טיוטה לפני סיום טעינת תבניות הביקורת.',
+        };
+      }
+      const targetTemplate = templates.find((t) => t.templateId === draft.templateId);
+      if (!targetTemplate) {
+        return {
+          ok: false as const,
+          reason: `לא ניתן לשחזר טיוטה: התבנית המקורית (${draft.templateId}) אינה קיימת במערכת.`,
+        };
+      }
+      if (draft.eqId.trim().length > 0 && !equipmentList.some((e) => e.eqId === draft.eqId)) {
+        return {
+          ok: false as const,
+          reason: `לא ניתן לשחזר טיוטה: הציוד המשויך (${draft.eqId}) אינו קיים בקטלוג.`,
+        };
+      }
+      return {ok: true as const, targetTemplate};
+    },
+    [
+      equipmentError,
+      equipmentLoaded,
+      equipmentLoading,
+      equipmentList,
+      templatesError,
+      templatesLoaded,
+      templatesLoading,
+      templates,
+    ],
+  );
+
   const applyTransition = React.useCallback(
     (transition: PendingTransition) => {
       if (transition.type === 'equipment') {
@@ -351,11 +418,14 @@ export function InspectionPreviewPage() {
 
       if (transition.type === 'restore') {
         const {draft} = transition;
-        const targetTemplate = templates.find((t) => t.templateId === draft.templateId);
-        if (!targetTemplate) {
-          toast.error('לא ניתן לשחזר טיוטה: התבנית המקורית אינה זמינה.');
+        const validation = validateDraftReferences(draft);
+        if (!validation.ok) {
+          setRestoreError({draftKey: draft.draftKey, message: validation.reason});
+          toast.error(validation.reason);
           return;
         }
+        const {targetTemplate} = validation;
+        setRestoreError(null);
         setSelectedTemplateId(targetTemplate.templateId);
         const answerByIndex = new Map(draft.items.map((item) => [item.index, item]));
         const restoredItems = targetTemplate.items.map((item) => {
@@ -394,7 +464,7 @@ export function InspectionPreviewPage() {
       selectedTemplateId,
       syncUrlEqId,
       form,
-      templates,
+      validateDraftReferences,
       buildContentSnapshot,
       search.eqId,
     ],
@@ -426,8 +496,21 @@ export function InspectionPreviewPage() {
   );
 
   // Sync URL-driven eqId changes (direct navigation / back / forward) through the exact same transition guard
+  const prevDefaultEqIdRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (defaultEqId === lastSyncedUrlEqIdRef.current) return;
+    const isInitialMount = prevDefaultEqIdRef.current === null;
+    const urlChanged = !isInitialMount && prevDefaultEqIdRef.current !== defaultEqId;
+    prevDefaultEqIdRef.current = defaultEqId;
+
+    if (isInitialMount) {
+      if (defaultEqId && !form.getValues('eqId')) {
+        form.setValue('eqId', defaultEqId);
+      }
+      lastSyncedUrlEqIdRef.current = defaultEqId;
+      return;
+    }
+
+    if (!urlChanged || defaultEqId === lastSyncedUrlEqIdRef.current) return;
     const currentEqId = form.getValues('eqId');
     if (!currentEqId) {
       if (defaultEqId) {
@@ -496,6 +579,13 @@ export function InspectionPreviewPage() {
   };
 
   const handleRestoreDraft = (draft: InspectionDraftSnapshot) => {
+    const validation = validateDraftReferences(draft);
+    if (!validation.ok) {
+      setRestoreError({draftKey: draft.draftKey, message: validation.reason});
+      toast.error(validation.reason);
+      return;
+    }
+    setRestoreError(null);
     requestTransition({type: 'restore', draft});
   };
 
@@ -537,6 +627,7 @@ export function InspectionPreviewPage() {
       return;
     }
     refreshDrafts();
+    setRestoreError((prev) => (prev?.draftKey === draft.draftKey ? null : prev));
     if (draft.eqId === watchedEqId && draft.templateId === activeTemplate?.templateId) {
       setLastSavedSnapshot(null);
       setDraftSavedAt(null);
@@ -546,6 +637,19 @@ export function InspectionPreviewPage() {
 
   const handleCompleteSubmit = form.handleSubmit((values) => {
     if (!activeTemplate || !evaluation) return;
+
+    if (!equipmentLoaded || equipmentLoading || equipmentError) {
+      toast.error('לא ניתן להשלים ביקורת לפני סיום טעינת קטלוג הציוד.');
+      return;
+    }
+
+    const eq = equipmentList.find((e) => e.eqId === values.eqId);
+    if (!eq) {
+      const message = 'הציוד שנבחר אינו קיים בקטלוג. יש לבחור ציוד תקין.';
+      form.setError('eqId', {message});
+      toast.error(message);
+      return;
+    }
 
     if (!evaluation.canComplete || !evaluation.result) {
       toast.error(evaluation.blockingReasons[0] ?? 'לא ניתן להשלים את הטופס');
@@ -557,7 +661,6 @@ export function InspectionPreviewPage() {
       return;
     }
 
-    const eq = equipmentList.find((e) => e.eqId === values.eqId);
     setSignedSnapshot(
       JSON.stringify({
         eqId: values.eqId,
@@ -574,9 +677,9 @@ export function InspectionPreviewPage() {
     );
     setSignatureInvalidated(false);
     setCompletedRecord({
-      eqId: values.eqId,
-      eqName: eq?.name ?? values.eqId,
-      equipmentStatusUnchanged: eq?.status ?? 'active',
+      eqId: eq.eqId,
+      eqName: eq.name,
+      equipmentStatusUnchanged: eq.status,
       inspectionDate: values.inspectionDate,
       technicianName: values.technicianName,
       signatureName: values.signatureName.trim(),
@@ -640,28 +743,40 @@ export function InspectionPreviewPage() {
               טיוטות הדגמה שמורות ({savedDrafts.length})
             </CardTitle>
           </CardHeader>
+          {restoreError ? (
+            <div className="border-b border-border px-4 py-3">
+              <Alert variant="error" title="שחזור הטיוטה נחסם">
+                {restoreError.message}
+              </Alert>
+            </div>
+          ) : null}
           <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
             {savedDrafts.map((draft) => {
-              const eqLabel =
-                equipmentList.find((e) => e.eqId === draft.eqId)?.name ||
-                draft.eqId ||
-                'ללא ציוד משויך';
-              const tplLabel =
-                templates.find((t) => t.templateId === draft.templateId)?.title ?? draft.templateId;
+              const matchedEq = equipmentList.find((e) => e.eqId === draft.eqId);
+              const matchedTpl = templates.find((t) => t.templateId === draft.templateId);
+              const missingEq =
+                equipmentLoaded && draft.eqId.trim().length > 0 && !matchedEq;
+              const missingTpl = templatesLoaded && !matchedTpl;
+              const eqLabel = matchedEq?.name || draft.eqId || 'ללא ציוד משויך';
+              const tplLabel = matchedTpl?.title ?? draft.templateId;
               return (
                 <div
                   key={draft.draftKey}
                   className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="truncate text-[length:var(--fs-table)] font-medium text-foreground">
-                      {eqLabel}
-                      {draft.eqId ? (
-                        <>
-                          {' '}
-                          (<TechCode>{draft.eqId}</TechCode>)
-                        </>
-                      ) : null}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-table)] font-medium text-foreground">
+                      <span className="truncate">
+                        {eqLabel}
+                        {draft.eqId ? (
+                          <>
+                            {' '}
+                            (<TechCode>{draft.eqId}</TechCode>)
+                          </>
+                        ) : null}
+                      </span>
+                      {missingEq ? <Badge variant="error">ציוד לא קיים בקטלוג</Badge> : null}
+                      {missingTpl ? <Badge variant="error">תבנית לא קיימת</Badge> : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 text-[length:var(--fs-badge)] text-muted-foreground">
                       <span className="truncate">{tplLabel}</span>

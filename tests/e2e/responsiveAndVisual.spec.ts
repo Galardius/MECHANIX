@@ -301,3 +301,70 @@ test('all 4 palettes in light and dark modes maintain no overflow and pass axe-c
     }
   }
 });
+
+test('mobile full inspection completion across checklist, notes, draft save, keyboard, and signature', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/inspections?eqId=AC-OR-01');
+
+  const header = page.locator('header:visible').first();
+  const groups = page.getByRole('radiogroup');
+  await expect(groups.first()).toBeVisible();
+  const groupCount = await groups.count();
+  expect(groupCount).toBeGreaterThanOrEqual(4);
+
+  // Fill every checklist item using normal pointer clicks (no force)
+  await groups.nth(0).getByRole('radio').nth(0).click(); // pass
+  await groups.nth(1).getByRole('radio').nth(1).click(); // fail
+  await page.getByLabel('הערה לסעיף 2').fill('ליקוי שנמצא בבדיקת מובייל');
+
+  // Scroll down past item 3 and then back up to explicitly guard sticky-header interception
+  await page.getByLabel(/שם מלא לחתימת הדגמה/).scrollIntoViewIfNeeded();
+  await groups.nth(2).getByRole('radio').nth(2).click(); // na
+  const thirdBox = await groups.nth(2).getByRole('radio').nth(2).boundingBox();
+  const hdrBox = await header.boundingBox();
+  expect(thirdBox).not.toBeNull();
+  expect(hdrBox).not.toBeNull();
+  expect(thirdBox!.y).toBeGreaterThanOrEqual(hdrBox!.y + hdrBox!.height - 1);
+  await page.getByLabel('הערה לסעיף 3').fill('לא רלוונטי במצב בדיקה');
+
+  // Complete remaining items; verify keyboard arrow navigation works on the 4th group
+  const fourthPass = groups.nth(3).getByRole('radio').nth(0);
+  await fourthPass.click();
+  await fourthPass.press('ArrowLeft');
+  await expect(groups.nth(3).getByRole('radio').nth(1)).toBeChecked();
+  await groups.nth(3).getByRole('radio').nth(1).press('ArrowRight');
+  await expect(fourthPass).toBeChecked();
+  for (let i = 4; i < groupCount; i++) {
+    await groups.nth(i).getByRole('radio').nth(0).click();
+  }
+
+  await page.getByLabel('הערות כלליות').fill('בדיקת השלמה מלאה במובייל');
+  await page.getByRole('button', {name: /שמירת טיוטה/}).click();
+  await expect(page.getByText(/טיוטות הדגמה שמורות \(1\)/)).toBeVisible();
+
+  await page.getByLabel(/שם מלא לחתימת הדגמה/).fill('טכנאי מובייל');
+  await page.getByRole('button', {name: /חתימה והשלמת תצוגה/}).click();
+  await expect(page.getByText('חתום ומתויק', {exact: true})).toBeVisible();
+  await expect(page.getByText('בוצעה עם ליקויים', {exact: true})).toBeVisible();
+
+  // Verify the 3rd checklist radio group remains unobstructed after reverse scrolling on 320, 430, 768px
+  for (const vp of [
+    {width: 320, height: 640},
+    {width: 430, height: 932},
+    {width: 768, height: 1024},
+  ]) {
+    await page.setViewportSize(vp);
+    await page.getByLabel(/שם מלא לחתימת הדגמה/).scrollIntoViewIfNeeded();
+    const target = groups.nth(2).getByRole('radio').nth(2);
+    await target.click();
+    const box = await target.boundingBox();
+    const hdr = await header.boundingBox();
+    expect(box).not.toBeNull();
+    expect(hdr).not.toBeNull();
+    expect(box!.y, `item 3 unobstructed at ${vp.width}px`).toBeGreaterThanOrEqual(
+      hdr!.y + hdr!.height - 1,
+    );
+  }
+});

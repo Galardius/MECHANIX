@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import {RouterProvider, createMemoryHistory, createRouter} from '@tanstack/react-router';
 import {AppProviders, createAppQueryClient} from '@/app/providers/AppProviders';
 import {router as baseRouter} from '@/routes/router';
+import {demoInspectionDraftRepository} from '@/services/demoInspectionDraftRepository';
 
 function renderAtRoute(initialPath: string) {
   const history = createMemoryHistory({initialEntries: [initialPath]});
@@ -13,11 +14,12 @@ function renderAtRoute(initialPath: string) {
   });
   const queryClient = createAppQueryClient();
 
-  return render(
+  const view = render(
     <AppProviders queryClient={queryClient}>
       <RouterProvider router={testRouter} />
     </AppProviders>,
   );
+  return {...view, history};
 }
 
 describe('MECHANIX core interactive flows', () => {
@@ -292,5 +294,97 @@ describe('MECHANIX core interactive flows', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: /ביטול והישארות ברשומה הנוכחית/}));
     expect(screen.getByLabelText(/מבצע הביקורת/)).toHaveValue('טכנאי חלופי');
+  });
+
+  it('blocks restoring a draft referencing missing equipment while preserving draft, unsaved edits, URL, and allowing explicit deletion', async () => {
+    window.localStorage.clear();
+    demoInspectionDraftRepository.saveDraft({
+      userId: 'demo-tech-1',
+      eqId: 'MISSING-EQ-999',
+      templateId: 'demo-tpl-single',
+      inspectionDate: '2026-12-27',
+      technicianName: 'טכנאי הדגמה',
+      items: [{index: 0, value: 'pass', note: 'תשובה שמורה'}],
+      generalNotes: 'הערה מטיוטה חסרת ציוד',
+    });
+
+    const user = userEvent.setup();
+    const {history} = renderAtRoute('/inspections?eqId=AC-OR-01');
+
+    expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
+    expect(await screen.findByText('ציוד לא קיים בקטלוג')).toBeInTheDocument();
+
+    // Enter unsaved notes on current valid equipment
+    await user.type(screen.getByLabelText('הערות כלליות'), 'הערות נוכחיות שלא נשמרו');
+
+    // Attempt to restore invalid draft -> blocked without confirm dialog, form/URL/draft preserved
+    await user.click(screen.getByRole('button', {name: /שחזור טיוטה/}));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const eqAlert = (await screen.findByText(/שחזור הטיוטה נחסם/)).closest('[role="alert"]');
+    expect(eqAlert).toHaveTextContent('MISSING-EQ-999');
+    expect(screen.getByLabelText('הערות כלליות')).toHaveValue('הערות נוכחיות שלא נשמרו');
+    expect(history.location.href).toContain('eqId=AC-OR-01');
+    expect(history.location.href).not.toContain('MISSING-EQ-999');
+    expect(demoInspectionDraftRepository.getDraft('demo-tech-1', 'demo-tpl-single', 'MISSING-EQ-999')).not.toBeNull();
+
+    // Explicit deletion removes the invalid draft cleanly
+    await user.click(screen.getByRole('button', {name: /מחיקת טיוטה עבור MISSING-EQ-999/}));
+    await waitFor(() => {
+      expect(demoInspectionDraftRepository.getDraft('demo-tech-1', 'demo-tpl-single', 'MISSING-EQ-999')).toBeNull();
+    });
+    expect(screen.queryByText(/שחזור הטיוטה נחסם/)).not.toBeInTheDocument();
+  });
+
+  it('blocks restoring a draft referencing a missing template and still restores a valid draft alongside it', async () => {
+    window.localStorage.clear();
+    demoInspectionDraftRepository.saveDraft({
+      userId: 'demo-tech-1',
+      eqId: 'AC-OR-01',
+      templateId: 'demo-tpl-removed',
+      inspectionDate: '2026-12-27',
+      technicianName: 'טכנאי הדגמה',
+      items: [{index: 0, value: 'pass', note: ''}],
+      generalNotes: 'תבנית חסרה',
+    });
+    demoInspectionDraftRepository.saveDraft({
+      userId: 'demo-tech-1',
+      eqId: 'ELV-MAIN',
+      templateId: 'demo-tpl-single',
+      inspectionDate: '2026-12-27',
+      technicianName: 'טכנאי הדגמה',
+      items: [{index: 0, value: 'pass', note: 'תקין'}],
+      generalNotes: 'טיוטה תקינה לשחזור',
+    });
+
+    const user = userEvent.setup();
+    const {history} = renderAtRoute('/inspections?eqId=AC-OR-01');
+
+    expect(await screen.findByText('תבנית לא קיימת')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('הערות כלליות'), 'עריכה מקומית');
+
+    const restoreButtons = screen.getAllByRole('button', {name: /שחזור טיוטה/});
+    const invalidDraftCard = screen.getByText('תבנית לא קיימת').closest('div.flex-wrap.items-center.justify-between');
+    expect(invalidDraftCard).not.toBeNull();
+    const invalidRestoreBtn = restoreButtons.find((btn) => invalidDraftCard?.contains(btn));
+    const validRestoreBtn = restoreButtons.find((btn) => !invalidDraftCard?.contains(btn));
+    expect(invalidRestoreBtn).toBeDefined();
+    expect(validRestoreBtn).toBeDefined();
+
+    // Invalid template draft blocked without losing unsaved notes or valid URL
+    await user.click(invalidRestoreBtn!);
+    const tplAlert = (await screen.findByText(/שחזור הטיוטה נחסם/)).closest('[role="alert"]');
+    expect(tplAlert).toHaveTextContent('demo-tpl-removed');
+    expect(screen.getByLabelText('הערות כלליות')).toHaveValue('עריכה מקומית');
+    expect(history.location.href).toContain('eqId=AC-OR-01');
+
+    // Valid draft still restores cleanly (via confirmation dialog) and clears prior error banner
+    await user.click(validRestoreBtn!);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: /התעלמות משינויים והמשך/}));
+    await waitFor(() => {
+      expect(screen.getByLabelText('הערות כלליות')).toHaveValue('טיוטה תקינה לשחזור');
+    });
+    expect(screen.getByLabelText(/שם מלא לחתימת הדגמה/)).toHaveValue('');
+    expect(screen.queryByText(/שחזור הטיוטה נחסם/)).not.toBeInTheDocument();
   });
 });

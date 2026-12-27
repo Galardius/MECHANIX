@@ -58,9 +58,23 @@
     font-family: var(--font-sans);
     background-color: var(--background);
     color: var(--foreground);
+    scroll-padding-block-start: calc(var(--header-height) + var(--space-4));
+    scroll-padding-block-end: var(--space-6);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+  }
+
+  @media (max-width: 1023.98px) {
+    html {
+      /* Clear expanded mobile header (row 1 + search row) and fixed bottom navigation */
+      scroll-padding-block-start: calc(
+        var(--header-height) + var(--control-h-md) + var(--space-3) + var(--space-2)
+      );
+      scroll-padding-block-end: calc(
+        var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-4)
+      );
+    }
   }
 
   body {

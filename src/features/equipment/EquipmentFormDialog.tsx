@@ -11,7 +11,7 @@ import type {
   ManagedCategoryRecord,
   ManagedLocationRecord,
 } from '@shared/types/domain';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {DialogLayout} from '@/components/common/DialogLayout';
 import {FormField} from '@/components/forms/FormLayout';
 import {Button} from '@/components/ui/button';
@@ -202,8 +202,8 @@ function EquipmentFormBody({
     setSubmitError(null);
     const result =
       mode === 'create'
-        ? await mechanixService.createEquipment(actor, values)
-        : await mechanixService.updateEquipment(actor, initialEquipment?.eqId ?? values.eqId, values);
+        ? await getMechanixDataService().createEquipment(actor, values)
+        : await getMechanixDataService().updateEquipment(actor, initialEquipment?.eqId ?? values.eqId, values);
 
     if (!result.ok) {
       setSubmitError(result.error);

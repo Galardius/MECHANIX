@@ -43,7 +43,7 @@ import {
   useInvalidateDemoOperationalData,
   useReturnToServiceLog,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {PageToolbar} from '@/components/common/PageToolbar';
@@ -225,7 +225,7 @@ export function TasksPage() {
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !editingAction) return;
-    const result = await mechanixService.updateCorrectiveAction(currentUser, editingAction.actionId, {
+    const result = await getMechanixDataService().updateCorrectiveAction(currentUser, editingAction.actionId, {
       title: editTitle,
       description: editDescription,
       severity: editSeverity,
@@ -245,7 +245,7 @@ export function TasksPage() {
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
-    const result = await mechanixService.createCorrectiveAction(currentUser, {
+    const result = await getMechanixDataService().createCorrectiveAction(currentUser, {
       eqId: newEqId,
       title: newTitle,
       description: newDescription,
@@ -274,7 +274,7 @@ export function TasksPage() {
     nextStatus: Exclude<CorrectiveActionStatus, 'closed'>,
   ) => {
     if (!currentUser) return;
-    const result = await mechanixService.advanceCorrectiveActionStatus(
+    const result = await getMechanixDataService().advanceCorrectiveActionStatus(
       currentUser,
       actionId,
       nextStatus,
@@ -290,7 +290,7 @@ export function TasksPage() {
   const handleApproveClosure = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !closingAction) return;
-    const result = await mechanixService.approveCorrectiveActionClosure(
+    const result = await getMechanixDataService().approveCorrectiveActionClosure(
       currentUser,
       closingAction.actionId,
       closureNote,
@@ -308,7 +308,7 @@ export function TasksPage() {
   const handleAuthorizeRts = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !rtsEquipment) return;
-    const result = await mechanixService.authorizeReturnToService(
+    const result = await getMechanixDataService().authorizeReturnToService(
       currentUser,
       rtsEquipment.eqId,
       rtsRationale,

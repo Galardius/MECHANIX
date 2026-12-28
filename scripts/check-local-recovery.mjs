@@ -102,6 +102,91 @@ try {
             // Clean up synthetic probes so snapshot/restore comparison remains clean.
             restored.exec("DELETE FROM user_identities WHERE identity_id IN ('id-1','id-2')");
           }
+          if (index >= 3) {
+            const t = '2026-01-01T00:00:00.000Z';
+            // Multiple NULL serial/asset numbers in same unit are allowed
+            restored.exec(
+              `INSERT INTO equipment (eq_id,unit_id,category_id,location_id,name,family,quantity,record_kind,serial_number,asset_number,created_at,updated_at) VALUES
+                ('eq-null-1','a','ca','la','Null1','test',1,'individual',NULL,NULL,'${t}','${t}'),
+                ('eq-null-2','a','ca','la','Null2','test',1,'individual',NULL,NULL,'${t}','${t}'),
+                ('eq-uniq-1','a','ca','la','Uniq1','test',1,'individual','SN-001','AS-001','${t}','${t}')`,
+            );
+            // Duplicate non-null (unit_id, serial_number) and (unit_id, asset_number) rejected
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO equipment (eq_id,unit_id,category_id,location_id,name,family,quantity,record_kind,serial_number,asset_number,created_at,updated_at) VALUES ('eq-dup-sn','a','ca','la','DupSn','test',1,'individual','SN-001',NULL,'${t}','${t}')`,
+                ),
+              /UNIQUE/,
+            );
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO equipment (eq_id,unit_id,category_id,location_id,name,family,quantity,record_kind,serial_number,asset_number,created_at,updated_at) VALUES ('eq-dup-as','a','ca','la','DupAs','test',1,'individual',NULL,'AS-001','${t}','${t}')`,
+                ),
+              /UNIQUE/,
+            );
+            // Batch 5A tables FK integrity & CASCADE behavior
+            restored.exec(
+              `INSERT INTO maintenance_schedules (sched_id,unit_id,eq_id,title,frequency,policy,is_external_vendor,anchor_iso,next_due_iso,is_archived,created_at,updated_at)
+               VALUES ('sch-1','a','e','Monthly PM','monthly','fixed_calendar',0,'2026-01-01','2026-02-01',0,'${t}','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO inspection_templates (template_id,unit_id,title,model,version,items_json,is_archived,created_at,updated_at)
+               VALUES ('tpl-1','a','Template','single_equipment',1,'{"requireNaJustification":true,"items":[]}',0,'${t}','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO signed_inspections (inspection_id,unit_id,eq_id,template_id,sched_id,template_title_snapshot,template_version,inspection_date,technician_user_id,signature_name,result,signature_status,failed_items_count,items_snapshot_json,signed_at)
+               VALUES ('insp-1','a','e','tpl-1','sch-1','Template',1,'2026-01-01','u','Tech','passed_with_issues','signed_and_filed',1,'[]','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO corrective_actions (action_id,unit_id,eq_id,source_inspection_id,title,description,severity,status,due_iso,reported_by_user_id,assignee_name,created_at,updated_at)
+               VALUES ('ca-1','a','e','insp-1','Fix','Detail','high','open','2026-01-08','u','Tech','${t}','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO corrective_action_history (history_id,action_id,actor_user_id,actor_role,action_label,note,created_at)
+               VALUES ('hist-1','ca-1','u','technician','opened','note','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO return_to_service_logs (rts_id,unit_id,eq_id,previous_status,new_status,authorized_by_user_id,authorized_role,reason,created_at)
+               VALUES ('rts-1','a','e','maintenance','active','u','technician','Checked ok','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO operational_alerts (alert_id,unit_id,severity,title,detail,target_route,eq_id,source_action_id,is_resolved,created_at)
+               VALUES ('al-1','a','error','Alert','Detail','/tasks','e','ca-1',0,'${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO alert_reads (alert_id,user_id,read_at) VALUES ('al-1','u','${t}')`,
+            );
+            // Duplicate composite PK in alert_reads rejected
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO alert_reads (alert_id,user_id,read_at) VALUES ('al-1','u','${t}')`,
+                ),
+              /UNIQUE|PRIMARY KEY/,
+            );
+            // Bad FK rejected
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO return_to_service_logs (rts_id,unit_id,eq_id,previous_status,new_status,authorized_by_user_id,authorized_role,reason,created_at)
+                   VALUES ('rts-bad','a','missing-eq','maintenance','active','u','technician','Reason','${t}')`,
+                ),
+              /FOREIGN KEY/,
+            );
+            // Verify CASCADE deletes on alert_reads and corrective_action_history
+            restored.exec("DELETE FROM operational_alerts WHERE alert_id = 'al-1'");
+            assert.equal(restored.prepare("SELECT COUNT(*) AS c FROM alert_reads WHERE alert_id = 'al-1'").get().c, 0);
+            restored.exec("DELETE FROM corrective_actions WHERE action_id = 'ca-1'");
+            assert.equal(restored.prepare("SELECT COUNT(*) AS c FROM corrective_action_history WHERE action_id = 'ca-1'").get().c, 0);
+            // Clean up remaining synthetic probes in reverse FK order
+            restored.exec("DELETE FROM return_to_service_logs WHERE rts_id = 'rts-1'");
+            restored.exec("DELETE FROM signed_inspections WHERE inspection_id = 'insp-1'");
+            restored.exec("DELETE FROM inspection_templates WHERE template_id = 'tpl-1'");
+            restored.exec("DELETE FROM maintenance_schedules WHERE sched_id = 'sch-1'");
+            restored.exec("DELETE FROM equipment WHERE eq_id IN ('eq-null-1','eq-null-2','eq-uniq-1')");
+          }
           if (index + 1 < files.length) {
             migrate(restored, files[index + 1]);
             upgraded = snapshot(restored);

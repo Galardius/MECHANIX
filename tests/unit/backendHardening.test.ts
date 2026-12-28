@@ -472,9 +472,10 @@ describe('Milestone 1.6 — Backend Hardening & Access Control', () => {
     });
 
     it('accepts valid session-bound CSRF token and rejects missing, forged, swapped, or bad-Origin requests', async () => {
-      // Valid session-bound token passes CSRF middleware (reaches 404 because POST /equipment is not defined yet)
+      // Valid session-bound token passes CSRF middleware (reaches 404 on an undefined protected route;
+      // POST /api/v1/equipment is now defined in Batch 5A and enforces RBAC).
       const valid = await apiApp.request(
-        'http://localhost/api/v1/equipment',
+        'http://localhost/api/v1/__csrf_probe_nonexistent',
         {
           method: 'POST',
           headers: {
@@ -489,7 +490,7 @@ describe('Milestone 1.6 — Backend Hardening & Access Control', () => {
 
       // Approved ALLOWED_ORIGINS entry passes CSRF middleware
       const allowedOrigin = await apiApp.request(
-        'http://localhost/api/v1/equipment',
+        'http://localhost/api/v1/__csrf_probe_nonexistent',
         {
           method: 'PATCH',
           headers: {

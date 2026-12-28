@@ -6,9 +6,9 @@
 
 - **סביבת ייצור:** https://mechanix.barzilai.workers.dev/
 - **מאגר רשמי:** https://github.com/Galardius/MECHANIX
-- **אבן דרך נוכחית:** Milestone 1.9.1 + איחוד MVP Batches 1–3 (Batch 4) — שילוב מבוקר של המודולים התפעוליים, ניהול מסמכים, QR, דוחות, ייבוא מבוקר וגיבוי הדגמה מעל שכבת `@clerk/react`, מסך כניסה RTL, מיפוי זהות מקומי (`db:map-identity`) ותשתית השרת/Drizzle של `main`; **מצב הדגמה נשאר ברירת המחדל**.
+- **אבן דרך נוכחית:** Batch 5A — תשתית Backend ו־D1 לליבת הפיילוט (מיגרציה `0003`, 8 טבלאות ליבה, נתיבי `/api/v1/*`, וחיבור `ApiMechanixService` + `providerFactory`); **מצב `demo` נשאר ברירת המחדל** עד לחיבור Staging/D1 מרוחק.
 
-> **הבהרה:** הגרסה הפעילה ב־UI ממשיכה לפעול במצב **נתוני הדגמה מבודדים וסינתטיים בלבד** (`mechanix_2_demo_ops_v1`) כברירת מחדל. שילוב `@clerk/react@6.22.4` מותקן ופועל באופן מותנה רק כאשר `VITE_AUTH_MODE=clerk`. **טרם בוצע אימות חי מקצה לקצה מול Clerk Development instance**, טרם הוקם אחסון Cloudflare R2, והייצור אינו מחובר ל־Clerk או ל־D1.
+> **הבהרה:** הגרסה הפעילה ב־UI ממשיכה לפעול במצב **נתוני הדגמה מבודדים וסינתטיים בלבד** (`VITE_DATA_MODE=demo`, `mechanix_2_demo_ops_v1`) כברירת מחדל. כאשר `VITE_DATA_MODE=api` מופעל במפורש — **אין fallback שקט לדמו** בשום מצב. שילוב `@clerk/react@6.22.4` מותקן ופועל באופן מותנה רק כאשר `VITE_AUTH_MODE=clerk`. **טרם בוצע אימות חי מקצה לקצה מול Clerk Development instance**, טרם הוקם אחסון Cloudflare R2, והייצור אינו מחובר ל־Clerk או ל־D1.
 
 ---
 
@@ -58,17 +58,21 @@
 - **תשתית אימות בלתי־תלויה בספק זהות (Milestone 1.7):** חוזה `IdentityProvider` מוכן ל־SSO/OIDC, מחזור חיי מושבים מלא ב־`AuthService` ו־`D1SessionRepository` (יצירה, רוטציה אטומית, `logout`, ביטול יחיד/מלא, השבתת משתמש, העברת יחידה ושינוי תפקיד עם ביטול מושבים אטומי ויומן ביקורת מלא), וספק בדיקות סינתטי החסום מחוץ ל־`appEnv="test"`.
 - **שילוב Clerk ומיפוי זהויות תלוי־ספק (Milestone 1.8):** מתאם `ClerkIdentityProvider` עם `@clerk/backend` ו־`@clerk/hono`, מיגרציה תוספתית `0002` לטבלת `user_identities` (`provider_id`, `issuer`, `subject`) וסנכרון ביטול מושבים למניעת שחזור שקט מאותו `sid`, תצורה fail-closed עם `.env.example`, מדיניות `invite_only` / `email_password`, ומדריך הגדרה מלא תחת `docs/auth/clerk-setup.md`. **אימות חי מול Clerk טרם בוצע.**
 - **שילוב Frontend ומסך כניסה רשמי (Milestone 1.9 / 1.9.1):** התקנת `@clerk/react@6.22.4` עם אתחול מותנה של `ClerkProvider` (`AuthProvider` בלתי־תלוי בספק), הגנת נתיבים (`AuthGuard` על כל הנתיבים המוגנים כולל `/documents`) עם שימור `returnTo` בטוח ומניעת לולאות הפניה/הבזק תוכן, מניעת כפילות בקשות `exchange`, סנכרון יציאה/ביטול בין לשוניות (`BroadcastChannel`), ניקוי מטמון `QueryClient` ביציאה/החלפת זהות תוך שימור מפתחות דמו מבודדים, מסך כניסה עברי RTL מאושר (`/login`) הכולל אימות דו־שלבי/`client_trust` ואיפוס סיסמה, proxy פיתוח `/api` ב־`vite.config.ts`, וכלי מיפוי זהות מקומי אידמפוטנטי (`scripts/map-local-identity.mjs`). **אימות חי מול Clerk טרם הושלם.**
-- **RBAC ובידוד יחידות:** בדיקה מלאה מול `role_permissions` במסד לכל 4 התפקידים (`viewer`, `technician`, `manager`, `admin`), תיעוד דחיות גישה חוצות־יחידה ב־`audit_logs`, ושלוש מיגרציות SQL מקומיות (`0000`, `0001`, `0002`).
-- **עימוד וחיפוש מלאים:** עימוד עמודי ציוד מעבר ל־100 רשומות וחיפוש QR מעבר ל־25 התאמות ב־`ApiMechanixService` (ללא כפילויות וללא fallback שקט לדמו), והגנת `ESCAPE '\'` לתווים `%`, `_` ו־`\`.
+- **RBAC ובידוד יחידות:** בדיקה מלאה מול `role_permissions` במסד לכל 4 התפקידים (`viewer`, `technician`, `manager`, `admin`), תיעוד דחיות גישה חוצות־יחידה ב־`audit_logs`, וארבע מיגרציות SQL מקומיות (`0000`, `0001`, `0002`, `0003`).
+- **תשתית Backend ו־D1 לליבת הפיילוט (Batch 5A — מומש מקומית):**
+  - מיגרציה תוספתית `0003` המוסיפה 8 טבלאות ליבה (`maintenance_schedules`, `inspection_templates`, `signed_inspections` append-only ללא FK מעגלי, `corrective_actions`, `corrective_action_history`, `return_to_service_logs`, `operational_alerts`, `alert_reads`) ואינדקסי ייחודיות `(unit_id, serial_number)` ו־`(unit_id, asset_number)` ב־`equipment`.
+  - נתיבי Hono API (`/api/v1/*`) מלאים לציוד ו־QR (`GET /equipment/by-qr/:code`), מיקומים, קטגוריות, תזמוני תחזוקה, תבניות ביקורת, ביקורות חתומות אטומיות (`evaluateInspectionCompletion` בצד השרת, ללא שינוי אוטומטי של `equipment.status`), פעולות מתקנות, החזרה לשירות (עם הפרדת `return_from_maintenance` / `return_from_down`), התראות (`alert_reads` נפרד מ־`is_resolved`) ומשימות נגזרות.
+  - חיבור שכבת הלקוח דרך `providerFactory.ts` (`VITE_DATA_MODE=demo|api`, ללא fallback שקט במצב `api`) ו־`ApiMechanixService` כולל שליחת `X-CSRF-Token` בכל פעולת כתיבה (`POST`/`PATCH`).
+- **עימוד וחיפוש מלאים:** עימוד עמודי ציוד מעבר ל־100 רשומות וחיפוש QR בצד השרת (`GET /api/v1/equipment/by-qr/:code`) ללא כפילויות וללא fallback שקט לדמו, והגנת `ESCAPE '\'` לתווים `%`, `_` ו־`\`.
 - **אוטומציה ו־CI:** פקודת `bun run check:recovery` כלולה ב־`bun run check` וב־Oxlint, ו־workflow קריאה בלבד `.github/workflows/ci.yml` ל־PR (ללא פריסה או סודות).
-- מיפוי מלא של ישויות D1, מסלולי API, טרנזקציות אטומיות וכללי הרשאה לכל מודולי Batch 1–3 מתועד ב־`ARCHITECTURE_AND_DATA.md` (סעיף 8).
+- פירוט טבלאות Batch 5A ומודולי Batch 5B שנדחו מתועד ב־`ARCHITECTURE_AND_DATA.md` (סעיף 8).
 
-### ממתין לתשתית מרוחקת ולהחלטות בעל מוצר
-- **אחסון נתונים:** הממשק פועל במצב הדגמה מקומי (`localStorage` תחת `mechanix_2_demo_ops_v1`) ואינו מחובר עדיין ל־D1/Workers בייצור.
-- **מסמכים בינאריים (Cloudflare R2):** מסך `/documents` שומר מטא־דאטה והפניות טכניות בלבד; העלאה/הורדה של קבצים בינאריים חסומה במפורש ומדווחת בשקיפות עד להקמת דלי Cloudflare R2 ומסלולי presigned URL בשרת.
+### ממתין לתשתית מרוחקת, Batch 5B ולהחלטות בעל מוצר
+- **אחסון נתונים:** הממשק פועל במצב הדגמה מקומי (`VITE_DATA_MODE=demo`, `localStorage` תחת `mechanix_2_demo_ops_v1`) ואינו מחובר עדיין ל־D1/Workers בייצור.
+- **מודולי Batch 5B שנדחו:** ספר תקלות/מאגר ידע, אנשי קשר/ספקים ואישורים שנתיים, מסמכים בינאריים (Cloudflare R2), הגדרות התראה וייבוא CSV בצד השרת (מוחזרים `501 NOT_IMPLEMENTED` במצב `api`).
 - הקשחת **Clerk Development instance** הקיימת ע״י בעל המוצר (מעבר `sign_up_mode` מ־`public` ל־`invite_only`, אימות אסטרטגיות כניסה, והזמנת משתמש בדיקה סינתטי — לפי `docs/auth/clerk-setup.md`), מילוי `.env.local` / `.dev.vars`, וביצוע אימות חי מקצה לקצה.
-- חשיפת webhook מאומת Svix לסנכרון ביטולי ספק, הגבלת קצב (`rate limiting`), והכרעה סופית על מדיניות מושבים בהעברת יחידה (`sessions`/`users`) ו־MFA בתשלום לייצור.
-- הקמת סביבת בדיקות/D1/R2 מאושרת, הרצת מיגרציות מרוחקות (כולל מיגרציה `0003` לפי `ARCHITECTURE_AND_DATA.md` סעיף 8), תרגול גיבוי ושחזור מבודד בסביבה מרוחקת, וחיבור API לייצור.
+- חשיפת webhook מאומת Svix לסנכרון ביטולי ספק, הגבלת קצב (`rate limiting`), והכרעה על מדיניות MFA בתשלום לייצור.
+- הקמת סביבת Staging/D1/R2 מאושרת, הרצת מיגרציות `0000`–`0003` בסביבה מרוחקת, תרגול גיבוי ושחזור מבודד, וחיבור API לייצור.
 - ייבוא מבוקר של נתוני מקור לאחר השלמת התאמת הנתונים (פער 13 פריטים לא מתוזמנים ו־`ELV-MAIN`).
 
 ---

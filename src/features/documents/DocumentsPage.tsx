@@ -24,7 +24,7 @@ import {
   useInvalidateDemoOperationalData,
   useTechnicalDocuments,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {documentStorageAdapter} from '@/services/documentStorage';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
@@ -280,7 +280,7 @@ export function DocumentsPage() {
     setIsSaving(true);
     try {
       if (editingDoc) {
-        const res = await mechanixService.updateTechnicalDocument(
+        const res = await getMechanixDataService().updateTechnicalDocument(
           currentUser,
           editingDoc.docId,
           parsed.data,
@@ -291,7 +291,7 @@ export function DocumentsPage() {
         }
         setStatusMessage(`מטא־דאטת המסמך ״${parsed.data.title}״ עודכנה.`);
       } else {
-        const res = await mechanixService.createTechnicalDocument(currentUser, parsed.data);
+        const res = await getMechanixDataService().createTechnicalDocument(currentUser, parsed.data);
         if (!res.ok) {
           setFormError(res.error ?? 'שמירת המסמך נכשלה.');
           return;
@@ -308,7 +308,7 @@ export function DocumentsPage() {
 
   const handleToggleArchive = async (doc: TechnicalDocumentRecord) => {
     if (!currentUser) return;
-    const res = await mechanixService.setTechnicalDocumentArchived(
+    const res = await getMechanixDataService().setTechnicalDocumentArchived(
       currentUser,
       doc.docId,
       !doc.isArchived,

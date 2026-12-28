@@ -1,5 +1,8 @@
 import {z} from 'zod';
+import {isValidIsoDate} from '../domain/clock';
 import type {UserRole} from '../types/domain';
+import {correctiveActionUpdateSchema} from './batch2';
+import {equipmentFormSchema} from './equipment';
 
 export const API_BASE_PATH = '/api/v1';
 
@@ -32,6 +35,96 @@ export const locationListQuerySchema = paginationQuerySchema.extend({
 
 export const entityIdParamSchema = z.object({
   id: z.string().trim().min(1).max(120),
+});
+
+export const qrCodeParamSchema = z.object({
+  code: z.string().trim().min(1).max(120),
+});
+
+export const includeArchivedQuerySchema = z.object({
+  unitId: z.string().trim().max(80).optional(),
+  includeArchived: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+});
+
+export const taskListQuerySchema = z.object({
+  range: z.enum(['today', 'week', 'month', 'year']).default('today'),
+  unitId: z.string().trim().max(80).optional(),
+});
+
+export const archiveToggleBodySchema = z.object({
+  isArchived: z.boolean().default(true),
+});
+
+export const equipmentWriteBodySchema = equipmentFormSchema.and(
+  z.object({
+    categoryId: z.string().trim().min(1).max(80).optional(),
+    locationId: z.string().trim().min(1).max(80).optional(),
+  }),
+);
+
+const isoDateString = z
+  .string()
+  .trim()
+  .refine((val) => isValidIsoDate(val), 'יש להזין תאריך תקין בפורמט YYYY-MM-DD.');
+
+export const inspectionAnswerSnapshotSchema = z.object({
+  index: z.number().int().min(0),
+  section: z.string().trim().optional(),
+  label: z.string().trim().min(1).max(240),
+  isMandatory: z.boolean().optional(),
+  isCritical: z.boolean().optional(),
+  value: z.enum(['pass', 'fail', 'na', '']),
+  note: z.string().trim().max(1000).optional(),
+});
+
+export const submitSignedInspectionBodySchema = z.object({
+  eqId: z.string().trim().min(1).max(80),
+  templateId: z.string().trim().min(1).max(120),
+  schedId: z.string().trim().min(1).max(120).optional(),
+  inspectionDate: isoDateString,
+  technicianName: z.string().trim().min(1).max(120).optional(),
+  signatureName: z
+    .string()
+    .trim()
+    .min(2, 'נדרשת חתימה מפורשת (לפחות 2 תווים).')
+    .max(120),
+  generalNotes: z.string().trim().max(2000).optional(),
+  itemsSnapshot: z
+    .array(inspectionAnswerSnapshotSchema)
+    .min(1, 'יש לכלול לפחות סעיף ביקורת אחד.'),
+});
+
+export const createCorrectiveActionBodySchema = z.object({
+  eqId: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(3, 'יש להזין כותרת לפעולה המתקנת.').max(180),
+  description: z.string().trim().min(3, 'יש להזין פירוט לליקוי.').max(1500),
+  severity: z.enum(['high', 'medium', 'low']),
+  dueIso: isoDateString,
+  assigneeName: z.string().trim().max(100).optional(),
+  setEquipmentStatus: z.enum(['unchanged', 'maintenance', 'down']).optional(),
+});
+
+export const updateCorrectiveActionBodySchema = z.union([
+  correctiveActionUpdateSchema.extend({
+    status: z.enum(['open', 'in_progress', 'pending_approval']).optional(),
+    note: z.string().trim().max(1000).optional(),
+  }),
+  z.object({
+    status: z.enum(['open', 'in_progress', 'pending_approval']),
+    note: z.string().trim().max(1000).optional(),
+  }),
+]);
+
+export const closeCorrectiveActionBodySchema = z.object({
+  closureNote: z.string().trim().min(3, 'נדרש נימוק סגירה (לפחות 3 תווים).').max(1500),
+});
+
+export const returnToServiceBodySchema = z.object({
+  eqId: z.string().trim().min(1).max(80),
+  reason: z.string().trim().min(3, 'נדרש נימוק מפורש להחזרה לשירות (לפחות 3 תווים).').max(1500),
 });
 
 export interface ApiMeta {

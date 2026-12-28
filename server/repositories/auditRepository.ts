@@ -29,21 +29,25 @@ function sanitizeMetadata(meta: Record<string, unknown> | undefined): string | n
   return JSON.stringify(redactValue(meta));
 }
 
+export function buildAuditLogInsertValues(entry: AuditLogInput) {
+  return {
+    auditId: crypto.randomUUID(),
+    actorUserId: entry.actorUserId,
+    actorUnitId: entry.actorUnitId,
+    requestId: entry.requestId,
+    action: entry.action,
+    resourceType: entry.resourceType,
+    resourceId: entry.resourceId ?? null,
+    outcome: entry.outcome,
+    metadataJson: sanitizeMetadata(entry.metadata),
+    createdAt: getNow().toISOString(),
+  };
+}
+
 export class D1AuditRepository implements AuditRepository {
   constructor(private readonly db: MechanixDatabase) {}
 
   async append(entry: AuditLogInput): Promise<void> {
-    await this.db.insert(auditLogs).values({
-      auditId: crypto.randomUUID(),
-      actorUserId: entry.actorUserId,
-      actorUnitId: entry.actorUnitId,
-      requestId: entry.requestId,
-      action: entry.action,
-      resourceType: entry.resourceType,
-      resourceId: entry.resourceId ?? null,
-      outcome: entry.outcome,
-      metadataJson: sanitizeMetadata(entry.metadata),
-      createdAt: getNow().toISOString(),
-    });
+    await this.db.insert(auditLogs).values(buildAuditLogInsertValues(entry));
   }
 }

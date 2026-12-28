@@ -27,7 +27,7 @@ import {
   useManagedCategories,
   useManagedLocations,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {TechCode} from '@/components/common/StatusIndicators';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
@@ -132,7 +132,7 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
     setExecutionError(null);
     setImportSummary(null);
     try {
-      const res = await mechanixService.executeAtomicImport(currentUser, preview);
+      const res = await getMechanixDataService().executeAtomicImport(currentUser, preview);
       if (!res.ok) {
         setExecutionError(res.error);
         return;

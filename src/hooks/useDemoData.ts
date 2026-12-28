@@ -1,11 +1,11 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {TaskTimeRange} from '@shared/types/domain';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 
 export function useDemoUsers() {
   return useQuery({
     queryKey: ['demo-users'],
-    queryFn: () => mechanixService.getDemoUsers(),
+    queryFn: () => getMechanixDataService().getDemoUsers(),
     staleTime: Infinity,
   });
 }
@@ -13,14 +13,14 @@ export function useDemoUsers() {
 export function useEquipmentList() {
   return useQuery({
     queryKey: ['equipment', 'list'],
-    queryFn: () => mechanixService.getEquipmentList(),
+    queryFn: () => getMechanixDataService().getEquipmentList(),
   });
 }
 
 export function useEquipmentById(eqId: string) {
   return useQuery({
     queryKey: ['equipment', 'detail', eqId],
-    queryFn: () => mechanixService.getEquipmentById(eqId),
+    queryFn: () => getMechanixDataService().getEquipmentById(eqId),
     enabled: eqId.length > 0,
   });
 }
@@ -28,28 +28,28 @@ export function useEquipmentById(eqId: string) {
 export function useEquipmentFamilies() {
   return useQuery({
     queryKey: ['equipment', 'families'],
-    queryFn: () => mechanixService.getEquipmentFamilies(),
+    queryFn: () => getMechanixDataService().getEquipmentFamilies(),
   });
 }
 
 export function useDepartmentsSummary() {
   return useQuery({
     queryKey: ['equipment', 'departments'],
-    queryFn: () => mechanixService.getDepartmentsSummary(),
+    queryFn: () => getMechanixDataService().getDepartmentsSummary(),
   });
 }
 
 export function useManagedLocations() {
   return useQuery({
     queryKey: ['equipment', 'managed-locations'],
-    queryFn: () => mechanixService.getManagedLocations(),
+    queryFn: () => getMechanixDataService().getManagedLocations(),
   });
 }
 
 export function useManagedCategories() {
   return useQuery({
     queryKey: ['equipment', 'managed-categories'],
-    queryFn: () => mechanixService.getManagedCategories(),
+    queryFn: () => getMechanixDataService().getManagedCategories(),
   });
 }
 
@@ -57,49 +57,49 @@ export function useMaintenanceSchedules(options?: {readonly includeArchived?: bo
   const includeArchived = Boolean(options?.includeArchived);
   return useQuery({
     queryKey: ['maintenance', 'schedules', includeArchived ? 'all' : 'active'],
-    queryFn: () => mechanixService.getMaintenanceSchedules({includeArchived}),
+    queryFn: () => getMechanixDataService().getMaintenanceSchedules({includeArchived}),
   });
 }
 
 export function useTasksByRange(range: TaskTimeRange) {
   return useQuery({
     queryKey: ['tasks', 'range', range],
-    queryFn: () => mechanixService.getTasksByRange(range),
+    queryFn: () => getMechanixDataService().getTasksByRange(range),
   });
 }
 
 export function useCorrectiveActions() {
   return useQuery({
     queryKey: ['tasks', 'corrective-actions'],
-    queryFn: () => mechanixService.getCorrectiveActions(),
+    queryFn: () => getMechanixDataService().getCorrectiveActions(),
   });
 }
 
 export function useReturnToServiceLog() {
   return useQuery({
     queryKey: ['tasks', 'return-to-service'],
-    queryFn: () => mechanixService.getReturnToServiceLog(),
+    queryFn: () => getMechanixDataService().getReturnToServiceLog(),
   });
 }
 
 export function useUpcomingInspections() {
   return useQuery({
     queryKey: ['inspections', 'upcoming'],
-    queryFn: () => mechanixService.getUpcomingInspections(),
+    queryFn: () => getMechanixDataService().getUpcomingInspections(),
   });
 }
 
 export function useSignedInspections() {
   return useQuery({
     queryKey: ['inspections', 'signed'],
-    queryFn: () => mechanixService.getSignedInspections(),
+    queryFn: () => getMechanixDataService().getSignedInspections(),
   });
 }
 
 export function useOperationalAlerts() {
   return useQuery({
     queryKey: ['alerts', 'operational'],
-    queryFn: () => mechanixService.getOperationalAlerts(),
+    queryFn: () => getMechanixDataService().getOperationalAlerts(),
   });
 }
 
@@ -107,7 +107,7 @@ export function useDemoInspectionTemplates(options?: {readonly includeArchived?:
   const includeArchived = Boolean(options?.includeArchived);
   return useQuery({
     queryKey: ['inspections', 'templates', includeArchived ? 'all' : 'active'],
-    queryFn: () => mechanixService.getDemoInspectionTemplates({includeArchived}),
+    queryFn: () => getMechanixDataService().getDemoInspectionTemplates({includeArchived}),
   });
 }
 
@@ -115,7 +115,7 @@ export function useKnowledgeEntries(options?: {readonly includeArchived?: boolea
   const includeArchived = Boolean(options?.includeArchived);
   return useQuery({
     queryKey: ['knowledge', 'entries', includeArchived ? 'all' : 'active'],
-    queryFn: () => mechanixService.getKnowledgeEntries({includeArchived}),
+    queryFn: () => getMechanixDataService().getKnowledgeEntries({includeArchived}),
   });
 }
 
@@ -123,7 +123,7 @@ export function useContactsPreview(options?: {readonly includeArchived?: boolean
   const includeArchived = Boolean(options?.includeArchived);
   return useQuery({
     queryKey: ['contacts', 'list', includeArchived ? 'all' : 'active'],
-    queryFn: () => mechanixService.getContactsPreview({includeArchived}),
+    queryFn: () => getMechanixDataService().getContactsPreview({includeArchived}),
   });
 }
 
@@ -131,7 +131,7 @@ export function useVendorCertificates(options?: {readonly includeArchived?: bool
   const includeArchived = Boolean(options?.includeArchived);
   return useQuery({
     queryKey: ['contacts', 'certificates', includeArchived ? 'all' : 'active'],
-    queryFn: () => mechanixService.getVendorCertificates({includeArchived}),
+    queryFn: () => getMechanixDataService().getVendorCertificates({includeArchived}),
   });
 }
 
@@ -139,21 +139,21 @@ export function useTechnicalDocuments(options?: {readonly includeArchived?: bool
   const includeArchived = Boolean(options?.includeArchived);
   return useQuery({
     queryKey: ['documents', 'list', includeArchived ? 'all' : 'active'],
-    queryFn: () => mechanixService.getTechnicalDocuments({includeArchived}),
+    queryFn: () => getMechanixDataService().getTechnicalDocuments({includeArchived}),
   });
 }
 
 export function useNotificationPreferences() {
   return useQuery({
     queryKey: ['settings', 'notification-preferences'],
-    queryFn: () => mechanixService.getNotificationPreferences(),
+    queryFn: () => getMechanixDataService().getNotificationPreferences(),
   });
 }
 
 export function useGlobalSearch(query: string) {
   return useQuery({
     queryKey: ['search', 'global', query],
-    queryFn: () => mechanixService.searchGlobal(query),
+    queryFn: () => getMechanixDataService().searchGlobal(query),
     enabled: query.trim().length > 0,
   });
 }

@@ -29,7 +29,7 @@ import {
   useTechnicalDocuments,
   useVendorCertificates,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {TechCode} from '@/components/common/StatusIndicators';
@@ -84,10 +84,10 @@ export function SettingsPage() {
     setSettingsFeedback(null);
     try {
       const clampedDays = clampCertificateAlertDays(Number(alertDaysInput));
-      await mechanixService.setCertificateAlertDays(clampedDays);
+      await getMechanixDataService().setCertificateAlertDays(clampedDays);
       setAlertDaysOverride(null);
 
-      const res = await mechanixService.updateNotificationPreferences(currentUser, prefsDraft);
+      const res = await getMechanixDataService().updateNotificationPreferences(currentUser, prefsDraft);
       if (!res.ok) {
         setSettingsFeedback(res.error);
         return;

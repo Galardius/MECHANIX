@@ -44,7 +44,7 @@ import {
   useInvalidateDemoOperationalData,
   useVendorCertificates,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {PageToolbar} from '@/components/common/PageToolbar';
@@ -278,8 +278,8 @@ export function ContactsPage() {
     };
 
     const res = editingContact
-      ? await mechanixService.updateContact(currentUser, editingContact.contactId, payload)
-      : await mechanixService.createContact(currentUser, payload);
+      ? await getMechanixDataService().updateContact(currentUser, editingContact.contactId, payload)
+      : await getMechanixDataService().createContact(currentUser, payload);
 
     if (!res.ok) {
       toast.error(res.error);
@@ -296,7 +296,7 @@ export function ContactsPage() {
 
   const handleToggleContactArchive = async (contact: ContactPreview) => {
     if (!currentUser) return;
-    const res = await mechanixService.setContactArchived(
+    const res = await getMechanixDataService().setContactArchived(
       currentUser,
       contact.contactId,
       !contact.isArchived,
@@ -343,7 +343,7 @@ export function ContactsPage() {
   const handleSaveAlertDays = async (e: React.FormEvent) => {
     e.preventDefault();
     const numeric = Number(effectiveAlertDaysDraft);
-    const saved = await mechanixService.setCertificateAlertDays(numeric);
+    const saved = await getMechanixDataService().setCertificateAlertDays(numeric);
     setAlertDaysDraft(null);
     invalidateDemoData();
     toast.success(`חלון התראת פקיעת אישורי ספקים עודכן ל־${saved} ימים.`);
@@ -364,8 +364,8 @@ export function ContactsPage() {
     };
 
     const result = editingCert
-      ? await mechanixService.updateVendorCertificate(currentUser, editingCert.certId, payload)
-      : await mechanixService.addVendorCertificate(currentUser, payload);
+      ? await getMechanixDataService().updateVendorCertificate(currentUser, editingCert.certId, payload)
+      : await getMechanixDataService().addVendorCertificate(currentUser, payload);
 
     if (!result.ok) {
       toast.error(result.error);
@@ -382,7 +382,7 @@ export function ContactsPage() {
 
   const handleToggleCertArchive = async (cert: VendorCertificateRecord) => {
     if (!currentUser) return;
-    const res = await mechanixService.setVendorCertificateArchived(
+    const res = await getMechanixDataService().setVendorCertificateArchived(
       currentUser,
       cert.certId,
       !cert.isArchived,
@@ -401,7 +401,7 @@ export function ContactsPage() {
 
   const handleVerifyCertificate = async (certId: string) => {
     if (!currentUser) return;
-    const result = await mechanixService.verifyVendorCertificate(currentUser, certId);
+    const result = await getMechanixDataService().verifyVendorCertificate(currentUser, certId);
     if (!result.ok) {
       toast.error(result.error);
       return;

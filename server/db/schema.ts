@@ -244,9 +244,242 @@ export const equipment = sqliteTable(
       foreignColumns: [locations.unitId, locations.locationId],
     }).onDelete('restrict'),
     uniqueIndex('equipment_unit_qr_unique').on(table.unitId, table.qrCode),
+    uniqueIndex('equipment_unit_serial_unique').on(table.unitId, table.serialNumber),
+    uniqueIndex('equipment_unit_asset_unique').on(table.unitId, table.assetNumber),
     index('equipment_unit_idx').on(table.unitId),
     index('equipment_category_idx').on(table.categoryId),
     index('equipment_location_idx').on(table.locationId),
     index('equipment_status_idx').on(table.status),
+  ],
+);
+
+/**
+ * Batch 5A — Core Pilot Tables (unit-scoped; additive migration 0003).
+ */
+
+export const maintenanceSchedules = sqliteTable(
+  'maintenance_schedules',
+  {
+    schedId: text('sched_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    eqId: text('eq_id')
+      .notNull()
+      .references(() => equipment.eqId, {onDelete: 'restrict'}),
+    title: text('title').notNull(),
+    frequency: text('frequency').notNull(), // 'monthly' | 'quarterly' | 'annual' | 'exceptional'
+    policy: text('policy').notNull().default('fixed_calendar'), // 'fixed_calendar' | 'floating'
+    isExternalVendor: integer('is_external_vendor', {mode: 'boolean'}).notNull().default(false),
+    anchorIso: text('anchor_iso').notNull(),
+    nextDueIso: text('next_due_iso').notNull(),
+    lastCompletedIso: text('last_completed_iso'),
+    templateNote: text('template_note'),
+    isArchived: integer('is_archived', {mode: 'boolean'}).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('maintenance_schedules_unit_eq_archived_idx').on(
+      table.unitId,
+      table.eqId,
+      table.isArchived,
+    ),
+    index('maintenance_schedules_unit_due_idx').on(table.unitId, table.nextDueIso),
+  ],
+);
+
+export const inspectionTemplates = sqliteTable(
+  'inspection_templates',
+  {
+    templateId: text('template_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    title: text('title').notNull(),
+    model: text('model').notNull(), // 'single_equipment' | 'fleet_round'
+    equipmentFamily: text('equipment_family'),
+    version: integer('version').notNull().default(1),
+    /** JSON payload storing {requireNaJustification: boolean, items: InspectionTemplateItem[]} */
+    itemsJson: text('items_json').notNull(),
+    isArchived: integer('is_archived', {mode: 'boolean'}).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('inspection_templates_unit_idx').on(table.unitId),
+    index('inspection_templates_unit_archived_idx').on(table.unitId, table.isArchived),
+  ],
+);
+
+/**
+ * Append-only record of explicitly signed inspections.
+ * Intentionally contains NO circular corrective_action_id column;
+ * corrective_actions.source_inspection_id holds the unidirectional link.
+ */
+export const signedInspections = sqliteTable(
+  'signed_inspections',
+  {
+    inspectionId: text('inspection_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    eqId: text('eq_id')
+      .notNull()
+      .references(() => equipment.eqId, {onDelete: 'restrict'}),
+    templateId: text('template_id')
+      .notNull()
+      .references(() => inspectionTemplates.templateId, {onDelete: 'restrict'}),
+    schedId: text('sched_id').references(() => maintenanceSchedules.schedId, {onDelete: 'set null'}),
+    templateTitleSnapshot: text('template_title_snapshot').notNull(),
+    templateVersion: integer('template_version').notNull(),
+    inspectionDate: text('inspection_date').notNull(),
+    technicianUserId: text('technician_user_id')
+      .notNull()
+      .references(() => users.userId, {onDelete: 'restrict'}),
+    signatureName: text('signature_name').notNull(),
+    result: text('result').notNull(), // 'passed' | 'passed_with_issues'
+    signatureStatus: text('signature_status').notNull().default('signed_and_filed'),
+    failedItemsCount: integer('failed_items_count').notNull().default(0),
+    itemsSnapshotJson: text('items_snapshot_json').notNull(),
+    generalNotes: text('general_notes'),
+    signedAt: text('signed_at').notNull(),
+  },
+  (table) => [
+    index('signed_inspections_unit_signed_idx').on(table.unitId, table.signedAt),
+    index('signed_inspections_unit_eq_idx').on(table.unitId, table.eqId),
+  ],
+);
+
+export const correctiveActions = sqliteTable(
+  'corrective_actions',
+  {
+    actionId: text('action_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    eqId: text('eq_id')
+      .notNull()
+      .references(() => equipment.eqId, {onDelete: 'restrict'}),
+    sourceInspectionId: text('source_inspection_id').references(
+      () => signedInspections.inspectionId,
+      {onDelete: 'set null'},
+    ),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    severity: text('severity').notNull(), // 'high' | 'medium' | 'low'
+    status: text('status').notNull().default('open'), // 'open' | 'in_progress' | 'pending_approval' | 'closed'
+    dueIso: text('due_iso').notNull(),
+    reportedByUserId: text('reported_by_user_id')
+      .notNull()
+      .references(() => users.userId, {onDelete: 'restrict'}),
+    assigneeName: text('assignee_name').notNull(),
+    resolutionNotes: text('resolution_notes'),
+    closedByUserId: text('closed_by_user_id').references(() => users.userId, {onDelete: 'set null'}),
+    closedAt: text('closed_at'),
+    linkedAlertId: text('linked_alert_id'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('corrective_actions_unit_status_idx').on(table.unitId, table.status),
+    index('corrective_actions_unit_eq_idx').on(table.unitId, table.eqId),
+    index('corrective_actions_source_insp_idx').on(table.sourceInspectionId),
+  ],
+);
+
+/**
+ * Append-only audit trail for corrective action lifecycle updates.
+ */
+export const correctiveActionHistory = sqliteTable(
+  'corrective_action_history',
+  {
+    historyId: text('history_id').primaryKey(),
+    actionId: text('action_id')
+      .notNull()
+      .references(() => correctiveActions.actionId, {onDelete: 'cascade'}),
+    actorUserId: text('actor_user_id')
+      .notNull()
+      .references(() => users.userId, {onDelete: 'restrict'}),
+    actorRole: text('actor_role').notNull(),
+    actionLabel: text('action_label').notNull(),
+    note: text('note'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('corrective_action_history_action_idx').on(table.actionId, table.createdAt),
+  ],
+);
+
+/**
+ * Append-only record of explicit, authorized Return to Service decisions.
+ */
+export const returnToServiceLogs = sqliteTable(
+  'return_to_service_logs',
+  {
+    rtsId: text('rts_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    eqId: text('eq_id')
+      .notNull()
+      .references(() => equipment.eqId, {onDelete: 'restrict'}),
+    previousStatus: text('previous_status').notNull(), // 'maintenance' | 'down'
+    newStatus: text('new_status').notNull().default('active'),
+    authorizedByUserId: text('authorized_by_user_id')
+      .notNull()
+      .references(() => users.userId, {onDelete: 'restrict'}),
+    authorizedRole: text('authorized_role').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('return_to_service_logs_unit_created_idx').on(table.unitId, table.createdAt),
+    index('return_to_service_logs_unit_eq_idx').on(table.unitId, table.eqId),
+  ],
+);
+
+export const operationalAlerts = sqliteTable(
+  'operational_alerts',
+  {
+    alertId: text('alert_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    severity: text('severity').notNull(), // 'error' | 'warning' | 'info'
+    title: text('title').notNull(),
+    detail: text('detail').notNull(),
+    targetRoute: text('target_route').notNull(),
+    eqId: text('eq_id').references(() => equipment.eqId, {onDelete: 'set null'}),
+    sourceActionId: text('source_action_id').references(() => correctiveActions.actionId, {
+      onDelete: 'set null',
+    }),
+    isResolved: integer('is_resolved', {mode: 'boolean'}).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('operational_alerts_unit_resolved_idx').on(
+      table.unitId,
+      table.isResolved,
+      table.createdAt,
+    ),
+    index('operational_alerts_source_action_idx').on(table.sourceActionId),
+  ],
+);
+
+export const alertReads = sqliteTable(
+  'alert_reads',
+  {
+    alertId: text('alert_id')
+      .notNull()
+      .references(() => operationalAlerts.alertId, {onDelete: 'cascade'}),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.userId, {onDelete: 'cascade'}),
+    readAt: text('read_at').notNull(),
+  },
+  (table) => [
+    primaryKey({columns: [table.alertId, table.userId]}),
+    index('alert_reads_user_idx').on(table.userId),
   ],
 );

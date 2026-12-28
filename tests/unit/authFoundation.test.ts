@@ -357,8 +357,9 @@ describe('Milestone 1.7 — Provider-Independent Authentication Foundation', () 
       const meRes = await apiApp.request('/api/v1/me', {headers: {cookie: cookieHeader}}, {DB: d1});
       expect(meRes.status).toBe(200);
 
+      // Use an undefined protected route to verify auth + CSRF pass-through (POST /equipment now enforces RBAC).
       const csrfOk = await apiApp.request(
-        'http://localhost/api/v1/equipment',
+        'http://localhost/api/v1/__csrf_probe_nonexistent',
         {
           method: 'POST',
           headers: {origin: 'http://localhost', cookie: cookieHeader, 'x-csrf-token': issued.rawCsrfToken},
@@ -368,7 +369,7 @@ describe('Milestone 1.7 — Provider-Independent Authentication Foundation', () 
       expect(csrfOk.status).toBe(404); // passed auth + CSRF
 
       const csrfBad = await apiApp.request(
-        'http://localhost/api/v1/equipment',
+        'http://localhost/api/v1/__csrf_probe_nonexistent',
         {
           method: 'POST',
           headers: {origin: 'http://localhost', cookie: cookieHeader, 'x-csrf-token': 'forged-value'},

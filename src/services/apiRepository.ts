@@ -40,7 +40,7 @@ import type {
 } from '@shared/schemas/documents';
 import type {ImportEntityType, ImportValidationPreview} from '@shared/domain/dataImport';
 import type {BackupRestorePreview, DemoBackupEnvelope} from '@shared/domain/demoBackup';
-import {catalogSummary, lookupCode} from '@shared/domain/equipmentCatalog';
+import {catalogSummary} from '@shared/domain/equipmentCatalog';
 import {ApiClientError, MechanixApiClient} from './apiClient';
 import type {
   CreateCorrectiveActionInput,
@@ -76,6 +76,18 @@ interface ApiEquipmentRecord {
   };
 }
 
+interface ApiLocationRecord {
+  readonly locationId: string;
+  readonly unitId: string;
+  readonly building: string;
+  readonly floor: string | null;
+  readonly department: string;
+  readonly room: string | null;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
 function toEquipmentRecord(dto: ApiEquipmentRecord): EquipmentRecord {
   return {
     eqId: dto.eqId,
@@ -101,12 +113,44 @@ function toEquipmentRecord(dto: ApiEquipmentRecord): EquipmentRecord {
   };
 }
 
+function toManagedLocationRecord(dto: ApiLocationRecord): ManagedLocationRecord {
+  return {
+    locationId: dto.locationId,
+    building: dto.building,
+    floor: dto.floor ?? undefined,
+    department: dto.department,
+    room: dto.room ?? undefined,
+    isArchived: !dto.isActive,
+    createdAtIso: dto.createdAt,
+    updatedAtIso: dto.updatedAt,
+  };
+}
+
 function notImplementedEndpoint(name: string): never {
-  throw new ApiClientError(501, 'NOT_IMPLEMENTED', `הממשק ${name} טרם חובר ל־API הייצור.`);
+  throw new ApiClientError(501, 'NOT_IMPLEMENTED', `הממשק ${name} מתוכנן ל־Batch 5B וטרם חובר ל־API הייצור.`);
 }
 
 /**
- * Production API implementation of MechanixDataService.
+ * Converts client-handled 4xx domain/validation/RBAC/conflict errors into ServiceActionResult.
+ * Server 5xx, auth outages (401/503), and network failures propagate loudly without demo fallback.
+ */
+async function executeAction<T>(fn: () => Promise<T>): Promise<ServiceActionResult<T>> {
+  try {
+    const data = await fn();
+    return {ok: true, data};
+  } catch (err) {
+    if (
+      err instanceof ApiClientError &&
+      (err.status === 400 || err.status === 403 || err.status === 404 || err.status === 409)
+    ) {
+      return {ok: false, error: err.message};
+    }
+    throw err;
+  }
+}
+
+/**
+ * Production API implementation of MechanixDataService (Batch 5A Core Pilot endpoints wired).
  * Strictly isolated from DemoMechanixService: API failures NEVER fall back to demo data.
  */
 export class ApiMechanixService implements MechanixDataService {
@@ -168,10 +212,49 @@ export class ApiMechanixService implements MechanixDataService {
     return items;
   }
 
+  private async fetchAllLocationPages(includeInactive = true): Promise<readonly ManagedLocationRecord[]> {
+    const items: ManagedLocationRecord[] = [];
+    const seenIds = new Set<string>();
+    let page = 1;
+    let totalPages = 1;
+
+    while (page <= totalPages) {
+      if (page > MAX_PAGINATION_PAGES) {
+        throw new ApiClientError(
+          502,
+          'PAGINATION_LIMIT_EXCEEDED',
+          'מספר עמודי התוצאות חרג מהמגבלה המותרת.',
+        );
+      }
+
+      const res = await this.client.get<readonly ApiLocationRecord[]>('/locations', {
+        includeInactive,
+        page,
+        pageSize: EQUIPMENT_PAGE_SIZE,
+      });
+      const pagination = res.meta?.pagination;
+      for (const dto of res.data) {
+        if (!seenIds.has(dto.locationId)) {
+          seenIds.add(dto.locationId);
+          items.push(toManagedLocationRecord(dto));
+        }
+      }
+      if (!pagination || res.data.length === 0) {
+        break;
+      }
+      totalPages = pagination.totalPages;
+      page += 1;
+    }
+
+    return items;
+  }
+
+  // --- Batch 5B deferred read ---
   async getDemoUsers(): Promise<readonly DemoUser[]> {
     return notImplementedEndpoint('getDemoUsers');
   }
 
+  // --- Batch 5A Core Pilot reads ---
   async getEquipmentList(): Promise<readonly EquipmentRecord[]> {
     return this.fetchAllEquipmentPages();
   }
@@ -199,49 +282,404 @@ export class ApiMechanixService implements MechanixDataService {
   }
 
   async getManagedLocations(): Promise<readonly ManagedLocationRecord[]> {
-    return notImplementedEndpoint('getManagedLocations');
+    return this.fetchAllLocationPages(true);
   }
 
   async getManagedCategories(): Promise<readonly ManagedCategoryRecord[]> {
-    return notImplementedEndpoint('getManagedCategories');
+    const res = await this.client.get<readonly ManagedCategoryRecord[]>('/categories', {
+      includeArchived: true,
+    });
+    return res.data;
   }
 
-  async getMaintenanceSchedules(_options?: {
+  async getMaintenanceSchedules(options?: {
     readonly includeArchived?: boolean;
   }): Promise<readonly MaintenanceScheduleRecord[]> {
-    return notImplementedEndpoint('getMaintenanceSchedules');
+    const res = await this.client.get<readonly MaintenanceScheduleRecord[]>('/schedules', {
+      includeArchived: Boolean(options?.includeArchived),
+    });
+    return res.data;
   }
 
-  async getTasksByRange(_range: TaskTimeRange): Promise<readonly OperationalTask[]> {
-    return notImplementedEndpoint('getTasksByRange');
+  async getTasksByRange(range: TaskTimeRange): Promise<readonly OperationalTask[]> {
+    const res = await this.client.get<readonly OperationalTask[]>('/tasks', {range});
+    return res.data;
   }
 
   async getCorrectiveActions(): Promise<readonly CorrectiveActionRecord[]> {
-    return notImplementedEndpoint('getCorrectiveActions');
+    const res = await this.client.get<readonly CorrectiveActionRecord[]>('/corrective-actions');
+    return res.data;
   }
 
   async getReturnToServiceLog(): Promise<readonly ReturnToServiceRecord[]> {
-    return notImplementedEndpoint('getReturnToServiceLog');
+    const res = await this.client.get<readonly ReturnToServiceRecord[]>('/return-to-service');
+    return res.data;
   }
 
   async getUpcomingInspections(): Promise<readonly UpcomingInspectionPreview[]> {
-    return notImplementedEndpoint('getUpcomingInspections');
+    const schedules = await this.getMaintenanceSchedules({includeArchived: false});
+    return [...schedules]
+      .sort((a, b) => a.nextDueIso.localeCompare(b.nextDueIso))
+      .map((sched) => ({
+        schedId: sched.schedId,
+        eqId: sched.eqId,
+        eqName: sched.eqName,
+        locationLabel: [sched.building, sched.department].filter(Boolean).join(' · '),
+        dueIso: sched.nextDueIso,
+        frequency: sched.frequency,
+        isExternalVendor: sched.isExternalVendor,
+        policy: sched.policy,
+      }));
   }
 
   async getOperationalAlerts(): Promise<readonly OperationalAlert[]> {
-    return notImplementedEndpoint('getOperationalAlerts');
+    const res = await this.client.get<readonly OperationalAlert[]>('/alerts');
+    return res.data;
   }
 
-  async getDemoInspectionTemplates(_options?: {
+  async getDemoInspectionTemplates(options?: {
     readonly includeArchived?: boolean;
   }): Promise<readonly InspectionTemplate[]> {
-    return notImplementedEndpoint('getDemoInspectionTemplates');
+    const res = await this.client.get<readonly InspectionTemplate[]>('/inspection-templates', {
+      includeArchived: Boolean(options?.includeArchived),
+    });
+    return res.data;
   }
 
   async getSignedInspections(): Promise<readonly SignedInspectionLogEntry[]> {
-    return notImplementedEndpoint('getSignedInspections');
+    const res = await this.client.get<readonly SignedInspectionLogEntry[]>('/inspections');
+    return res.data;
   }
 
+  async searchGlobal(query: string): Promise<GlobalSearchResultGroup> {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return {equipment: [], knowledge: [], contacts: []};
+    }
+    const equipment = await this.fetchAllEquipmentPages(trimmed);
+    return {
+      equipment,
+      knowledge: [],
+      contacts: [],
+    };
+  }
+
+  async findEquipmentByQrCode(code: string): Promise<readonly EquipmentRecord[]> {
+    const trimmed = code.trim();
+    if (!trimmed) {
+      return [];
+    }
+    const res = await this.client.get<readonly ApiEquipmentRecord[]>(
+      `/equipment/by-qr/${encodeURIComponent(trimmed)}`,
+    );
+    return res.data.map(toEquipmentRecord);
+  }
+
+  // --- Batch 5A Equipment, Locations & Categories Mutations ---
+  async createEquipment(
+    _actor: DemoUser,
+    input: EquipmentFormValues,
+  ): Promise<ServiceActionResult<EquipmentRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ApiEquipmentRecord>('/equipment', {body: input});
+      return toEquipmentRecord(res.data);
+    });
+  }
+
+  async updateEquipment(
+    _actor: DemoUser,
+    eqId: string,
+    input: EquipmentFormValues,
+  ): Promise<ServiceActionResult<EquipmentRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.patch<ApiEquipmentRecord>(
+        `/equipment/${encodeURIComponent(eqId)}`,
+        {body: input},
+      );
+      return toEquipmentRecord(res.data);
+    });
+  }
+
+  async archiveEquipment(
+    _actor: DemoUser,
+    eqId: string,
+  ): Promise<ServiceActionResult<EquipmentRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ApiEquipmentRecord>(
+        `/equipment/${encodeURIComponent(eqId)}/archive`,
+      );
+      return toEquipmentRecord(res.data);
+    });
+  }
+
+  async restoreEquipment(
+    _actor: DemoUser,
+    eqId: string,
+  ): Promise<ServiceActionResult<EquipmentRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ApiEquipmentRecord>(
+        `/equipment/${encodeURIComponent(eqId)}/restore`,
+      );
+      return toEquipmentRecord(res.data);
+    });
+  }
+
+  async createLocation(
+    _actor: DemoUser,
+    input: ManagedLocationFormValues,
+  ): Promise<ServiceActionResult<ManagedLocationRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ApiLocationRecord>('/locations', {body: input});
+      return toManagedLocationRecord(res.data);
+    });
+  }
+
+  async updateLocation(
+    _actor: DemoUser,
+    locationId: string,
+    input: ManagedLocationFormValues,
+  ): Promise<ServiceActionResult<ManagedLocationRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.patch<ApiLocationRecord>(
+        `/locations/${encodeURIComponent(locationId)}`,
+        {body: input},
+      );
+      return toManagedLocationRecord(res.data);
+    });
+  }
+
+  async setLocationArchived(
+    _actor: DemoUser,
+    locationId: string,
+    isArchived: boolean,
+  ): Promise<ServiceActionResult<ManagedLocationRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ApiLocationRecord>(
+        `/locations/${encodeURIComponent(locationId)}/archive`,
+        {body: {isArchived}},
+      );
+      return toManagedLocationRecord(res.data);
+    });
+  }
+
+  async createCategory(
+    _actor: DemoUser,
+    input: ManagedCategoryFormValues,
+  ): Promise<ServiceActionResult<ManagedCategoryRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ManagedCategoryRecord>('/categories', {body: input});
+      return res.data;
+    });
+  }
+
+  async updateCategory(
+    _actor: DemoUser,
+    categoryId: string,
+    input: ManagedCategoryFormValues,
+  ): Promise<ServiceActionResult<ManagedCategoryRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.patch<ManagedCategoryRecord>(
+        `/categories/${encodeURIComponent(categoryId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
+  }
+
+  async setCategoryArchived(
+    _actor: DemoUser,
+    categoryId: string,
+    isArchived: boolean,
+  ): Promise<ServiceActionResult<ManagedCategoryRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ManagedCategoryRecord>(
+        `/categories/${encodeURIComponent(categoryId)}/archive`,
+        {body: {isArchived}},
+      );
+      return res.data;
+    });
+  }
+
+  // --- Batch 5A Maintenance Schedules & Inspections ---
+  async createMaintenanceSchedule(
+    _actor: DemoUser,
+    input: MaintenanceScheduleFormValues,
+  ): Promise<ServiceActionResult<MaintenanceScheduleRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<MaintenanceScheduleRecord>('/schedules', {body: input});
+      return res.data;
+    });
+  }
+
+  async updateMaintenanceSchedule(
+    _actor: DemoUser,
+    schedId: string,
+    input: MaintenanceScheduleFormValues,
+  ): Promise<ServiceActionResult<MaintenanceScheduleRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.patch<MaintenanceScheduleRecord>(
+        `/schedules/${encodeURIComponent(schedId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
+  }
+
+  async setMaintenanceScheduleArchived(
+    _actor: DemoUser,
+    schedId: string,
+    isArchived: boolean,
+  ): Promise<ServiceActionResult<MaintenanceScheduleRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<MaintenanceScheduleRecord>(
+        `/schedules/${encodeURIComponent(schedId)}/archive`,
+        {body: {isArchived}},
+      );
+      return res.data;
+    });
+  }
+
+  async createInspectionTemplate(
+    _actor: DemoUser,
+    input: InspectionTemplateFormValues,
+  ): Promise<ServiceActionResult<InspectionTemplate>> {
+    return executeAction(async () => {
+      const res = await this.client.post<InspectionTemplate>('/inspection-templates', {
+        body: input,
+      });
+      return res.data;
+    });
+  }
+
+  async updateInspectionTemplate(
+    _actor: DemoUser,
+    templateId: string,
+    input: InspectionTemplateFormValues,
+  ): Promise<ServiceActionResult<InspectionTemplate>> {
+    return executeAction(async () => {
+      const res = await this.client.patch<InspectionTemplate>(
+        `/inspection-templates/${encodeURIComponent(templateId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
+  }
+
+  async setInspectionTemplateArchived(
+    _actor: DemoUser,
+    templateId: string,
+    isArchived: boolean,
+  ): Promise<ServiceActionResult<InspectionTemplate>> {
+    return executeAction(async () => {
+      const res = await this.client.post<InspectionTemplate>(
+        `/inspection-templates/${encodeURIComponent(templateId)}/archive`,
+        {body: {isArchived}},
+      );
+      return res.data;
+    });
+  }
+
+  async submitSignedInspection(
+    input: SubmitSignedInspectionInput,
+  ): Promise<ServiceActionResult<SignedInspectionLogEntry>> {
+    return executeAction(async () => {
+      const res = await this.client.post<SignedInspectionLogEntry>('/inspections', {
+        body: {
+          eqId: input.eqId,
+          templateId: input.templateId,
+          schedId: input.schedId,
+          inspectionDate: input.inspectionDate,
+          technicianName: input.technicianName,
+          signatureName: input.signatureName,
+          generalNotes: input.generalNotes,
+          itemsSnapshot: input.itemsSnapshot ?? [],
+        },
+      });
+      return res.data;
+    });
+  }
+
+  // --- Batch 5A Corrective Actions, Alerts & Return to Service ---
+  async createCorrectiveAction(
+    _actor: DemoUser,
+    input: CreateCorrectiveActionInput,
+  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<CorrectiveActionRecord>('/corrective-actions', {
+        body: input,
+      });
+      return res.data;
+    });
+  }
+
+  async updateCorrectiveAction(
+    _actor: DemoUser,
+    actionId: string,
+    input: CorrectiveActionUpdateValues,
+  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.patch<CorrectiveActionRecord>(
+        `/corrective-actions/${encodeURIComponent(actionId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
+  }
+
+  async advanceCorrectiveActionStatus(
+    _actor: DemoUser,
+    actionId: string,
+    nextStatus: Exclude<CorrectiveActionStatus, 'closed'>,
+    note?: string,
+  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.patch<CorrectiveActionRecord>(
+        `/corrective-actions/${encodeURIComponent(actionId)}`,
+        {body: {status: nextStatus, note}},
+      );
+      return res.data;
+    });
+  }
+
+  async approveCorrectiveActionClosure(
+    _actor: DemoUser,
+    actionId: string,
+    closureNote: string,
+  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<CorrectiveActionRecord>(
+        `/corrective-actions/${encodeURIComponent(actionId)}/close`,
+        {body: {closureNote}},
+      );
+      return res.data;
+    });
+  }
+
+  async authorizeReturnToService(
+    _actor: DemoUser,
+    eqId: string,
+    rationale: string,
+  ): Promise<ServiceActionResult<ReturnToServiceRecord>> {
+    return executeAction(async () => {
+      const res = await this.client.post<ReturnToServiceRecord>('/return-to-service', {
+        body: {eqId, reason: rationale},
+      });
+      return res.data;
+    });
+  }
+
+  async markAlertRead(alertId: string): Promise<readonly OperationalAlert[]> {
+    const res = await this.client.post<readonly OperationalAlert[]>(
+      `/alerts/${encodeURIComponent(alertId)}/read`,
+    );
+    return res.data;
+  }
+
+  async markAllAlertsRead(): Promise<void> {
+    await this.client.post<{readonly markedAllRead: boolean}>('/alerts/read-all');
+  }
+
+  // --- Batch 5B Deferred Modules (Knowledge, Contacts, Certificates, Documents, Prefs, Import, Demo Backup) ---
   async getKnowledgeEntries(_options?: {
     readonly includeArchived?: boolean;
   }): Promise<readonly KnowledgeEntry[]> {
@@ -269,203 +707,6 @@ export class ApiMechanixService implements MechanixDataService {
 
   async getNotificationPreferences(): Promise<NotificationPreferences> {
     return notImplementedEndpoint('getNotificationPreferences');
-  }
-
-  async searchGlobal(query: string): Promise<GlobalSearchResultGroup> {
-    const trimmed = query.trim();
-    if (!trimmed) {
-      return {equipment: [], knowledge: [], contacts: []};
-    }
-    const equipment = await this.fetchAllEquipmentPages(trimmed);
-    return {
-      equipment,
-      knowledge: [],
-      contacts: [],
-    };
-  }
-
-  async findEquipmentByQrCode(code: string): Promise<readonly EquipmentRecord[]> {
-    const trimmed = code.trim();
-    if (!trimmed) {
-      return [];
-    }
-    const candidates = await this.fetchAllEquipmentPages(trimmed);
-    return lookupCode(candidates, trimmed);
-  }
-
-  async createEquipment(
-    _actor: DemoUser,
-    _input: EquipmentFormValues,
-  ): Promise<ServiceActionResult<EquipmentRecord>> {
-    return notImplementedEndpoint('createEquipment');
-  }
-
-  async updateEquipment(
-    _actor: DemoUser,
-    _eqId: string,
-    _input: EquipmentFormValues,
-  ): Promise<ServiceActionResult<EquipmentRecord>> {
-    return notImplementedEndpoint('updateEquipment');
-  }
-
-  async archiveEquipment(
-    _actor: DemoUser,
-    _eqId: string,
-  ): Promise<ServiceActionResult<EquipmentRecord>> {
-    return notImplementedEndpoint('archiveEquipment');
-  }
-
-  async restoreEquipment(
-    _actor: DemoUser,
-    _eqId: string,
-  ): Promise<ServiceActionResult<EquipmentRecord>> {
-    return notImplementedEndpoint('restoreEquipment');
-  }
-
-  async createLocation(
-    _actor: DemoUser,
-    _input: ManagedLocationFormValues,
-  ): Promise<ServiceActionResult<ManagedLocationRecord>> {
-    return notImplementedEndpoint('createLocation');
-  }
-
-  async updateLocation(
-    _actor: DemoUser,
-    _locationId: string,
-    _input: ManagedLocationFormValues,
-  ): Promise<ServiceActionResult<ManagedLocationRecord>> {
-    return notImplementedEndpoint('updateLocation');
-  }
-
-  async setLocationArchived(
-    _actor: DemoUser,
-    _locationId: string,
-    _isArchived: boolean,
-  ): Promise<ServiceActionResult<ManagedLocationRecord>> {
-    return notImplementedEndpoint('setLocationArchived');
-  }
-
-  async createCategory(
-    _actor: DemoUser,
-    _input: ManagedCategoryFormValues,
-  ): Promise<ServiceActionResult<ManagedCategoryRecord>> {
-    return notImplementedEndpoint('createCategory');
-  }
-
-  async updateCategory(
-    _actor: DemoUser,
-    _categoryId: string,
-    _input: ManagedCategoryFormValues,
-  ): Promise<ServiceActionResult<ManagedCategoryRecord>> {
-    return notImplementedEndpoint('updateCategory');
-  }
-
-  async setCategoryArchived(
-    _actor: DemoUser,
-    _categoryId: string,
-    _isArchived: boolean,
-  ): Promise<ServiceActionResult<ManagedCategoryRecord>> {
-    return notImplementedEndpoint('setCategoryArchived');
-  }
-
-  async createMaintenanceSchedule(
-    _actor: DemoUser,
-    _input: MaintenanceScheduleFormValues,
-  ): Promise<ServiceActionResult<MaintenanceScheduleRecord>> {
-    return notImplementedEndpoint('createMaintenanceSchedule');
-  }
-
-  async updateMaintenanceSchedule(
-    _actor: DemoUser,
-    _schedId: string,
-    _input: MaintenanceScheduleFormValues,
-  ): Promise<ServiceActionResult<MaintenanceScheduleRecord>> {
-    return notImplementedEndpoint('updateMaintenanceSchedule');
-  }
-
-  async setMaintenanceScheduleArchived(
-    _actor: DemoUser,
-    _schedId: string,
-    _isArchived: boolean,
-  ): Promise<ServiceActionResult<MaintenanceScheduleRecord>> {
-    return notImplementedEndpoint('setMaintenanceScheduleArchived');
-  }
-
-  async createInspectionTemplate(
-    _actor: DemoUser,
-    _input: InspectionTemplateFormValues,
-  ): Promise<ServiceActionResult<InspectionTemplate>> {
-    return notImplementedEndpoint('createInspectionTemplate');
-  }
-
-  async updateInspectionTemplate(
-    _actor: DemoUser,
-    _templateId: string,
-    _input: InspectionTemplateFormValues,
-  ): Promise<ServiceActionResult<InspectionTemplate>> {
-    return notImplementedEndpoint('updateInspectionTemplate');
-  }
-
-  async setInspectionTemplateArchived(
-    _actor: DemoUser,
-    _templateId: string,
-    _isArchived: boolean,
-  ): Promise<ServiceActionResult<InspectionTemplate>> {
-    return notImplementedEndpoint('setInspectionTemplateArchived');
-  }
-
-  async submitSignedInspection(
-    _input: SubmitSignedInspectionInput,
-  ): Promise<ServiceActionResult<SignedInspectionLogEntry>> {
-    return notImplementedEndpoint('submitSignedInspection');
-  }
-
-  async createCorrectiveAction(
-    _actor: DemoUser,
-    _input: CreateCorrectiveActionInput,
-  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
-    return notImplementedEndpoint('createCorrectiveAction');
-  }
-
-  async updateCorrectiveAction(
-    _actor: DemoUser,
-    _actionId: string,
-    _input: CorrectiveActionUpdateValues,
-  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
-    return notImplementedEndpoint('updateCorrectiveAction');
-  }
-
-  async advanceCorrectiveActionStatus(
-    _actor: DemoUser,
-    _actionId: string,
-    _nextStatus: Exclude<CorrectiveActionStatus, 'closed'>,
-    _note?: string,
-  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
-    return notImplementedEndpoint('advanceCorrectiveActionStatus');
-  }
-
-  async approveCorrectiveActionClosure(
-    _actor: DemoUser,
-    _actionId: string,
-    _closureNote: string,
-  ): Promise<ServiceActionResult<CorrectiveActionRecord>> {
-    return notImplementedEndpoint('approveCorrectiveActionClosure');
-  }
-
-  async authorizeReturnToService(
-    _actor: DemoUser,
-    _eqId: string,
-    _rationale: string,
-  ): Promise<ServiceActionResult<ReturnToServiceRecord>> {
-    return notImplementedEndpoint('authorizeReturnToService');
-  }
-
-  async markAlertRead(_alertId: string): Promise<readonly OperationalAlert[]> {
-    return notImplementedEndpoint('markAlertRead');
-  }
-
-  async markAllAlertsRead(): Promise<void> {
-    return notImplementedEndpoint('markAllAlertsRead');
   }
 
   async addKnowledgeEntry(

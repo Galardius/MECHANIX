@@ -61,6 +61,17 @@ export class MechanixApiClient {
     return this.request<T>('POST', path, options?.query, options?.body, options?.headers);
   }
 
+  async patch<T>(
+    path: string,
+    options?: {
+      readonly body?: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+      readonly query?: Record<string, string | number | boolean | undefined>;
+    },
+  ): Promise<ApiSuccessEnvelope<T>> {
+    return this.request<T>('PATCH', path, options?.query, options?.body, options?.headers);
+  }
+
   private async request<T>(
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,

@@ -1,12 +1,29 @@
 import * as React from 'react';
 import {useNavigate} from '@tanstack/react-router';
-import {AlertCircle, Cpu, QrCode, Search} from 'lucide-react';
+import {Camera, CameraOff, Cpu, QrCode, RefreshCw, Search} from 'lucide-react';
+import {extractEquipmentCodeFromScan} from '@shared/domain/qrPayload';
 import type {EquipmentRecord} from '@shared/types/domain';
 import {mechanixService} from '@/services/demoRepository';
+import {
+  createQrFrameDecoder,
+  isCameraApiSupported,
+  listVideoInputDevices,
+  mapCameraErrorToHebrew,
+  openQrCameraStream,
+  stopMediaStream,
+  type VideoDeviceOption,
+} from '@/lib/qrCamera';
 import {DialogLayout} from '@/components/common/DialogLayout';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Alert} from '@/components/ui/alert';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {EquipmentStatusBadge, TechCode} from '@/components/common/StatusIndicators';
 
 export interface QrScannerDialogProps {
@@ -20,48 +37,289 @@ const SAMPLE_QR_CODES = [
   {label: 'ללא התאמה', code: 'UNKNOWN-999'},
 ] as const;
 
+type CameraState = 'idle' | 'requesting' | 'scanning' | 'error';
+
 export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
   const navigate = useNavigate();
   const [code, setCode] = React.useState('');
   const [matches, setMatches] = React.useState<readonly EquipmentRecord[] | null>(null);
   const [searchedCode, setSearchedCode] = React.useState('');
 
+  // Camera scanning state
+  const [cameraState, setCameraState] = React.useState<CameraState>('idle');
+  const [cameraError, setCameraError] = React.useState<string | null>(null);
+  const [devices, setDevices] = React.useState<readonly VideoDeviceOption[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = React.useState<string>('');
+  const [lastScannedRaw, setLastScannedRaw] = React.useState<string | null>(null);
+
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const streamRef = React.useRef<MediaStream | null>(null);
+  const rafRef = React.useRef<number | null>(null);
+  const scanningActiveRef = React.useRef(false);
+
+  const cameraSupported = isCameraApiSupported();
+
+  const releaseCameraTracks = React.useCallback(() => {
+    scanningActiveRef.current = false;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (streamRef.current) {
+      stopMediaStream(streamRef.current);
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const stopCamera = React.useCallback(() => {
+    releaseCameraTracks();
+    setCameraState((prev) => (prev === 'error' ? 'error' : 'idle'));
+  }, [releaseCameraTracks]);
+
+  const resetDialog = React.useCallback(() => {
+    stopCamera();
+    setCode('');
+    setMatches(null);
+    setSearchedCode('');
+    setCameraError(null);
+    setCameraState('idle');
+    setLastScannedRaw(null);
+  }, [stopCamera]);
+
+  // Always release camera tracks when dialog closes or component unmounts
+  React.useEffect(() => {
+    if (!open) {
+      releaseCameraTracks();
+    }
+    return () => {
+      releaseCameraTracks();
+    };
+  }, [open, releaseCameraTracks]);
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
-      setCode('');
-      setMatches(null);
-      setSearchedCode('');
+      resetDialog();
     }
     onOpenChange(nextOpen);
   };
 
-  const runLookup = async (rawCode: string) => {
-    const trimmed = rawCode.trim();
-    if (!trimmed) return;
-    setSearchedCode(trimmed);
-    const found = await mechanixService.findEquipmentByQrCode(trimmed);
-    if (found.length === 1) {
-      handleOpenChange(false);
-      void navigate({to: '/equipment/$id', params: {id: found[0].eqId}});
-      return;
-    }
-    setMatches(found);
-  };
+  const runLookup = React.useCallback(
+    async (rawInput: string) => {
+      const cleaned = extractEquipmentCodeFromScan(rawInput);
+      if (!cleaned) return;
+      setSearchedCode(cleaned);
+      const found = await mechanixService.findEquipmentByQrCode(cleaned);
+      if (found.length === 1) {
+        resetDialog();
+        onOpenChange(false);
+        void navigate({to: '/equipment/$id', params: {id: found[0].eqId}});
+        return;
+      }
+      setMatches(found);
+    },
+    [navigate, onOpenChange, resetDialog],
+  );
+
+  const startCamera = React.useCallback(
+    async (deviceIdOverride?: string) => {
+      stopCamera();
+      setCameraError(null);
+      setCameraState('requesting');
+      setLastScannedRaw(null);
+
+      try {
+        const stream = await openQrCameraStream(deviceIdOverride || selectedDeviceId || undefined);
+        streamRef.current = stream;
+
+        // Populate available video inputs after permission is granted
+        const available = await listVideoInputDevices();
+        setDevices(available);
+        if (!deviceIdOverride && !selectedDeviceId && available.length > 0) {
+          const activeTrack = stream.getVideoTracks()[0];
+          const activeId = activeTrack?.getSettings?.().deviceId;
+          if (activeId) {
+            setSelectedDeviceId(activeId);
+          }
+        }
+
+        const videoEl = videoRef.current;
+        if (!videoEl) {
+          stopMediaStream(stream);
+          streamRef.current = null;
+          setCameraState('idle');
+          return;
+        }
+
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        const decodeFrame = await createQrFrameDecoder();
+        scanningActiveRef.current = true;
+        setCameraState('scanning');
+
+        let lastAttemptMs = 0;
+        const tick = (nowMs: number) => {
+          if (!scanningActiveRef.current) return;
+
+          if (nowMs - lastAttemptMs >= 160 && videoRef.current && canvasRef.current) {
+            lastAttemptMs = nowMs;
+            void decodeFrame(videoRef.current, canvasRef.current).then((decodedText) => {
+              if (!scanningActiveRef.current || !decodedText) return;
+              stopCamera();
+              const extracted = extractEquipmentCodeFromScan(decodedText);
+              setLastScannedRaw(extracted);
+              setCode(extracted);
+              void runLookup(extracted);
+            });
+          }
+
+          if (scanningActiveRef.current) {
+            rafRef.current = window.requestAnimationFrame(tick);
+          }
+        };
+
+        rafRef.current = window.requestAnimationFrame(tick);
+      } catch (err) {
+        stopCamera();
+        setCameraError(mapCameraErrorToHebrew(err));
+        setCameraState('error');
+      }
+    },
+    [runLookup, selectedDeviceId, stopCamera],
+  );
 
   return (
     <DialogLayout
       open={open}
       onOpenChange={handleOpenChange}
       title="סריקת קוד QR / זיהוי ציוד"
-      description="הזינו או סרקו קוד ציוד. בעת ריבוי התאמות נדרשת בחירה מפורשת; בהיעדר התאמה המעבר נחסם."
+      description="סרקו תווית QR באמצעות המצלמה או הזינו קוד QR, מזהה ציוד, מספר נכס או מספר סידורי. בהיעדר התאמה המעבר נחסם; בריבוי התאמות נדרשת בחירה מפורשת."
       size="sm"
       footer={
-        <Button variant="secondary" onClick={() => onOpenChange(false)}>
+        <Button variant="secondary" onClick={() => handleOpenChange(false)}>
           סגירה
         </Button>
       }
     >
       <div className="space-y-4">
+        {/* Camera Scanner Section (Explicit Permission Request) */}
+        <div className="space-y-2.5 rounded-[var(--radius-card)] border border-border bg-secondary/25 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[length:var(--fs-secondary)] font-semibold text-foreground">
+              <Camera className="h-4 w-4 text-[var(--interactive-fg)]" strokeWidth={1.75} />
+              <span>סריקה באמצעות מצלמה</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {cameraState === 'scanning' || cameraState === 'requesting' ? (
+                <Button type="button" variant="destructive" size="xs" onClick={stopCamera}>
+                  <CameraOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>עצירת סריקה</span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  disabled={!cameraSupported}
+                  onClick={() => void startCamera()}
+                >
+                  <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>הפעלת מצלמה לסריקה</span>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {!cameraSupported ? (
+            <p className="text-[length:var(--fs-badge)] text-muted-foreground">
+              הדפדפן או סביבת ההרצה אינם חושפים גישה למצלמה. השתמשו בהזנה הידנית להלן.
+            </p>
+          ) : null}
+
+          {devices.length > 1 ? (
+            <div className="flex items-center gap-2">
+              <Select
+                value={selectedDeviceId}
+                onValueChange={(nextDevice) => {
+                  setSelectedDeviceId(nextDevice);
+                  if (cameraState === 'scanning') {
+                    void startCamera(nextDevice);
+                  }
+                }}
+              >
+                <SelectTrigger className="h-8 text-[length:var(--fs-badge)]" aria-label="בחירת מצלמה">
+                  <SelectValue placeholder="בחירת מצלמה" />
+                </SelectTrigger>
+                <SelectContent>
+                  {devices.map((dev) => (
+                    <SelectItem key={dev.deviceId} value={dev.deviceId}>
+                      {dev.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {cameraState === 'scanning' ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="הפעלת מצלמה מחדש"
+                  onClick={() => void startCamera(selectedDeviceId)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Video Viewfinder */}
+          <div
+            className={
+              cameraState === 'scanning' || cameraState === 'requesting'
+                ? 'relative overflow-hidden rounded-[var(--radius-nav)] border border-border bg-muted'
+                : 'hidden'
+            }
+          >
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              aria-label="תצוגת מצלמה לסריקת קוד QR"
+              className="aspect-video w-full object-cover"
+            />
+            {cameraState === 'scanning' ? (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div className="h-36 w-36 rounded-[var(--radius-card)] border-2 border-primary" />
+              </div>
+            ) : null}
+            <div className="border-t border-border bg-card/90 px-2.5 py-1.5 text-[length:var(--fs-badge)] text-muted-foreground">
+              {cameraState === 'requesting'
+                ? 'מבקש אישור גישה למצלמה...'
+                : 'כוונו את קוד ה־QR למרכז המסגרת — הסריקה מתבצעת מקומית ללא שמירת וידאו.'}
+            </div>
+          </div>
+
+          <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+
+          {cameraError ? (
+            <Alert variant="warning" title="גישה למצלמה אינה זמינה">
+              {cameraError}
+            </Alert>
+          ) : null}
+
+          {lastScannedRaw ? (
+            <div className="text-[length:var(--fs-badge)] text-muted-foreground">
+              קוד שנסרק: <TechCode className="font-semibold text-foreground">{lastScannedRaw}</TechCode>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Manual Code Entry Fallback */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -77,7 +335,7 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
             <Input
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="לדוגמה: MECH:AC-OR-01"
+              placeholder="קוד QR, מזהה ציוד, מספר נכס או מספר סידורי..."
               className="mech-code ps-9"
               aria-label="קוד QR או מזהה ציוד"
             />
@@ -89,7 +347,7 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
         </form>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[length:var(--fs-badge)] text-muted-foreground">קודי הדגמה:</span>
+          <span className="text-[length:var(--fs-badge)] text-muted-foreground">קודי בדיקה מהירה:</span>
           {SAMPLE_QR_CODES.map((sample) => (
             <Button
               key={sample.code}
@@ -111,7 +369,7 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
         {matches !== null && matches.length === 0 ? (
           <Alert variant="error" title="לא נמצא ציוד תואם">
             לא אותרה רשומת ציוד עבור <TechCode>{searchedCode}</TechCode>. המערכת אינה מבצעת
-            מעבר אוטומטי לציוד חלופי — בדקו את התווית ונסו שוב.
+            מעבר אוטומטי לציוד חלופי — בדקו את התווית, המספר הסידורי או מספר הנכס ונסו שוב.
           </Alert>
         ) : null}
 
@@ -130,7 +388,7 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
                     handleOpenChange(false);
                     void navigate({to: '/equipment/$id', params: {id: item.eqId}});
                   }}
-                  className="flex w-full items-center justify-between gap-2 bg-card px-3 py-2.5 text-start hover:bg-secondary/70 transition-colors cursor-pointer"
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 bg-card px-3 py-2.5 text-start transition-colors hover:bg-secondary/70"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Cpu className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
@@ -138,10 +396,26 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
                       <div className="truncate text-[length:var(--fs-table)] font-medium text-foreground">
                         {item.name}
                       </div>
-                      <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[length:var(--fs-badge)] text-muted-foreground">
                         <TechCode>{item.eqId}</TechCode>
                         <span>·</span>
                         <span>{item.location.department}</span>
+                        {item.serialNumber ? (
+                          <>
+                            <span>·</span>
+                            <span>
+                              סידורי: <TechCode>{item.serialNumber}</TechCode>
+                            </span>
+                          </>
+                        ) : null}
+                        {item.assetNumber ? (
+                          <>
+                            <span>·</span>
+                            <span>
+                              נכס: <TechCode>{item.assetNumber}</TechCode>
+                            </span>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                   </div>
@@ -149,13 +423,6 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
                 </button>
               ))}
             </div>
-          </div>
-        ) : null}
-
-        {matches === null ? (
-          <div className="flex items-center gap-2 rounded-[var(--radius-nav)] border border-dashed border-border bg-secondary/40 px-3 py-2.5 text-[length:var(--fs-secondary)] text-muted-foreground">
-            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span>מצב הדגמה מקומי — ללא גישה למצלמת המכשיר בשלב זה.</span>
           </div>
         ) : null}
       </div>

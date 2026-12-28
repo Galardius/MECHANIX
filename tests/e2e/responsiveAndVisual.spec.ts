@@ -234,7 +234,7 @@ for (const width of [390, 1366]) {
     await expect(page.getByText('2 רשומות · 2 יחידות')).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('tab', {name: 'מחלקות ומיקומים'})).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('tab', {name: 'משפחות ציוד'}).click();
+    await page.getByRole('tab', {name: 'קטגוריות ומשפחות'}).click();
     await page.getByRole('button', {name: /סינון לפי משפחת שוטפי סירים/}).click();
     await expect(page.getByText('רשומה אחת · 6 יחידות')).toBeVisible();
     await page.getByText('DEMO-GRP-01', {exact: true}).filter({visible: true}).first().click();

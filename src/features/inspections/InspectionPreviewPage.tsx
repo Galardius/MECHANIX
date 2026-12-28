@@ -1,13 +1,17 @@
 import * as React from 'react';
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
-import {useNavigate, useSearch} from '@tanstack/react-router';
+import {Link, useNavigate, useSearch} from '@tanstack/react-router';
 import {Controller, useForm, useWatch} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {
   AlertTriangle,
+  Archive,
   CheckCircle2,
   ClipboardCheck,
   FileCheck2,
+  Pencil,
+  Plus,
+  Printer,
   RotateCcw,
   Save,
   ShieldAlert,
@@ -16,29 +20,45 @@ import {
 import {toast} from 'sonner';
 import {getTodayIso, formatDisplayDate} from '@shared/domain/clock';
 import {evaluateInspectionCompletion} from '@shared/domain/inspectionRules';
+import {hasPermission} from '@shared/domain/permissions';
 import {
+  FREQUENCY_LABELS,
   INSPECTION_RESULT_LABELS,
+  SCHEDULING_POLICY_LABELS,
   SIGNATURE_STATUS_LABELS,
 } from '@shared/constants/labels';
 import {
   inspectionPreviewFormSchema,
   type InspectionPreviewFormValues,
 } from '@shared/schemas/inspection';
-import type {InspectionItemValue, InspectionResult, SignatureStatus} from '@shared/types/domain';
+import type {
+  InspectionItemValue,
+  InspectionResult,
+  InspectionTemplate,
+  SignatureStatus,
+  SignedInspectionLogEntry,
+} from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
   useDemoInspectionTemplates,
   useDemoUsers,
+  useEquipmentFamilies,
   useEquipmentList,
+  useInvalidateDemoOperationalData,
+  useMaintenanceSchedules,
+  useSignedInspections,
 } from '@/hooks/useDemoData';
 import {
   demoInspectionDraftRepository,
   type InspectionDraftSnapshot,
 } from '@/services/demoInspectionDraftRepository';
+import {mechanixService} from '@/services/demoRepository';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {ActionBar} from '@/components/common/ActionBar';
 import {DialogLayout} from '@/components/common/DialogLayout';
+import {PageToolbar} from '@/components/common/PageToolbar';
+import {EmptyState} from '@/components/feedback/EmptyState';
 import {
   EquipmentStatusBadge,
   TechCode,
@@ -52,7 +72,10 @@ import {Badge} from '@/components/ui/badge';
 import {Alert} from '@/components/ui/alert';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Separator} from '@/components/ui/separator';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {cn} from '@/lib/utils';
+import {InspectionTemplateDialog} from './InspectionTemplateDialog';
+import {InspectionReportDialog} from './InspectionReportDialog';
 
 interface CompletedPreviewRecord {
   readonly eqId: string;
@@ -65,6 +88,7 @@ interface CompletedPreviewRecord {
   readonly signatureStatus: SignatureStatus;
   readonly failedItemsCount: number;
   readonly opensCorrectiveAction: boolean;
+  readonly signedEntry: SignedInspectionLogEntry;
 }
 
 const ITEM_CHOICES: readonly {
@@ -94,7 +118,12 @@ const ITEM_CHOICES: readonly {
 
 export function InspectionPreviewPage() {
   const navigate = useNavigate();
-  const search = useSearch({strict: false}) as {eqId?: string};
+  const search = useSearch({strict: false}) as {
+    eqId?: string;
+    schedId?: string;
+    tab?: string;
+    inspectionId?: string;
+  };
   const {activeUserId} = useTheme();
   const {data: users = []} = useDemoUsers();
   const {
@@ -103,14 +132,39 @@ export function InspectionPreviewPage() {
     isLoading: equipmentLoading,
     isError: equipmentError,
   } = useEquipmentList();
+  const {data: families = []} = useEquipmentFamilies();
+  const {data: activeSchedules = []} = useMaintenanceSchedules({includeArchived: false});
   const {
     data: templates = [],
     isSuccess: templatesLoaded,
     isLoading: templatesLoading,
     isError: templatesError,
-  } = useDemoInspectionTemplates();
+  } = useDemoInspectionTemplates({includeArchived: false});
+  const {data: allTemplates = []} = useDemoInspectionTemplates({includeArchived: true});
+  const {data: signedInspections = []} = useSignedInspections();
 
+  const invalidateDemoData = useInvalidateDemoOperationalData();
   const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
+  const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
+
+  const [activeTab, setActiveTab] = React.useState<'execute' | 'history' | 'templates'>(() => {
+    if (search.tab === 'history' || search.tab === 'templates') return search.tab;
+    return 'execute';
+  });
+  const [selectedSchedOverride, setSelectedSchedOverride] = React.useState<string | null>(null);
+  const [historyQuery, setHistoryQuery] = React.useState('');
+  const [historyEqFilter, setHistoryEqFilter] = React.useState('all');
+  const [historyResultFilter, setHistoryResultFilter] = React.useState<
+    'all' | 'passed' | 'passed_with_issues'
+  >('all');
+  const [showArchivedTemplates, setShowArchivedTemplates] = React.useState(false);
+  const [templateDialogOpen, setTemplateDialogOpen] = React.useState(false);
+  const [editingTemplate, setEditingTemplate] = React.useState<InspectionTemplate | null>(null);
+  const [selectedReportEntry, setSelectedReportEntry] =
+    React.useState<SignedInspectionLogEntry | null>(null);
+  const [dismissedUrlInspectionId, setDismissedUrlInspectionId] = React.useState<string | null>(
+    null,
+  );
 
   type PendingTransition =
     | {readonly type: 'equipment'; readonly nextEqId: string}
@@ -141,6 +195,13 @@ export function InspectionPreviewPage() {
     () => templates.find((t) => t.templateId === selectedTemplateId) ?? templates[0],
     [templates, selectedTemplateId],
   );
+
+  const deepLinkedReportEntry = React.useMemo(() => {
+    if (!search.inspectionId || dismissedUrlInspectionId === search.inspectionId) return null;
+    return signedInspections.find((entry) => entry.inspectionId === search.inspectionId) ?? null;
+  }, [search.inspectionId, dismissedUrlInspectionId, signedInspections]);
+
+  const activeReportEntry = selectedReportEntry ?? deepLinkedReportEntry;
 
   const defaultEqId = React.useMemo(() => {
     if (search.eqId && equipmentList.some((e) => e.eqId === search.eqId)) {
@@ -283,6 +344,25 @@ export function InspectionPreviewPage() {
     [equipmentList, watchedEqId],
   );
 
+  const equipmentSchedules = React.useMemo(
+    () => (watchedEqId ? activeSchedules.filter((s) => s.eqId === watchedEqId) : []),
+    [activeSchedules, watchedEqId],
+  );
+
+  const linkedSchedule = React.useMemo(() => {
+    if (!watchedEqId) return null;
+    if (selectedSchedOverride === 'none') return null;
+    if (selectedSchedOverride) {
+      const explicit = equipmentSchedules.find((s) => s.schedId === selectedSchedOverride);
+      if (explicit) return explicit;
+    }
+    if (search.schedId) {
+      const exact = equipmentSchedules.find((s) => s.schedId === search.schedId);
+      if (exact) return exact;
+    }
+    return equipmentSchedules[0] ?? null;
+  }, [equipmentSchedules, search.schedId, selectedSchedOverride, watchedEqId]);
+
   const normalizedWatchedItems = React.useMemo(() => {
     if (!activeTemplate) return [];
     return activeTemplate.items.map((item, idx) => ({
@@ -299,11 +379,13 @@ export function InspectionPreviewPage() {
 
   const equipmentOptions = React.useMemo(
     () =>
-      equipmentList.map((eq) => ({
-        value: eq.eqId,
-        label: eq.name,
-        meta: `${eq.eqId} · ${eq.location.department}`,
-      })),
+      equipmentList
+        .filter((eq) => eq.status !== 'archived')
+        .map((eq) => ({
+          value: eq.eqId,
+          label: eq.name,
+          meta: `${eq.eqId} · ${eq.location.department}`,
+        })),
     [equipmentList],
   );
 
@@ -327,6 +409,7 @@ export function InspectionPreviewPage() {
       setSignatureInvalidated(false);
       setDraftSavedAt(null);
       setLastSavedSnapshot(null);
+      setSelectedSchedOverride(null);
     },
     [templates, activeTemplate, form, currentUser],
   );
@@ -635,7 +718,7 @@ export function InspectionPreviewPage() {
     toast.info('טיוטת ההדגמה הוסרה.');
   };
 
-  const handleCompleteSubmit = form.handleSubmit((values) => {
+  const handleCompleteSubmit = form.handleSubmit(async (values) => {
     if (!activeTemplate || !evaluation) return;
 
     if (!equipmentLoaded || equipmentLoading || equipmentError) {
@@ -660,6 +743,54 @@ export function InspectionPreviewPage() {
       form.setError('signatureName', {message: 'נדרשת חתימה מפורשת להשלמת תצוגת הביקורת'});
       return;
     }
+
+    const failedNotes = activeTemplate.items
+      .map((item, idx) => {
+        const answer = values.items?.[idx];
+        if (answer?.value === 'fail') {
+          const note = answer.note?.trim();
+          return note ? `${item.label}: ${note}` : item.label;
+        }
+        return null;
+      })
+      .filter((entry): entry is string => Boolean(entry));
+
+    const itemsSnapshot = activeTemplate.items.map((item, idx) => {
+      const answer = values.items?.[idx];
+      const val = (answer?.value || 'na') as 'pass' | 'fail' | 'na';
+      return {
+        index: item.index,
+        section: item.section,
+        label: item.label,
+        isMandatory: item.isMandatory,
+        isCritical: item.isCritical,
+        value: val,
+        note: answer?.note?.trim() || undefined,
+      };
+    });
+
+    const submitResult = await mechanixService.submitSignedInspection({
+      eqId: eq.eqId,
+      eqName: eq.name,
+      locationLabel: [eq.location.building, eq.location.department].filter(Boolean).join(' · '),
+      templateId: activeTemplate.templateId,
+      schedId: linkedSchedule?.schedId,
+      inspectionDate: values.inspectionDate,
+      technicianName: values.technicianName,
+      signatureName: values.signatureName.trim(),
+      result: evaluation.result,
+      failedItemsCount: evaluation.failedIndices.length,
+      failedSummary: failedNotes.join(' | '),
+      generalNotes: values.generalNotes?.trim() || undefined,
+      itemsSnapshot,
+    });
+
+    if (!submitResult.ok) {
+      toast.error(submitResult.error);
+      return;
+    }
+
+    invalidateDemoData();
 
     setSignedSnapshot(
       JSON.stringify({
@@ -687,6 +818,7 @@ export function InspectionPreviewPage() {
       signatureStatus: 'signed_and_filed',
       failedItemsCount: evaluation.failedIndices.length,
       opensCorrectiveAction: evaluation.requiresCorrectiveAction,
+      signedEntry: submitResult.data,
     });
 
     toast.success('תצוגת השלמת ביקורת נחתמה והושלמה (מצב הדגמה בלבד).');
@@ -701,11 +833,60 @@ export function InspectionPreviewPage() {
 
   void watchedGeneralNotes;
 
+  const filteredHistory = React.useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    return signedInspections.filter((entry) => {
+      if (historyEqFilter !== 'all' && entry.eqId !== historyEqFilter) return false;
+      if (historyResultFilter !== 'all' && entry.result !== historyResultFilter) return false;
+      if (!q) return true;
+      return [
+        entry.inspectionId,
+        entry.eqId,
+        entry.eqName,
+        entry.technicianName,
+        entry.signatureName,
+        entry.templateTitle ?? entry.templateId,
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [signedInspections, historyQuery, historyEqFilter, historyResultFilter]);
+
+  const displayedTemplates = React.useMemo(
+    () => (showArchivedTemplates ? allTemplates : templates),
+    [showArchivedTemplates, allTemplates, templates],
+  );
+
+  const familySuggestions = React.useMemo(
+    () => families.map((f) => f.name),
+    [families],
+  );
+
+  const handleToggleTemplateArchive = async (tpl: InspectionTemplate) => {
+    if (!currentUser) return;
+    const res = await mechanixService.setInspectionTemplateArchived(
+      currentUser,
+      tpl.templateId,
+      !tpl.isArchived,
+    );
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    invalidateDemoData();
+    toast.success(
+      res.data.isArchived
+        ? `התבנית ״${res.data.title}״ הועברה לארכיון (דוחות היסטוריים נשמרו).`
+        : `התבנית ״${res.data.title}״ שוחזרה לפעילות.`,
+    );
+  };
+
   return (
     <PageContainer maxWidth="inspection">
       <PageHeader
         title="ביקורות — תצוגת טופס הדגמה"
-        description="תצוגת טופס ביקורת מבוססת React Hook Form ו־Zod. כל הפעולות והסעיפים במסך זה הם להדגמה בלבד ואינם יוצרים רשומות מחייבות."
+        description="ביצוע ביקורות, היסטוריית דוחות חתומים להדפסת A4 וניהול תבניות עם ניהול מהדורות."
         meta={
           draftSavedAt ? (
             <Badge variant="info">
@@ -713,27 +894,61 @@ export function InspectionPreviewPage() {
             </Badge>
           ) : null
         }
+        actions={
+          isAdmin ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingTemplate(null);
+                setTemplateDialogOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              <span>תבנית ביקורת חדשה</span>
+            </Button>
+          ) : null
+        }
       />
 
-      {/* Template model switcher */}
-      <div className="flex flex-wrap items-center gap-2">
-        {templates.map((tpl) => {
-          const active = tpl.templateId === activeTemplate?.templateId;
-          return (
-            <Button
-              key={tpl.templateId}
-              type="button"
-              variant={active ? 'default' : 'secondary'}
-              size="sm"
-              onClick={() => handleSelectTemplate(tpl.templateId)}
-            >
-              <span>
-                {tpl.model === 'single_equipment' ? 'דגם ציוד יחיד (הדגמה)' : 'דגם סבב קבוצה (הדגמה)'}
-              </span>
-            </Button>
-          );
-        })}
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as 'execute' | 'history' | 'templates')}
+        className="space-y-4"
+      >
+        <TabsList>
+          <TabsTrigger value="execute">ביצוע ביקורת</TabsTrigger>
+          <TabsTrigger value="history">היסטוריית ביקורות ({signedInspections.length})</TabsTrigger>
+          <TabsTrigger value="templates">תבניות ביקורת ({templates.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="execute" className="space-y-4">
+          {/* Template model switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            {templates.map((tpl) => {
+              const active = tpl.templateId === activeTemplate?.templateId;
+              const label =
+                tpl.templateId === 'demo-tpl-single'
+                  ? 'דגם ציוד יחיד (הדגמה)'
+                  : tpl.templateId === 'demo-tpl-fleet'
+                    ? 'דגם סבב קבוצה (הדגמה)'
+                    : tpl.title;
+              return (
+                <Button
+                  key={tpl.templateId}
+                  type="button"
+                  variant={active ? 'default' : 'secondary'}
+                  size="sm"
+                  onClick={() => handleSelectTemplate(tpl.templateId)}
+                >
+                  <span>{label}</span>
+                  {tpl.version && tpl.version > 1 ? (
+                    <Badge variant="neutral">מהדורה {tpl.version}</Badge>
+                  ) : null}
+                </Button>
+              );
+            })}
+          </div>
 
       {/* Saved demonstration drafts */}
       {savedDrafts.length > 0 ? (
@@ -871,6 +1086,18 @@ export function InspectionPreviewPage() {
               חתימה על ביקורת לעולם אינה מחזירה ציוד אוטומטית לכשירות (active). החזרה לשירות היא
               פעולה נפרדת ומפורשת בצירוף נימוק.
             </Alert>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelectedReportEntry(completedRecord.signedEntry)}
+              >
+                <Printer className="h-4 w-4" strokeWidth={1.75} />
+                <span>הצגת דוח A4 להדפסה</span>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : null}
@@ -929,6 +1156,45 @@ export function InspectionPreviewPage() {
               </div>
             ) : null}
 
+            {equipmentSchedules.length > 0 ? (
+              <div className="md:col-span-2 space-y-2 rounded-[var(--radius-dropdown)] border border-border bg-card px-4 py-3 text-[length:var(--fs-badge)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="inspection-schedule-select"
+                    className="font-medium text-foreground"
+                  >
+                    שיוך לתזמון תחזוקה פעיל ({equipmentSchedules.length})
+                  </label>
+                  {linkedSchedule ? (
+                    <Badge variant="outline">
+                      {linkedSchedule.isExternalVendor ? 'גורם חוץ' : 'צוות פנימי'}
+                    </Badge>
+                  ) : null}
+                </div>
+                <select
+                  id="inspection-schedule-select"
+                  value={linkedSchedule?.schedId ?? 'none'}
+                  onChange={(e) => setSelectedSchedOverride(e.target.value)}
+                  className="mech-field h-[var(--control-h-sm)] w-full px-2.5 text-[length:var(--fs-table)]"
+                >
+                  {equipmentSchedules.map((sched) => (
+                    <option key={sched.schedId} value={sched.schedId}>
+                      {sched.title} ({sched.schedId}) · {FREQUENCY_LABELS[sched.frequency]} · יעד{' '}
+                      {formatDisplayDate(sched.nextDueIso)}
+                    </option>
+                  ))}
+                  <option value="none">ביקורת יזומה ללא שיוך לתזמון</option>
+                </select>
+                {linkedSchedule ? (
+                  <div className="text-muted-foreground">
+                    תזמון מקושר: {linkedSchedule.title} (<TechCode>{linkedSchedule.schedId}</TechCode>)
+                    {' · '}
+                    {SCHEDULING_POLICY_LABELS[linkedSchedule.policy]}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             <FormField
               label="תאריך ביקורת"
               htmlFor="inspection-date"
@@ -974,8 +1240,17 @@ export function InspectionPreviewPage() {
                   activeTemplate.requireNaJustification &&
                   (currentAnswer?.note ?? '').trim().length === 0;
 
+                const prevSection = idx > 0 ? activeTemplate.items[idx - 1]?.section : undefined;
+                const showSectionHeader =
+                  Boolean(item.section?.trim()) && item.section?.trim() !== prevSection?.trim();
+
                 return (
                   <div key={item.index} className="space-y-3 p-4">
+                    {showSectionHeader ? (
+                      <div className="rounded-[var(--radius-btn-sm)] bg-secondary/45 px-2.5 py-1 text-[length:var(--fs-badge)] font-semibold text-foreground">
+                        {item.section}
+                      </div>
+                    ) : null}
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1154,6 +1429,226 @@ export function InspectionPreviewPage() {
           }
         />
       </FormLayout>
+        </TabsContent>
+
+        <TabsContent value="history" className="space-y-4">
+          <PageToolbar
+            start={
+              <>
+                <Input
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder="חיפוש לפי קוד ביקורת, ציוד, תבנית או מבצע..."
+                  aria-label="חיפוש בהיסטוריית ביקורות"
+                  className="min-w-[200px] flex-1 sm:max-w-xs"
+                />
+                <select
+                  aria-label="סינון לפי ציוד"
+                  value={historyEqFilter}
+                  onChange={(e) => setHistoryEqFilter(e.target.value)}
+                  className="mech-field h-[var(--control-h-md)] px-2.5 text-[length:var(--fs-table)]"
+                >
+                  <option value="all">כל הציוד</option>
+                  {equipmentList.map((eq) => (
+                    <option key={eq.eqId} value={eq.eqId}>
+                      {eq.eqId} · {eq.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="סינון לפי תוצאת ביקורת"
+                  value={historyResultFilter}
+                  onChange={(e) =>
+                    setHistoryResultFilter(
+                      e.target.value as 'all' | 'passed' | 'passed_with_issues',
+                    )
+                  }
+                  className="mech-field h-[var(--control-h-md)] px-2.5 text-[length:var(--fs-table)]"
+                >
+                  <option value="all">כל התוצאות</option>
+                  <option value="passed">{INSPECTION_RESULT_LABELS.passed}</option>
+                  <option value="passed_with_issues">
+                    {INSPECTION_RESULT_LABELS.passed_with_issues}
+                  </option>
+                </select>
+              </>
+            }
+          />
+
+          {filteredHistory.length === 0 ? (
+            <EmptyState
+              title="אין דוחות ביקורת חתומים להצגה"
+              description="ביקורות שנחתמו בלשונית ביצוע ביקורת יישמרו כאן כצילום מצב בלתי ניתן לשינוי להדפסת A4."
+            />
+          ) : (
+            <div className="space-y-3">
+              {filteredHistory.map((entry) => (
+                <Card key={entry.inspectionId}>
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <TechCode className="font-semibold text-[var(--interactive-fg)]">
+                          {entry.inspectionId}
+                        </TechCode>
+                        <Badge
+                          variant={entry.result === 'passed_with_issues' ? 'warning' : 'success'}
+                        >
+                          {INSPECTION_RESULT_LABELS[entry.result]}
+                        </Badge>
+                        <Badge variant="info">{SIGNATURE_STATUS_LABELS[entry.signatureStatus]}</Badge>
+                        {entry.templateVersion ? (
+                          <Badge variant="outline">מהדורה {entry.templateVersion}</Badge>
+                        ) : null}
+                      </div>
+                      <div className="text-[length:var(--fs-table)] font-semibold text-foreground">
+                        <Link
+                          to="/equipment/$id"
+                          params={{id: entry.eqId}}
+                          className="hover:underline"
+                        >
+                          {entry.eqName} (<TechCode>{entry.eqId}</TechCode>)
+                        </Link>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 text-[length:var(--fs-badge)] text-muted-foreground">
+                        <span>{entry.templateTitle ?? entry.templateId}</span>
+                        <span aria-hidden="true">·</span>
+                        <TechCode>{formatDisplayDate(entry.inspectionDate)}</TechCode>
+                        <span aria-hidden="true">·</span>
+                        <span>מבצע: {entry.technicianName}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>חתימה: {entry.signatureName}</span>
+                        {entry.schedId ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              תזמון: <TechCode>{entry.schedId}</TechCode>
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {entry.correctiveActionId ? (
+                        <Button asChild variant="secondary" size="xs">
+                          <Link to="/tasks">פעולה מתקנת ({entry.correctiveActionId})</Link>
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => setSelectedReportEntry(entry)}
+                      >
+                        <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>דוח A4</span>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="templates" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-[length:var(--fs-secondary)] text-muted-foreground">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[var(--primary)]"
+                checked={showArchivedTemplates}
+                onChange={(e) => setShowArchivedTemplates(e.target.checked)}
+              />
+              <span>הצגת תבניות בארכיון ({allTemplates.filter((t) => t.isArchived).length})</span>
+            </label>
+            {!isAdmin ? (
+              <Badge variant="neutral">ניהול תבניות מורשה למנהל מערכת בלבד</Badge>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {displayedTemplates.map((tpl) => (
+              <Card key={tpl.templateId} className={tpl.isArchived ? 'opacity-75' : undefined}>
+                <CardHeader className="border-b border-border pb-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <TechCode className="text-[length:var(--fs-badge)]">
+                          {tpl.templateId}
+                        </TechCode>
+                        <Badge variant="outline">מהדורה {tpl.version ?? 1}</Badge>
+                        {tpl.isArchived ? <Badge variant="archived">בארכיון</Badge> : null}
+                      </div>
+                      <CardTitle className="text-[length:var(--fs-table)]">{tpl.title}</CardTitle>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3 pt-3 text-[length:var(--fs-badge)]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="neutral">
+                      {tpl.model === 'single_equipment' ? 'ציוד יחיד' : 'סבב קבוצה'}
+                    </Badge>
+                    {tpl.equipmentFamily ? (
+                      <Badge variant="info">משפחה: {tpl.equipmentFamily}</Badge>
+                    ) : null}
+                    <Badge variant="outline">{tpl.items.length} סעיפים</Badge>
+                    <Badge variant="outline">{tpl.mandatoryItemIndices.length} חובה</Badge>
+                    {tpl.criticalItemIndices.length > 0 ? (
+                      <Badge variant="warning">{tpl.criticalItemIndices.length} קריטיים</Badge>
+                    ) : null}
+                  </div>
+                  <div className="text-muted-foreground">
+                    {tpl.requireNaJustification
+                      ? 'נדרש נימוק בעת סימון לא רלוונטי (NA).'
+                      : 'נימוק ל־NA אופציונלי בתבנית זו.'}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                    {!tpl.isArchived ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => {
+                          handleSelectTemplate(tpl.templateId);
+                          setActiveTab('execute');
+                        }}
+                      >
+                        <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>שימוש לביקורת</span>
+                      </Button>
+                    ) : null}
+                    {isAdmin ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => {
+                            setEditingTemplate(tpl);
+                            setTemplateDialogOpen(true);
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          <span>עריכה</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => handleToggleTemplateArchive(tpl)}
+                        >
+                          <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          <span>{tpl.isArchived ? 'שחזור' : 'ארכיון'}</span>
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </TabsContent>
+      </Tabs>
 
       <DialogLayout
         open={pendingTransition !== null}
@@ -1186,6 +1681,34 @@ export function InspectionPreviewPage() {
           רשומות ציוד או תבניות ביקורת.
         </p>
       </DialogLayout>
+
+      {currentUser ? (
+        <InspectionTemplateDialog
+          open={templateDialogOpen}
+          onOpenChange={setTemplateDialogOpen}
+          actor={currentUser}
+          editingTemplate={editingTemplate}
+          familySuggestions={familySuggestions}
+          onSaved={(tpl) => {
+            invalidateDemoData();
+            if (!editingTemplate) {
+              setSelectedTemplateId(tpl.templateId);
+            }
+          }}
+        />
+      ) : null}
+
+      <InspectionReportDialog
+        entry={activeReportEntry}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedReportEntry(null);
+            if (search.inspectionId) {
+              setDismissedUrlInspectionId(search.inspectionId);
+            }
+          }
+        }}
+      />
     </PageContainer>
   );
 }

@@ -61,6 +61,28 @@ export interface EquipmentRecord {
   readonly unscheduledReason?: string;
   readonly templateNote?: string;
   readonly isSyntheticDemo?: boolean;
+  readonly previousStatusBeforeArchive?: Exclude<EquipmentOperationalStatus, 'archived'>;
+  readonly archivedAtIso?: string;
+}
+
+export interface ManagedLocationRecord {
+  readonly locationId: string;
+  readonly building: string;
+  readonly floor?: string;
+  readonly department: string;
+  readonly room?: string;
+  readonly isArchived: boolean;
+  readonly createdAtIso: string;
+  readonly updatedAtIso: string;
+}
+
+export interface ManagedCategoryRecord {
+  readonly categoryId: string;
+  readonly name: string;
+  readonly defaultFamily?: string;
+  readonly isArchived: boolean;
+  readonly createdAtIso: string;
+  readonly updatedAtIso: string;
 }
 
 export interface EquipmentFamilySummary {
@@ -85,6 +107,7 @@ export interface DepartmentLocationSummary {
 
 export interface InspectionTemplateItem {
   readonly index: number;
+  readonly section?: string;
   readonly label: string;
   readonly isMandatory: boolean;
   readonly isCritical: boolean;
@@ -94,11 +117,26 @@ export interface InspectionTemplate {
   readonly templateId: string;
   readonly title: string;
   readonly model: InspectionModel;
+  readonly equipmentFamily?: string;
+  readonly version?: number;
   readonly requireNaJustification: boolean;
   readonly mandatoryItemIndices: readonly number[];
   readonly criticalItemIndices: readonly number[];
   readonly items: readonly InspectionTemplateItem[];
   readonly isDemoTemplate: true;
+  readonly isArchived?: boolean;
+  readonly archivedAtIso?: string;
+  readonly updatedAtIso?: string;
+}
+
+export interface InspectionResponseSnapshot {
+  readonly index: number;
+  readonly section?: string;
+  readonly label: string;
+  readonly isMandatory: boolean;
+  readonly isCritical: boolean;
+  readonly value: InspectionItemValue;
+  readonly note?: string;
 }
 
 export interface CorrectiveActionPreview {
@@ -156,26 +194,192 @@ export interface OperationalAlert {
   readonly unread: boolean;
 }
 
+export type ContactKind = 'department' | 'vendor' | 'service_provider';
+
 export interface ContactPreview {
   readonly contactId: string;
   readonly name: string;
   readonly roleTitle: string;
   readonly departmentOrVendor: string;
   readonly phone: string;
-  readonly kind: 'department' | 'vendor';
+  readonly email?: string;
+  readonly kind: ContactKind;
+  readonly linkedEquipmentIds?: readonly string[];
+  readonly serviceAgreementStartIso?: string;
+  readonly serviceAgreementEndIso?: string;
+  readonly notes?: string;
+  readonly isArchived?: boolean;
+  readonly archivedAtIso?: string;
+  readonly updatedAtIso?: string;
 }
 
 export interface KnowledgePreview {
   readonly docId: string;
   readonly code: string;
+  readonly errorCode?: string;
   readonly title: string;
   readonly relatedModel?: string;
+  readonly parts?: string;
   readonly partsNote?: string;
   readonly kind: 'fault' | 'guide';
+}
+
+export interface KnowledgeEntry extends KnowledgePreview {
+  readonly equipmentFamily?: string;
+  readonly linkedEquipmentIds?: readonly string[];
+  readonly summary: string;
+  readonly symptoms?: readonly string[];
+  readonly possibleCauses?: readonly string[];
+  readonly diagnosticSteps?: readonly string[];
+  readonly resolutionInstructions?: readonly string[];
+  readonly parts?: string;
+  readonly documentReferences?: readonly string[];
+  readonly updatedIso: string;
+  readonly isSyntheticDemo?: boolean;
+  readonly isArchived?: boolean;
+  readonly archivedAtIso?: string;
+}
+
+export interface MaintenanceScheduleRecord {
+  readonly schedId: string;
+  readonly eqId: string;
+  readonly eqName: string;
+  readonly department: string;
+  readonly building: string;
+  readonly title: string;
+  readonly frequency: MaintenanceFrequency;
+  readonly policy: SchedulingPolicy;
+  readonly isExternalVendor: boolean;
+  readonly anchorIso: string;
+  readonly nextDueIso: string;
+  readonly lastCompletedIso?: string;
+  readonly templateNote?: string;
+  readonly isSyntheticDemo?: boolean;
+  readonly isArchived?: boolean;
+  readonly archivedAtIso?: string;
+}
+
+export interface CorrectiveActionHistoryEntry {
+  readonly timestampIso: string;
+  readonly actorName: string;
+  readonly actorRole: UserRole;
+  readonly action: string;
+  readonly note?: string;
+}
+
+export interface CorrectiveActionRecord {
+  readonly actionId: string;
+  readonly sourceInspectionId?: string;
+  readonly eqId: string;
+  readonly eqName: string;
+  readonly locationLabel: string;
+  readonly title: string;
+  readonly description: string;
+  readonly severity: 'high' | 'medium' | 'low';
+  readonly status: CorrectiveActionStatus;
+  readonly createdIso: string;
+  readonly dueIso: string;
+  readonly reportedBy: string;
+  readonly assigneeName: string;
+  readonly linkedAlertId?: string;
+  readonly resolutionNotes?: string;
+  readonly history?: readonly CorrectiveActionHistoryEntry[];
+  readonly closureApprovedBy?: string;
+  readonly closureApprovedRole?: UserRole;
+  readonly closureNote?: string;
+  readonly closedAtIso?: string;
+}
+
+export type CertificateVerificationStatus = 'pending_verification' | 'verified';
+
+export type CertificateComputedStatus =
+  | 'expired'
+  | 'expiring_soon'
+  | 'pending_verification'
+  | 'verified';
+
+export interface VendorCertificateRecord {
+  readonly certId: string;
+  readonly vendorName: string;
+  readonly contactId?: string;
+  readonly linkedEquipmentIds?: readonly string[];
+  readonly certificateType: string;
+  readonly certificateNumber: string;
+  readonly issuedIso: string;
+  readonly expiresIso: string;
+  readonly verificationStatus: CertificateVerificationStatus;
+  readonly verifiedBy?: string;
+  readonly verifiedRole?: UserRole;
+  readonly verifiedAtIso?: string;
+  readonly notes?: string;
+  readonly isArchived?: boolean;
+  readonly archivedAtIso?: string;
+}
+
+export interface SignedInspectionLogEntry {
+  readonly inspectionId: string;
+  readonly eqId: string;
+  readonly eqName: string;
+  readonly locationLabel?: string;
+  readonly templateId: string;
+  readonly templateTitle?: string;
+  readonly templateVersion?: number;
+  readonly schedId?: string;
+  readonly inspectionDate: string;
+  readonly technicianName: string;
+  readonly signatureName: string;
+  readonly result: InspectionResult;
+  readonly signatureStatus: SignatureStatus;
+  readonly failedItemsCount: number;
+  readonly generalNotes?: string;
+  readonly itemsSnapshot?: readonly InspectionResponseSnapshot[];
+  readonly correctiveActionId?: string;
+  readonly signedAtIso: string;
+}
+
+export type DocumentCategory =
+  | 'manual'
+  | 'schematic'
+  | 'safety_procedure'
+  | 'calibration_cert'
+  | 'service_report'
+  | 'warranty'
+  | 'other';
+
+export interface TechnicalDocumentRecord {
+  readonly docId: string;
+  readonly title: string;
+  readonly category: DocumentCategory;
+  readonly referenceCode?: string;
+  readonly version: string;
+  readonly documentDateIso: string;
+  readonly description?: string;
+  readonly linkedEquipmentIds?: readonly string[];
+  readonly linkedContactId?: string;
+  readonly supplierName?: string;
+  readonly externalUrl?: string;
+  readonly storageProvider: 'none' | 'r2_pending' | 'r2';
+  readonly storageObjectKey?: string;
+  readonly fileName?: string;
+  readonly mimeType?: string;
+  readonly fileSizeBytes?: number;
+  readonly isArchived?: boolean;
+  readonly archivedAtIso?: string;
+  readonly createdAtIso: string;
+  readonly updatedAtIso: string;
+  readonly isSyntheticDemo?: boolean;
+}
+
+export interface NotificationPreferences {
+  readonly overdueMaintenanceAlerts: boolean;
+  readonly inspectionDeficiencyAlerts: boolean;
+  readonly certificateExpiryAlerts: boolean;
+  readonly returnToServiceNotifications: boolean;
 }
 
 export interface GlobalSearchResultGroup {
   readonly equipment: readonly EquipmentRecord[];
   readonly knowledge: readonly KnowledgePreview[];
   readonly contacts: readonly ContactPreview[];
+  readonly documents?: readonly TechnicalDocumentRecord[];
 }

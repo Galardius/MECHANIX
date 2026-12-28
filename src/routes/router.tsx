@@ -7,16 +7,20 @@ import {
   createRouter,
   useRouterState,
 } from '@tanstack/react-router';
-import {BarChart3, BookOpen, Calendar, ListChecks, Users} from 'lucide-react';
 import {AppShell} from '@/layouts/AppShell';
 import {AuthGuard} from '@/components/auth/AuthGuard';
 import {sanitizeReturnTo} from '@/services/authClient';
-import {ModulePlaceholderPage} from '@/components/common/ModulePlaceholderPage';
 import {EmptyState} from '@/components/feedback/EmptyState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {Button} from '@/components/ui/button';
 import {DashboardPage} from '@/features/dashboard/DashboardPage';
 
+const LazyMaintenancePage = React.lazy(() =>
+  import('@/features/maintenance/MaintenancePage').then((m) => ({default: m.MaintenancePage})),
+);
+const LazyTasksPage = React.lazy(() =>
+  import('@/features/tasks/TasksPage').then((m) => ({default: m.TasksPage})),
+);
 const LazyEquipmentPage = React.lazy(() =>
   import('@/features/equipment/EquipmentPage').then((m) => ({default: m.EquipmentPage})),
 );
@@ -29,6 +33,18 @@ const LazyInspectionPreviewPage = React.lazy(() =>
   import('@/features/inspections/InspectionPreviewPage').then((m) => ({
     default: m.InspectionPreviewPage,
   })),
+);
+const LazyKnowledgePage = React.lazy(() =>
+  import('@/features/knowledge/KnowledgePage').then((m) => ({default: m.KnowledgePage})),
+);
+const LazyDocumentsPage = React.lazy(() =>
+  import('@/features/documents/DocumentsPage').then((m) => ({default: m.DocumentsPage})),
+);
+const LazyContactsPage = React.lazy(() =>
+  import('@/features/contacts/ContactsPage').then((m) => ({default: m.ContactsPage})),
+);
+const LazyReportsPage = React.lazy(() =>
+  import('@/features/reports/ReportsPage').then((m) => ({default: m.ReportsPage})),
 );
 const LazySettingsPage = React.lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({default: m.SettingsPage})),
@@ -119,14 +135,7 @@ const loginRoute = createRoute({
 const maintenanceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/maintenance',
-  component: () => (
-    <ModulePlaceholderPage
-      title="לוח טיפולים"
-      icon={Calendar}
-      plannedStage="שלב 4"
-      description="לוח הטיפולים החודשי והשנתי (כולל תדירויות, גורם חוץ והדפסת A4 לרוחב) ייבנה בשלב העברת הנתונים המלאה."
-    />
-  ),
+  component: () => withRouteSuspense(<LazyMaintenancePage />),
 });
 
 const inspectionsRoute = createRoute({
@@ -138,14 +147,7 @@ const inspectionsRoute = createRoute({
 const tasksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/tasks',
-  component: () => (
-    <ModulePlaceholderPage
-      title="משימות"
-      icon={ListChecks}
-      plannedStage="שלב 5"
-      description="ניהול משימות טיפול מתקן (Corrective Actions), אישור סגירה מורשה והחזרה לשירות ייבנה בשלב הביקורות והמשימות."
-    />
-  ),
+  component: () => withRouteSuspense(<LazyTasksPage />),
 });
 
 const equipmentRoute = createRoute({
@@ -163,40 +165,25 @@ const equipmentDetailRoute = createRoute({
 const knowledgeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/knowledge',
-  component: () => (
-    <ModulePlaceholderPage
-      title="מאגר ידע"
-      icon={BookOpen}
-      plannedStage="שלב 6"
-      description="ספר תקלות (כולל שדה parts לחלקי חילוף), מדריכים ומסמכים טכניים ייבנו בשלב 6."
-    />
-  ),
+  component: () => withRouteSuspense(<LazyKnowledgePage />),
+});
+
+const documentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/documents',
+  component: () => withRouteSuspense(<LazyDocumentsPage />),
 });
 
 const contactsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/contacts',
-  component: () => (
-    <ModulePlaceholderPage
-      title="אנשי קשר"
-      icon={Users}
-      plannedStage="שלב 6"
-      description="אלפון מחלקות, ספקים, חוזים ואישורים שנתיים (חלון התראה 45 יום) ייבנו בשלב 6."
-    />
-  ),
+  component: () => withRouteSuspense(<LazyContactsPage />),
 });
 
 const reportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/reports',
-  component: () => (
-    <ModulePlaceholderPage
-      title="דוחות"
-      icon={BarChart3}
-      plannedStage="שלב 6"
-      description="דוחות תחזוקה, ביקורות וליקויים לפי תקופה ויחידה ייבנו לאחר חיבור מודולי הליבה."
-    />
-  ),
+  component: () => withRouteSuspense(<LazyReportsPage />),
 });
 
 const settingsRoute = createRoute({
@@ -232,6 +219,7 @@ const baseRoutes = [
   equipmentRoute,
   equipmentDetailRoute,
   knowledgeRoute,
+  documentsRoute,
   contactsRoute,
   reportsRoute,
   settingsRoute,

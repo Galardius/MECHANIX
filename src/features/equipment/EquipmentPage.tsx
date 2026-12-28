@@ -1,16 +1,44 @@
 import * as React from 'react';
 import {useNavigate, useSearch} from '@tanstack/react-router';
-import {Building2, Eye, Layers, RotateCcw, Search} from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  Building2,
+  Eye,
+  FolderKanban,
+  Layers,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
+import {toast} from 'sonner';
 import {EQUIPMENT_STATUS_LABELS} from '@shared/constants/labels';
-import type {EquipmentOperationalStatus, EquipmentRecord} from '@shared/types/domain';
-import {useEquipmentList} from '@/hooks/useDemoData';
-import {ErrorState} from '@/components/feedback/ErrorState';
+import {hasPermission} from '@shared/domain/permissions';
 import {catalogSummary, familyKey, locationKey, matchesEquipment} from '@shared/domain/equipmentCatalog';
 import {equipmentSearch} from '@shared/schemas/equipment';
+import type {
+  EquipmentOperationalStatus,
+  EquipmentRecord,
+  ManagedCategoryRecord,
+  ManagedLocationRecord,
+} from '@shared/types/domain';
+import {
+  useDemoUsers,
+  useEquipmentList,
+  useInvalidateDemoOperationalData,
+  useMaintenanceSchedules,
+  useManagedCategories,
+  useManagedLocations,
+} from '@/hooks/useDemoData';
+import {mechanixService} from '@/services/demoRepository';
 import {useTheme, type InterfaceDensity} from '@/app/providers/ThemeProvider';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {PageToolbar} from '@/components/common/PageToolbar';
+import {PageSection} from '@/components/common/PageSection';
+import {DialogLayout} from '@/components/common/DialogLayout';
+import {FormField} from '@/components/forms/FormLayout';
 import {
   EquipmentStatusBadge,
   ExternalVendorBadge,
@@ -20,6 +48,7 @@ import {
 import {DataTable, type DataTableColumnDef} from '@/components/tables/DataTable';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {Input} from '@/components/ui/input';
+import {Badge} from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -29,8 +58,10 @@ import {
 } from '@/components/ui/select';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent} from '@/components/ui/card';
+import {ErrorState} from '@/components/feedback/ErrorState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {EquipmentDetailsDrawer} from './EquipmentDetailsDrawer';
+import {EquipmentFormDialog} from './EquipmentFormDialog';
 
 export interface EquipmentSearchParams {
   family?: string;
@@ -50,9 +81,18 @@ function formatCounts(count: number, total: number) {
 export function EquipmentPage() {
   const navigate = useNavigate();
   const searchParams = equipmentSearch.parse(useSearch({strict: false}));
-  const {preferences, updatePreferences} = useTheme();
+  const {activeUserId, preferences, updatePreferences} = useTheme();
 
+  const {data: users = []} = useDemoUsers();
   const {data: equipment = [], isLoading, isError, refetch} = useEquipmentList();
+  const {data: activeSchedules = []} = useMaintenanceSchedules({includeArchived: false});
+  const {data: managedLocations = []} = useManagedLocations();
+  const {data: managedCategories = []} = useManagedCategories();
+  const invalidateDemoData = useInvalidateDemoOperationalData();
+
+  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
+  const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
+
   const {families, departments, units} = React.useMemo(() => catalogSummary(equipment), [equipment]);
   const familyFilter = searchParams.family ?? ALL_VALUE;
 
@@ -65,8 +105,46 @@ export function EquipmentPage() {
   const locationFilter = searchParams.location ?? ALL_VALUE;
   const statusFilter = searchParams.status ?? ALL_VALUE;
 
-  const [selectedEquipment, setSelectedEquipment] = React.useState<EquipmentRecord | null>(null);
+  const [showArchivedEquipment, setShowArchivedEquipment] = React.useState(false);
+  const [selectedEqId, setSelectedEqId] = React.useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+
+  // Equipment form dialog state
+  const [eqDialogOpen, setEqDialogOpen] = React.useState(false);
+  const [eqDialogMode, setEqDialogMode] = React.useState<'create' | 'edit'>('create');
+  const [editingEquipment, setEditingEquipment] = React.useState<EquipmentRecord | null>(null);
+
+  // Location dialog state
+  const [locDialogOpen, setLocDialogOpen] = React.useState(false);
+  const [editingLocation, setEditingLocation] = React.useState<ManagedLocationRecord | null>(null);
+  const [locBuilding, setLocBuilding] = React.useState('');
+  const [locDepartment, setLocDepartment] = React.useState('');
+  const [locFloor, setLocFloor] = React.useState('');
+  const [locRoom, setLocRoom] = React.useState('');
+
+  // Category dialog state
+  const [catDialogOpen, setCatDialogOpen] = React.useState(false);
+  const [editingCategory, setEditingCategory] = React.useState<ManagedCategoryRecord | null>(null);
+  const [catName, setCatName] = React.useState('');
+  const [catDefaultFamily, setCatDefaultFamily] = React.useState('');
+
+  const selectedEquipment = React.useMemo(
+    () => (selectedEqId ? equipment.find((e) => e.eqId === selectedEqId) ?? null : null),
+    [equipment, selectedEqId],
+  );
+
+  const scheduleCountByEq = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of activeSchedules) {
+      map.set(s.eqId, (map.get(s.eqId) ?? 0) + 1);
+    }
+    return map;
+  }, [activeSchedules]);
+
+  const archivedEquipmentCount = React.useMemo(
+    () => equipment.filter((e) => e.status === 'archived').length,
+    [equipment],
+  );
 
   const returnSearch: EquipmentSearchParams = {
     q: query || undefined,
@@ -79,24 +157,54 @@ export function EquipmentPage() {
 
   function updateSearch(patch: Partial<EquipmentSearchParams>, drillDown = false) {
     const next = drillDown ? patch : {...returnSearch, ...patch};
-    const search = Object.fromEntries(Object.entries(next).filter(([field, value]) =>
-      value?.trim() && value !== ALL_VALUE && !(field === 'tab' && value === 'equipment')));
+    const search = Object.fromEntries(
+      Object.entries(next).filter(
+        ([field, value]) =>
+          value?.trim() && value !== ALL_VALUE && !(field === 'tab' && value === 'equipment'),
+      ),
+    );
     void navigate({to: '/equipment', search, replace: !drillDown});
   }
 
-  const categories = React.useMemo(
-    () => Array.from(new Set(equipment.map((e) => e.category))).sort(),
-    [equipment],
-  );
+  const categories = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const eq of equipment) set.add(eq.category);
+    for (const cat of managedCategories) {
+      if (!cat.isArchived) set.add(cat.name);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'he'));
+  }, [equipment, managedCategories]);
 
-  const filteredEquipment = React.useMemo(() => equipment.filter(item =>
-    (categoryFilter === ALL_VALUE || item.category === categoryFilter) &&
-    (familyFilter === ALL_VALUE || familyKey(item) === familyFilter) &&
-    (locationFilter === ALL_VALUE || locationKey(item) === locationFilter ||
-      item.location.department === locationFilter) &&
-    (statusFilter === ALL_VALUE || item.status === statusFilter) &&
-    matchesEquipment(item, query)
-  ), [equipment, query, categoryFilter, familyFilter, locationFilter, statusFilter]);
+  const filteredEquipment = React.useMemo(
+    () =>
+      equipment.filter((item) => {
+        if (
+          statusFilter === ALL_VALUE &&
+          !showArchivedEquipment &&
+          item.status === 'archived'
+        ) {
+          return false;
+        }
+        return (
+          (categoryFilter === ALL_VALUE || item.category === categoryFilter) &&
+          (familyFilter === ALL_VALUE || familyKey(item) === familyFilter) &&
+          (locationFilter === ALL_VALUE ||
+            locationKey(item) === locationFilter ||
+            item.location.department === locationFilter) &&
+          (statusFilter === ALL_VALUE || item.status === statusFilter) &&
+          matchesEquipment(item, query)
+        );
+      }),
+    [
+      equipment,
+      query,
+      categoryFilter,
+      familyFilter,
+      locationFilter,
+      statusFilter,
+      showArchivedEquipment,
+    ],
+  );
 
   const hasActiveFilters =
     familyFilter !== ALL_VALUE ||
@@ -106,13 +214,153 @@ export function EquipmentPage() {
     statusFilter !== ALL_VALUE;
 
   const clearFilters = () => {
-    updateSearch({family: undefined, q: undefined, category: undefined, location: undefined, status: undefined});
+    updateSearch({
+      family: undefined,
+      q: undefined,
+      category: undefined,
+      location: undefined,
+      status: undefined,
+    });
   };
 
   const openDrawer = React.useCallback((record: EquipmentRecord) => {
-    setSelectedEquipment(record);
+    setSelectedEqId(record.eqId);
     setDrawerOpen(true);
   }, []);
+
+  const openCreateEquipment = () => {
+    setEqDialogMode('create');
+    setEditingEquipment(null);
+    setEqDialogOpen(true);
+  };
+
+  const openEditEquipment = React.useCallback((record: EquipmentRecord) => {
+    setEqDialogMode('edit');
+    setEditingEquipment(record);
+    setEqDialogOpen(true);
+  }, []);
+
+  const handleToggleEquipmentArchive = React.useCallback(
+    async (record: EquipmentRecord) => {
+      if (!currentUser) return;
+      const result =
+        record.status === 'archived'
+          ? await mechanixService.restoreEquipment(currentUser, record.eqId)
+          : await mechanixService.archiveEquipment(currentUser, record.eqId);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      invalidateDemoData();
+      toast.success(
+        record.status === 'archived'
+          ? `הציוד ${record.eqId} שוחזר מהארכיון.`
+          : `הציוד ${record.eqId} הועבר לארכיון (ללא מחיקה לצמיתות).`,
+      );
+    },
+    [currentUser, invalidateDemoData],
+  );
+
+  // Location CRUD handlers
+  const openCreateLocation = () => {
+    setEditingLocation(null);
+    setLocBuilding('');
+    setLocDepartment('');
+    setLocFloor('');
+    setLocRoom('');
+    setLocDialogOpen(true);
+  };
+
+  const openEditLocation = (loc: ManagedLocationRecord) => {
+    setEditingLocation(loc);
+    setLocBuilding(loc.building);
+    setLocDepartment(loc.department);
+    setLocFloor(loc.floor ?? '');
+    setLocRoom(loc.room ?? '');
+    setLocDialogOpen(true);
+  };
+
+  const handleSaveLocation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    const payload = {
+      building: locBuilding,
+      department: locDepartment,
+      floor: locFloor,
+      room: locRoom,
+    };
+    const result = editingLocation
+      ? await mechanixService.updateLocation(currentUser, editingLocation.locationId, payload)
+      : await mechanixService.createLocation(currentUser, payload);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    invalidateDemoData();
+    setLocDialogOpen(false);
+    toast.success(editingLocation ? 'פרטי המיקום עודכנו.' : 'מיקום חדש נוסף בהצלחה.');
+  };
+
+  const handleToggleLocationArchive = async (loc: ManagedLocationRecord) => {
+    if (!currentUser) return;
+    const result = await mechanixService.setLocationArchived(
+      currentUser,
+      loc.locationId,
+      !loc.isArchived,
+    );
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    invalidateDemoData();
+    toast.success(loc.isArchived ? 'המיקום שוחזר מהארכיון.' : 'המיקום הועבר לארכיון.');
+  };
+
+  // Category CRUD handlers
+  const openCreateCategory = () => {
+    setEditingCategory(null);
+    setCatName('');
+    setCatDefaultFamily('');
+    setCatDialogOpen(true);
+  };
+
+  const openEditCategory = (cat: ManagedCategoryRecord) => {
+    setEditingCategory(cat);
+    setCatName(cat.name);
+    setCatDefaultFamily(cat.defaultFamily ?? '');
+    setCatDialogOpen(true);
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    const payload = {name: catName, defaultFamily: catDefaultFamily};
+    const result = editingCategory
+      ? await mechanixService.updateCategory(currentUser, editingCategory.categoryId, payload)
+      : await mechanixService.createCategory(currentUser, payload);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    invalidateDemoData();
+    setCatDialogOpen(false);
+    toast.success(editingCategory ? 'הקטגוריה עודכנה.' : 'קטגוריה חדשה נוספה בהצלחה.');
+  };
+
+  const handleToggleCategoryArchive = async (cat: ManagedCategoryRecord) => {
+    if (!currentUser) return;
+    const result = await mechanixService.setCategoryArchived(
+      currentUser,
+      cat.categoryId,
+      !cat.isArchived,
+    );
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    invalidateDemoData();
+    toast.success(cat.isArchived ? 'הקטגוריה שוחזרה מהארכיון.' : 'הקטגוריה הועברה לארכיון.');
+  };
 
   const columns = React.useMemo<DataTableColumnDef<EquipmentRecord, unknown>[]>(
     () => [
@@ -126,29 +374,31 @@ export function EquipmentPage() {
       {
         accessorKey: 'name',
         header: 'שם הציוד',
-        cell: ({row}) => (
-          <div className="min-w-0">
-            <div className="truncate font-medium text-foreground">{row.original.name}</div>
-            {row.original.scheduleSummary ? (
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                <FrequencyBadge frequency={row.original.scheduleSummary.frequency} />
-                {row.original.scheduleSummary.isExternalVendor ? <ExternalVendorBadge /> : null}
-              </div>
-            ) : row.original.isUnscheduled ? (
-              <span className="text-[length:var(--fs-badge)] text-muted-foreground">
-                ללא תזמון מתוכנן
-              </span>
-            ) : null}
-          </div>
-        ),
+        cell: ({row}) => {
+          const schedCount = scheduleCountByEq.get(row.original.eqId) ?? 0;
+          return (
+            <div className="min-w-0">
+              <div className="truncate font-medium text-foreground">{row.original.name}</div>
+              {row.original.scheduleSummary ? (
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <FrequencyBadge frequency={row.original.scheduleSummary.frequency} />
+                  {row.original.scheduleSummary.isExternalVendor ? <ExternalVendorBadge /> : null}
+                  {schedCount > 1 ? <Badge variant="info">{schedCount} תזמונים</Badge> : null}
+                </div>
+              ) : row.original.isUnscheduled ? (
+                <span className="text-[length:var(--fs-badge)] text-muted-foreground">
+                  ללא תזמון מתוכנן
+                </span>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'family',
         header: 'משפחה',
         meta: {className: 'hidden xl:table-cell'},
-        cell: ({row}) => (
-          <span className="text-foreground">{row.original.family}</span>
-        ),
+        cell: ({row}) => <span className="text-foreground">{row.original.family}</span>,
       },
       {
         id: 'location',
@@ -188,31 +438,53 @@ export function EquipmentPage() {
         header: 'פעולות',
         enableSorting: false,
         cell: ({row}) => (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={(e) => {
-              e.stopPropagation();
-              openDrawer(row.original);
-            }}
-            aria-label={`פרטים עבור ${row.original.name}`}
-          >
-            <Eye className="h-4 w-4" strokeWidth={1.75} />
-            <span>פרטים</span>
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                openDrawer(row.original);
+              }}
+              aria-label={`פרטים עבור ${row.original.name}`}
+            >
+              <Eye className="h-4 w-4" strokeWidth={1.75} />
+              <span>פרטים</span>
+            </Button>
+            {isAdmin ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openEditEquipment(row.original);
+                }}
+                aria-label={`עריכת ${row.original.name}`}
+              >
+                <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </Button>
+            ) : null}
+          </div>
         ),
       },
     ],
-    [openDrawer],
+    [openDrawer, openEditEquipment, isAdmin, scheduleCountByEq],
   );
 
   if (isError) {
-    return <PageContainer><ErrorState title="לא ניתן לטעון את קטלוג הציוד" onRetry={() => void refetch()} /></PageContainer>;
+    return (
+      <PageContainer>
+        <ErrorState title="לא ניתן לטעון את קטלוג הציוד" onRetry={() => void refetch()} />
+      </PageContainer>
+    );
   }
-  const showFiltered = activeTab === 'equipment' && hasActiveFilters;
+  const showFiltered = activeTab === 'equipment' && (hasActiveFilters || !showArchivedEquipment);
   const count = showFiltered ? filteredEquipment.length : equipment.length;
-  const total = showFiltered ? filteredEquipment.reduce((n, item) => n + item.quantity, 0) : units;
+  const total = showFiltered
+    ? filteredEquipment.reduce((n, item) => n + item.quantity, 0)
+    : units;
 
   return (
     <PageContainer maxWidth="full">
@@ -223,21 +495,42 @@ export function EquipmentPage() {
             {!isLoading && formatCounts(count, total)}
           </span>
         }
+        actions={
+          isAdmin ? (
+            <Button type="button" size="sm" onClick={openCreateEquipment}>
+              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              <span>הוספת ציוד</span>
+            </Button>
+          ) : undefined
+        }
       />
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(nextTab) => updateSearch({tab: nextTab})}
-      >
+      <Tabs value={activeTab} onValueChange={(nextTab) => updateSearch({tab: nextTab})}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="equipment">ציוד</TabsTrigger>
-            <TabsTrigger value="families">משפחות ציוד</TabsTrigger>
+            <TabsTrigger value="families">קטגוריות ומשפחות</TabsTrigger>
             <TabsTrigger value="locations">מחלקות ומיקומים</TabsTrigger>
           </TabsList>
 
           {activeTab === 'equipment' ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {archivedEquipmentCount > 0 ? (
+                <Button
+                  type="button"
+                  variant={showArchivedEquipment ? 'secondary' : 'ghost'}
+                  size="xs"
+                  onClick={() => setShowArchivedEquipment((prev) => !prev)}
+                >
+                  <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>
+                    {showArchivedEquipment
+                      ? `מציג ארכיון (${archivedEquipmentCount})`
+                      : `הצגת ארכיון (${archivedEquipmentCount})`}
+                  </span>
+                </Button>
+              ) : null}
+
               <span className="hidden text-[length:var(--fs-badge)] text-muted-foreground sm:inline">
                 צפיפות טבלה:
               </span>
@@ -245,7 +538,10 @@ export function EquipmentPage() {
                 value={preferences.density}
                 onValueChange={(val) => updatePreferences({density: val as InterfaceDensity})}
               >
-                <SelectTrigger className="w-[120px] min-h-[var(--control-h-sm)]" aria-label="צפיפות טבלה">
+                <SelectTrigger
+                  className="min-h-[var(--control-h-sm)] w-[120px]"
+                  aria-label="צפיפות טבלה"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -271,7 +567,7 @@ export function EquipmentPage() {
                   <Input
                     value={query}
                     onChange={(e) => updateSearch({q: e.target.value})}
-                    placeholder="חיפוש לפי שם, קוד או סידורי..."
+                    placeholder="חיפוש לפי שם, קוד, QR או סידורי..."
                     className="ps-9"
                     aria-label="סינון רשימת ציוד"
                   />
@@ -294,15 +590,18 @@ export function EquipmentPage() {
                   </SelectContent>
                 </Select>
 
-                <Select value={familyFilter} onValueChange={family => updateSearch({family})}>
+                <Select value={familyFilter} onValueChange={(family) => updateSearch({family})}>
                   <SelectTrigger className="w-full sm:w-[165px]" aria-label="סינון לפי משפחה">
                     <SelectValue placeholder="משפחה" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ALL_VALUE}>כל המשפחות</SelectItem>
-                    {families.map(f => (
+                    {families.map((f) => (
                       <SelectItem key={f.filterKey} value={f.filterKey}>
-                        {f.name}{families.some(other => other.name === f.name && other.category !== f.category) ? ' · ' + f.category : ''}
+                        {f.name}
+                        {families.some((other) => other.name === f.name && other.category !== f.category)
+                          ? ' · ' + f.category
+                          : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -317,10 +616,12 @@ export function EquipmentPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ALL_VALUE}>כל המחלקות</SelectItem>
-                    {departments.some(d => d.department === locationFilter) && (
-                      <SelectItem value={locationFilter}>{locationFilter} · כל המבנים</SelectItem>
+                    {departments.some((d) => d.department === locationFilter) && (
+                      <SelectItem value={locationFilter}>
+                        {locationFilter} · כל המבנים
+                      </SelectItem>
                     )}
-                    {departments.map(loc => (
+                    {departments.map((loc) => (
                       <SelectItem key={loc.filterKey} value={loc.filterKey}>
                         {[loc.department, loc.building, loc.floor].filter(Boolean).join(' · ')}
                       </SelectItem>
@@ -382,7 +683,7 @@ export function EquipmentPage() {
                 <button
                   type="button"
                   onClick={() => openDrawer(item)}
-                  className="mech-card w-full space-y-2.5 p-4 text-start transition-colors hover:border-input active:bg-secondary/40 cursor-pointer"
+                  className="mech-card w-full cursor-pointer space-y-2.5 p-4 text-start transition-colors hover:border-input active:bg-secondary/40"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -416,69 +717,221 @@ export function EquipmentPage() {
           )}
         </TabsContent>
 
-        {/* Tab 2: Equipment Families */}
-        <TabsContent value="families">
-          <div className="grid grid-cols-1 gap-[var(--card-gap)] sm:grid-cols-2 lg:grid-cols-3">
-            {families.map((fam) => (
-              <Card key={fam.filterKey}>
-                <CardContent className="flex items-start justify-between gap-3 p-[var(--card-padding)]">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Layers className="h-4 w-4 text-[var(--interactive-fg)]" strokeWidth={1.75} />
-                      <h3 className="mech-card-title text-foreground">{fam.name}</h3>
+        {/* Tab 2: Categories & Equipment Families */}
+        <TabsContent value="families" className="space-y-6">
+          <PageSection
+            title={`קטגוריות ציוד מנוהלות (${managedCategories.length})`}
+            description={
+              isAdmin
+                ? 'ניהול קטגוריות הציוד במערכת (הוספה, עריכה, ארכוב ושחזור — ללא מחיקה לצמיתות).'
+                : 'צפייה בקטגוריות הציוד המוגדרות במערכת (עריכה מורשית למנהל מערכת בלבד).'
+            }
+            actions={
+              isAdmin ? (
+                <Button type="button" size="sm" variant="secondary" onClick={openCreateCategory}>
+                  <Plus className="h-4 w-4" strokeWidth={1.75} />
+                  <span>הוספת קטגוריה</span>
+                </Button>
+              ) : undefined
+            }
+          >
+            <div className="grid grid-cols-1 gap-[var(--card-gap)] sm:grid-cols-2 lg:grid-cols-3">
+              {managedCategories.map((cat) => {
+                const matchingEq = equipment.filter((e) => e.category === cat.name);
+                const totalUnits = matchingEq.reduce((sum, e) => sum + e.quantity, 0);
+                return (
+                  <Card key={cat.categoryId} className={cat.isArchived ? 'opacity-70' : undefined}>
+                    <CardContent className="flex items-start justify-between gap-3 p-[var(--card-padding)]">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <FolderKanban
+                            className="h-4 w-4 shrink-0 text-[var(--interactive-fg)]"
+                            strokeWidth={1.75}
+                          />
+                          <h3 className="mech-card-title text-foreground">{cat.name}</h3>
+                          {cat.isArchived ? <Badge variant="neutral">בארכיון</Badge> : null}
+                        </div>
+                        {cat.defaultFamily ? (
+                          <p className="mech-secondary text-muted-foreground">
+                            משפחת ברירת מחדל: {cat.defaultFamily}
+                          </p>
+                        ) : null}
+                        <div className="pt-1 text-[length:var(--fs-badge)] text-muted-foreground">
+                          {formatCounts(matchingEq.length, totalUnits)}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => updateSearch({category: cat.name}, true)}
+                        >
+                          סינון
+                        </Button>
+                        {isAdmin ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              aria-label={`עריכת קטגוריה ${cat.name}`}
+                              onClick={() => openEditCategory(cat)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              aria-label={
+                                cat.isArchived
+                                  ? `שחזור קטגוריה ${cat.name}`
+                                  : `ארכוב קטגוריה ${cat.name}`
+                              }
+                              onClick={() => handleToggleCategoryArchive(cat)}
+                            >
+                              {cat.isArchived ? (
+                                <ArchiveRestore className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              ) : (
+                                <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              )}
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </PageSection>
+
+          <PageSection title={`משפחות ציוד (${families.length})`}>
+            <div className="grid grid-cols-1 gap-[var(--card-gap)] sm:grid-cols-2 lg:grid-cols-3">
+              {families.map((fam) => (
+                <Card key={fam.filterKey}>
+                  <CardContent className="flex items-start justify-between gap-3 p-[var(--card-padding)]">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Layers className="h-4 w-4 text-[var(--interactive-fg)]" strokeWidth={1.75} />
+                        <h3 className="mech-card-title text-foreground">{fam.name}</h3>
+                      </div>
+                      <p className="mech-secondary text-muted-foreground">{fam.category}</p>
+                      <div className="pt-1 text-[length:var(--fs-badge)] text-muted-foreground">
+                        {formatCounts(fam.equipmentCount, fam.totalUnits)}
+                      </div>
                     </div>
-                    <p className="mech-secondary text-muted-foreground">{fam.category}</p>
-                    <div className="pt-1 text-[length:var(--fs-badge)] text-muted-foreground">
-                      {formatCounts(fam.equipmentCount, fam.totalUnits)}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    aria-label={`סינון לפי משפחת ${fam.name}`}
-                    onClick={() => updateSearch({family: fam.filterKey}, true)}
-                  >
-                    סינון
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="xs"
+                      aria-label={`סינון לפי משפחת ${fam.name}`}
+                      onClick={() => updateSearch({family: fam.filterKey}, true)}
+                    >
+                      סינון
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </PageSection>
         </TabsContent>
 
         {/* Tab 3: Departments & Locations */}
-        <TabsContent value="locations">
-          <div className="grid grid-cols-1 gap-[var(--card-gap)] sm:grid-cols-2 lg:grid-cols-3">
-            {departments.map((dept) => (
-              <Card key={dept.filterKey}>
-                <CardContent className="flex items-start justify-between gap-3 p-[var(--card-padding)]">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="h-4 w-4 text-[var(--interactive-fg)]" strokeWidth={1.75} />
-                      <h3 className="mech-card-title text-foreground">{dept.department}</h3>
-                    </div>
-                    <p className="mech-secondary text-muted-foreground">
-                      {dept.building}
-                      {dept.floor ? ` · ${dept.floor}` : ''}
-                    </p>
-                    <div className="pt-1 text-[length:var(--fs-badge)] text-muted-foreground">
-                      {formatCounts(dept.equipmentCount, dept.totalUnits)}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    aria-label={`הצגה של ${dept.department} · ${dept.building} ${dept.floor ?? ''}`}
-                    onClick={() => updateSearch({location: dept.filterKey}, true)}
-                  >
-                    הצגה
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+        <TabsContent value="locations" className="space-y-4">
+          <PageSection
+            title={`מחלקות ומיקומים מנוהלים (${managedLocations.length})`}
+            description={
+              isAdmin
+                ? 'ניהול מבנים, קומות, מחלקות וחדרים. שינוי שם מיקום מעדכן את קישורי הציוד והתזמונים.'
+                : 'צפייה במחלקות ובמיקומים (ניהול מיקומים מורשה למנהל מערכת בלבד).'
+            }
+            actions={
+              isAdmin ? (
+                <Button type="button" size="sm" variant="secondary" onClick={openCreateLocation}>
+                  <Plus className="h-4 w-4" strokeWidth={1.75} />
+                  <span>הוספת מחלקה / מיקום</span>
+                </Button>
+              ) : undefined
+            }
+          >
+            <div className="grid grid-cols-1 gap-[var(--card-gap)] sm:grid-cols-2 lg:grid-cols-3">
+              {managedLocations.map((loc) => {
+                const linkedEq = equipment.filter(
+                  (e) =>
+                    e.location.building === loc.building &&
+                    e.location.department === loc.department &&
+                    (e.location.floor ?? '') === (loc.floor ?? '') &&
+                    (e.location.room ?? '') === (loc.room ?? ''),
+                );
+                const totalUnits = linkedEq.reduce((sum, e) => sum + e.quantity, 0);
+                return (
+                  <Card key={loc.locationId} className={loc.isArchived ? 'opacity-70' : undefined}>
+                    <CardContent className="flex items-start justify-between gap-3 p-[var(--card-padding)]">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Building2
+                            className="h-4 w-4 shrink-0 text-[var(--interactive-fg)]"
+                            strokeWidth={1.75}
+                          />
+                          <h3 className="mech-card-title text-foreground">{loc.department}</h3>
+                          {loc.isArchived ? <Badge variant="neutral">בארכיון</Badge> : null}
+                        </div>
+                        <p className="mech-secondary text-muted-foreground">
+                          {[loc.building, loc.floor, loc.room].filter(Boolean).join(' · ')}
+                        </p>
+                        <div className="pt-1 text-[length:var(--fs-badge)] text-muted-foreground">
+                          {formatCounts(linkedEq.length, totalUnits)}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          aria-label={`הצגה של ${loc.department} · ${loc.building} ${loc.floor ?? ''}`}
+                          onClick={() => updateSearch({location: locationKey({location: loc})}, true)}
+                        >
+                          הצגה
+                        </Button>
+                        {isAdmin ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              aria-label={`עריכת מיקום ${loc.department}`}
+                              onClick={() => openEditLocation(loc)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              aria-label={
+                                loc.isArchived
+                                  ? `שחזור מיקום ${loc.department}`
+                                  : `ארכוב מיקום ${loc.department}`
+                              }
+                              onClick={() => handleToggleLocationArchive(loc)}
+                            >
+                              {loc.isArchived ? (
+                                <ArchiveRestore className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              ) : (
+                                <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              )}
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </PageSection>
         </TabsContent>
       </Tabs>
 
@@ -486,8 +939,119 @@ export function EquipmentPage() {
         equipment={selectedEquipment}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
+        canManageBaseData={isAdmin}
+        onEdit={(eq) => {
+          setDrawerOpen(false);
+          openEditEquipment(eq);
+        }}
+        onToggleArchive={handleToggleEquipmentArchive}
         returnSearch={returnSearch}
       />
+
+      {currentUser && isAdmin ? (
+        <>
+          <EquipmentFormDialog
+            open={eqDialogOpen}
+            onOpenChange={setEqDialogOpen}
+            mode={eqDialogMode}
+            initialEquipment={editingEquipment}
+            actor={currentUser}
+            categories={managedCategories}
+            locations={managedLocations}
+            onSaved={() => invalidateDemoData()}
+          />
+
+          <DialogLayout
+            open={locDialogOpen}
+            onOpenChange={setLocDialogOpen}
+            title={editingLocation ? 'עריכת מחלקה ומיקום' : 'הוספת מחלקה ומיקום'}
+            description="שיוך מיקומים מדויק לציוד וללוח התחזוקה (ללא מחיקה לצמיתות)."
+            footer={
+              <>
+                <Button type="button" variant="secondary" onClick={() => setLocDialogOpen(false)}>
+                  ביטול
+                </Button>
+                <Button type="submit" form="location-crud-form">
+                  {editingLocation ? 'שמירת שינויים' : 'הוספת מיקום'}
+                </Button>
+              </>
+            }
+          >
+            <form id="location-crud-form" onSubmit={handleSaveLocation} className="space-y-3.5">
+              <FormField label="מחלקה" htmlFor="loc-department" required>
+                <Input
+                  id="loc-department"
+                  value={locDepartment}
+                  onChange={(e) => setLocDepartment(e.target.value)}
+                  placeholder="לדוגמה: אספקה סטרילית"
+                />
+              </FormField>
+              <FormField label="מבנה" htmlFor="loc-building" required>
+                <Input
+                  id="loc-building"
+                  value={locBuilding}
+                  onChange={(e) => setLocBuilding(e.target.value)}
+                  placeholder="לדוגמה: מבנה כירורגי"
+                />
+              </FormField>
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <FormField label="קומה" htmlFor="loc-floor">
+                  <Input
+                    id="loc-floor"
+                    value={locFloor}
+                    onChange={(e) => setLocFloor(e.target.value)}
+                    placeholder="אופציונלי"
+                  />
+                </FormField>
+                <FormField label="חדר / אזור" htmlFor="loc-room">
+                  <Input
+                    id="loc-room"
+                    value={locRoom}
+                    onChange={(e) => setLocRoom(e.target.value)}
+                    placeholder="אופציונלי"
+                  />
+                </FormField>
+              </div>
+            </form>
+          </DialogLayout>
+
+          <DialogLayout
+            open={catDialogOpen}
+            onOpenChange={setCatDialogOpen}
+            title={editingCategory ? 'עריכת קטגוריית ציוד' : 'הוספת קטגוריית ציוד'}
+            description="קטגוריות מנוהלות לסיווג וסינון אחיד בקטלוג הציוד."
+            footer={
+              <>
+                <Button type="button" variant="secondary" onClick={() => setCatDialogOpen(false)}>
+                  ביטול
+                </Button>
+                <Button type="submit" form="category-crud-form">
+                  {editingCategory ? 'שמירת שינויים' : 'הוספת קטגוריה'}
+                </Button>
+              </>
+            }
+          >
+            <form id="category-crud-form" onSubmit={handleSaveCategory} className="space-y-3.5">
+              <FormField label="שם קטגוריה" htmlFor="cat-name" required>
+                <Input
+                  id="cat-name"
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  placeholder="לדוגמה: מערכות אוויר ומים"
+                />
+              </FormField>
+              <FormField label="משפחת ברירת מחדל (אופציונלי)" htmlFor="cat-default-family">
+                <Input
+                  id="cat-default-family"
+                  value={catDefaultFamily}
+                  onChange={(e) => setCatDefaultFamily(e.target.value)}
+                  placeholder="לדוגמה: אוויר דחוס"
+                />
+              </FormField>
+            </form>
+          </DialogLayout>
+        </>
+      ) : null}
     </PageContainer>
   );
 }

@@ -1,17 +1,18 @@
 import * as React from 'react';
 import {useNavigate} from '@tanstack/react-router';
-import {BookOpen, Cpu, Search, Users, X} from 'lucide-react';
+import {BookOpen, Cpu, FileText, Search, Users, X} from 'lucide-react';
 import {cn} from '@/lib/utils';
 import {useGlobalSearch} from '@/hooks/useDemoData';
 import {EquipmentStatusBadge, TechCode} from '@/components/common/StatusIndicators';
 
 interface FlatSearchOption {
   readonly id: string;
-  readonly group: 'equipment' | 'knowledge' | 'contacts';
+  readonly group: 'equipment' | 'knowledge' | 'documents' | 'contacts';
   readonly label: string;
   readonly sublabel?: string;
   readonly code?: string;
   readonly to: string;
+  readonly search?: Record<string, string>;
 }
 
 export function GlobalSearch({
@@ -74,13 +75,26 @@ export function GlobalSearch({
       });
     }
     for (const doc of data.knowledge) {
+      const partsDisplay = doc.parts ?? doc.partsNote;
       options.push({
         id: `doc-${doc.docId}`,
         group: 'knowledge',
         label: doc.title,
-        sublabel: doc.partsNote ? `חלקים: ${doc.partsNote}` : doc.relatedModel,
-        code: doc.code,
+        sublabel: partsDisplay ? `חלקים: ${partsDisplay}` : doc.relatedModel,
+        code: doc.errorCode ? `${doc.code} · ${doc.errorCode}` : doc.code,
         to: '/knowledge',
+        search: {docId: doc.docId},
+      });
+    }
+    for (const doc of data.documents ?? []) {
+      options.push({
+        id: `tdoc-${doc.docId}`,
+        group: 'documents',
+        label: doc.title,
+        sublabel: doc.supplierName ?? doc.referenceCode ?? doc.version,
+        code: doc.referenceCode ?? doc.docId,
+        to: '/documents',
+        search: {docId: doc.docId},
       });
     }
     for (const c of data.contacts) {
@@ -90,6 +104,10 @@ export function GlobalSearch({
         label: c.name,
         sublabel: `${c.departmentOrVendor} · ${c.phone}`,
         to: '/contacts',
+        search: {
+          contactId: c.contactId,
+          tab: c.kind === 'department' ? 'departments' : 'vendors',
+        },
       });
     }
     return options;
@@ -106,7 +124,7 @@ export function GlobalSearch({
     setIsOpen(false);
     setQuery('');
     setActiveIndex(-1);
-    void navigate({to: option.to});
+    void navigate({to: option.to, search: option.search});
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -139,8 +157,9 @@ export function GlobalSearch({
 
   const equipmentCount = data?.equipment.length ?? 0;
   const knowledgeCount = data?.knowledge.length ?? 0;
+  const documentsCount = data?.documents?.length ?? 0;
   const contactsCount = data?.contacts.length ?? 0;
-  const totalCount = equipmentCount + knowledgeCount + contactsCount;
+  const totalCount = equipmentCount + knowledgeCount + documentsCount + contactsCount;
 
   const activeOptionId =
     showPanel && activeIndex >= 0 && activeIndex < flatOptions.length
@@ -317,12 +336,74 @@ export function GlobalSearch({
                             <div className="truncate text-[length:var(--fs-table)] font-medium text-foreground">
                               {doc.title}
                             </div>
-                            <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
+                            <div className="flex flex-wrap items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
                               <TechCode>{doc.code}</TechCode>
-                              {doc.partsNote ? (
+                              {doc.errorCode ? (
                                 <>
                                   <span aria-hidden="true">·</span>
-                                  <span className="truncate">חלקים: {doc.partsNote}</span>
+                                  <TechCode>{doc.errorCode}</TechCode>
+                                </>
+                              ) : null}
+                              {(doc.parts ?? doc.partsNote) ? (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="truncate">
+                                    חלקים: {doc.parts ?? doc.partsNote}
+                                  </span>
+                                </>
+                              ) : null}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {documentsCount > 0 ? (
+                <div className="py-1 first:pt-0 last:pb-0">
+                  <div className="px-2.5 py-1 text-[length:var(--fs-badge)] font-semibold text-muted-foreground">
+                    מסמכים טכניים ({documentsCount})
+                  </div>
+                  <div className="space-y-0.5">
+                    {data?.documents?.map((doc) => {
+                      const idx = flatOptions.findIndex((o) => o.id === `tdoc-${doc.docId}`);
+                      const isActive = idx === activeIndex;
+                      return (
+                        <button
+                          key={doc.docId}
+                          id={`global-search-opt-tdoc-${doc.docId}`}
+                          type="button"
+                          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG search option with icon and BiDi code.
+                          role="option"
+                          aria-selected={isActive}
+                          onClick={() => handleSelectOption(flatOptions[idx])}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-[var(--radius-nav)] px-2.5 py-2 text-start transition-colors cursor-pointer',
+                            isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-secondary/75',
+                          )}
+                        >
+                          <FileText
+                            className={cn(
+                              'h-4 w-4 shrink-0',
+                              isActive ? 'text-accent-foreground' : 'text-muted-foreground',
+                            )}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[length:var(--fs-table)] font-medium text-foreground">
+                              {doc.title}
+                            </div>
+                            <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
+                              <TechCode>{doc.referenceCode ?? doc.docId}</TechCode>
+                              <span aria-hidden="true">·</span>
+                              <span>מהדורה {doc.version}</span>
+                              {doc.supplierName ? (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="truncate">{doc.supplierName}</span>
                                 </>
                               ) : null}
                             </div>

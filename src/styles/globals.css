@@ -279,6 +279,15 @@
     margin: 12mm;
   }
 
+  @page landscape-board {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  .print-landscape {
+    page: landscape-board;
+  }
+
   html,
   body {
     background: #FFFFFF;
@@ -292,6 +301,42 @@
   .mech-card {
     background: #FFFFFF;
     box-shadow: none;
-    border: 1px solid #CBD5E1;
+    border: 1px solid #475569;
+  }
+
+  .print-bw-report,
+  .print-bw-report * {
+    color: #000000;
+    background-color: #FFFFFF;
+    border-color: #475569;
+    box-shadow: none;
+  }
+
+  .print-bw-report table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .print-bw-report thead {
+    display: table-header-group;
+  }
+
+  .print-bw-report tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-qr-label {
+    max-width: 95mm;
+    margin: 0 auto;
+    border: 2px solid #000000;
+    background: #FFFFFF;
+    color: #000000;
+    break-inside: avoid;
   }
 }

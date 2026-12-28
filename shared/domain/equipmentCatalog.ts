@@ -5,8 +5,11 @@ import type {
 const normalize = (s: string) => s.trim().normalize('NFC').toLowerCase();
 const key = (...parts: string[]) => parts.map(encodeURIComponent).join(':');
 export const familyKey = (e: EquipmentRecord) => key(e.category, e.family);
-export const locationKey = ({location: l}: EquipmentRecord) =>
-  key(l.building, l.department, l.floor ?? '');
+export const locationKey = ({
+  location: l,
+}: {
+  location: Pick<EquipmentRecord['location'], 'building' | 'department' | 'floor'>;
+}) => key(l.building, l.department, l.floor ?? '');
 
 export function matchesEquipment(e: EquipmentRecord, query: string) {
   const fields = [e.eqId, e.name, e.category, e.family, e.serialNumber, e.model, e.manufacturer,
@@ -21,7 +24,7 @@ export function lookupCode(rows: readonly EquipmentRecord[], input: string) {
   const exact = rows.filter(e => [e.eqId, e.qrCode, e.serialNumber, e.assetNumber]
     .some(value => value && normalize(value) === code));
   return exact.length ? exact : rows.filter(e =>
-    [e.eqId, e.qrCode].some(value => value && normalize(value).includes(code)));
+    [e.eqId, e.qrCode, e.serialNumber, e.assetNumber].some(value => value && normalize(value).includes(code)));
 }
 
 export function catalogSummary(rows: readonly EquipmentRecord[]) {

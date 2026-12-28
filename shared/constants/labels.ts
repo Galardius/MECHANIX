@@ -55,3 +55,83 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   technician: 'טכנאי',
   viewer: 'צופה',
 };
+
+export const SCHEDULING_POLICY_LABELS = {
+  fixed_calendar: 'לוח שנה קבוע',
+  floating: 'צף (לפי ביצוע)',
+} as const;
+
+export const CERTIFICATE_STATUS_LABELS = {
+  verified: 'מאומת ותקף',
+  pending_verification: 'ממתין לאימות',
+  expiring_soon: 'פוקע בקרוב',
+  expired: 'פג תוקף',
+} as const;
+
+export const KNOWLEDGE_KIND_LABELS = {
+  fault: 'ספר תקלות',
+  guide: 'מדריך ונוהל',
+} as const;
+
+export const SEVERITY_LABELS = {
+  high: 'גבוהה',
+  medium: 'בינונית',
+  low: 'נמוכה',
+} as const;
+
+export const HEBREW_MONTH_NAMES = [
+  'ינואר',
+  'פברואר',
+  'מרץ',
+  'אפריל',
+  'מאי',
+  'יוני',
+  'יולי',
+  'אוגוסט',
+  'ספטמבר',
+  'אוקטובר',
+  'נובמבר',
+  'דצמבר',
+] as const;
+
+export const HEBREW_WEEKDAY_SHORT = [
+  'א׳',
+  'ב׳',
+  'ג׳',
+  'ד׳',
+  'ה׳',
+  'ו׳',
+  'ש׳',
+] as const;
+
+export const CONTACT_KIND_LABELS = {
+  department: 'מחלקה פנימית',
+  service_provider: 'ספק שירות',
+  vendor: 'ספק חוץ',
+} as const;
+
+export const INSPECTION_ITEM_LABELS = {
+  pass: 'תקין',
+  fail: 'ליקוי',
+  na: 'לא רלוונטי',
+  '': 'לא מולא',
+} as const;
+
+export const DOCUMENT_CATEGORY_LABELS = {
+  manual: 'ספר יצרן והפעלה',
+  schematic: 'שרטוט טכני וחשמל',
+  safety_procedure: 'נוהל בטיחות',
+  calibration_cert: 'תעודת כיול ובדיקה',
+  service_report: 'דוח שירות ספק',
+  warranty: 'תעודת אחריות והסכם',
+  other: 'מסמך טכני אחר',
+} as const;
+
+export const IMPORT_ENTITY_LABELS = {
+  equipment: 'ציוד ומכונות',
+  departments: 'מחלקות',
+  locations: 'מיקומים ומבנים',
+  categories: 'קטגוריות ציוד',
+  maintenance_schedules: 'תזמוני תחזוקה מונעת',
+  contacts: 'אנשי קשר וספקים',
+} as const;

@@ -1,4 +1,12 @@
-import {addMonths, differenceInCalendarDays, format, isValid, parseISO} from 'date-fns';
+import {
+  addMonths,
+  differenceInCalendarDays,
+  format,
+  getDay,
+  getDaysInMonth,
+  isValid,
+  parseISO,
+} from 'date-fns';
 
 export const APP_TIMEZONE = 'Asia/Jerusalem';
 
@@ -37,6 +45,27 @@ export function getTodayIso(): string {
 
 export function getCurrentYear(): number {
   return Number(getTodayIso().slice(0, 4));
+}
+
+export function getCurrentMonthIndex(): number {
+  return Number(getTodayIso().slice(5, 7)) - 1;
+}
+
+export function buildIsoDate(year: number, monthIndex: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function getDaysInMonthIso(year: number, monthIndex: number): number {
+  const first = parseISO(buildIsoDate(year, monthIndex, 1));
+  return isValid(first) ? getDaysInMonth(first) : 30;
+}
+
+/**
+ * Returns 0 = Sunday .. 6 = Saturday for a valid YYYY-MM-DD date string.
+ */
+export function getWeekdayIndexIso(iso: string): number {
+  const parsed = parseISO(iso);
+  return isValid(parsed) ? getDay(parsed) : 0;
 }
 
 export function isValidIsoDate(iso: string): boolean {

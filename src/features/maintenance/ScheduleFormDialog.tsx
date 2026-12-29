@@ -4,6 +4,7 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {toast} from 'sonner';
 import {FREQUENCY_LABELS, SCHEDULING_POLICY_LABELS} from '@shared/constants/labels';
 import {getTodayIso} from '@shared/domain/clock';
+import {getSchedulingBlockReason} from '@shared/domain/israelCalendar';
 import {
   maintenanceScheduleFormSchema,
   type MaintenanceScheduleFormValues,
@@ -38,6 +39,7 @@ export interface ScheduleFormDialogProps {
   readonly mode: 'create' | 'edit';
   readonly initialSchedule?: MaintenanceScheduleRecord | null;
   readonly defaultEqId?: string;
+  readonly defaultDateIso?: string;
   readonly actor: DemoUser;
   readonly equipmentList: readonly EquipmentRecord[];
   readonly onSaved: (record: MaintenanceScheduleRecord) => void;
@@ -46,8 +48,9 @@ export interface ScheduleFormDialogProps {
 function buildDefaults(
   schedule?: MaintenanceScheduleRecord | null,
   defaultEqId?: string,
+  defaultDateIso?: string,
 ): MaintenanceScheduleFormValues {
-  const today = getTodayIso();
+  const initialDate = defaultDateIso ?? getTodayIso();
   if (!schedule) {
     return {
       eqId: defaultEqId ?? '',
@@ -55,8 +58,8 @@ function buildDefaults(
       frequency: 'quarterly',
       policy: 'fixed_calendar',
       isExternalVendor: false,
-      anchorIso: today,
-      nextDueIso: today,
+      anchorIso: initialDate,
+      nextDueIso: initialDate,
       templateNote: '',
     };
   }
@@ -96,10 +99,11 @@ export function ScheduleFormDialog(props: ScheduleFormDialogProps) {
     >
       {open ? (
         <ScheduleFormBody
-          key={`${mode}-${initialSchedule?.schedId ?? props.defaultEqId ?? 'new'}`}
+          key={`${mode}-${initialSchedule?.schedId ?? props.defaultEqId ?? 'new'}-${props.defaultDateIso ?? 'today'}`}
           mode={mode}
           initialSchedule={initialSchedule}
           defaultEqId={props.defaultEqId}
+          defaultDateIso={props.defaultDateIso}
           actor={props.actor}
           equipmentList={props.equipmentList}
           onSaved={props.onSaved}
@@ -114,6 +118,7 @@ interface ScheduleFormBodyProps {
   readonly mode: 'create' | 'edit';
   readonly initialSchedule?: MaintenanceScheduleRecord | null;
   readonly defaultEqId?: string;
+  readonly defaultDateIso?: string;
   readonly actor: DemoUser;
   readonly equipmentList: readonly EquipmentRecord[];
   readonly onSaved: (record: MaintenanceScheduleRecord) => void;
@@ -124,6 +129,7 @@ function ScheduleFormBody({
   mode,
   initialSchedule,
   defaultEqId,
+  defaultDateIso,
   actor,
   equipmentList,
   onSaved,
@@ -148,7 +154,7 @@ function ScheduleFormBody({
 
   const form = useForm<MaintenanceScheduleFormValues>({
     resolver: zodResolver(maintenanceScheduleFormSchema),
-    defaultValues: buildDefaults(initialSchedule, defaultEqId),
+    defaultValues: buildDefaults(initialSchedule, defaultEqId, defaultDateIso),
   });
 
   const handleSubmit = form.handleSubmit(async (values) => {
@@ -306,6 +312,17 @@ function ScheduleFormBody({
             />
           </FormField>
         </div>
+
+        {(() => {
+          const watchedDue = form.watch('nextDueIso');
+          const blockReason = watchedDue ? getSchedulingBlockReason(watchedDue) : null;
+          if (!blockReason) return null;
+          return (
+            <Alert variant="warning" title={`שים לב: התאריך חל ב${blockReason}`}>
+              מומלץ לבחור יום עבודה רגיל (א׳–ה׳) כדי למנוע התנגשות עם חג, צום או סוף שבוע.
+            </Alert>
+          );
+        })()}
 
         <div className="flex items-center justify-between gap-3 rounded-[var(--radius-dropdown)] border border-border bg-secondary/30 px-3.5 py-2.5">
           <div className="space-y-0.5">

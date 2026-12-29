@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "electrocore",
+  "name": "mechanix",
   "compatibility_date": "2026-12-08",
   "observability": {
     "enabled": true
@@ -8,7 +8,20 @@
   "assets": {
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "single-page-application",
-    "directory": "./dist"
+    "directory": "./dist",
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
-  "previews": {}
+  "previews": {},
+  "main": "server/index.ts",
+  "keep_vars": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mechanix-pilot",
+      "database_id": "4ebede2b-9b2a-4af8-a06c-7fb0fdc040e0",
+      "migrations_dir": "./drizzle"
+    }
+  ]
 }

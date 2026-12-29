@@ -1,12 +1,15 @@
 import {catalogSummary, lookupCode, matchesEquipment} from '@shared/domain/equipmentCatalog';
 import {equipmentCatalogSchema} from '@shared/schemas/equipment';
 import {diffDaysIso, getTodayIso} from '@shared/domain/clock';
+import {evaluateVendorCertificate} from '@shared/domain/vendorCertificates';
 import type {
   ContactPreview,
   CorrectiveActionRecord,
   CorrectiveActionStatus,
+  DashboardSummary,
   DemoUser,
   DepartmentLocationSummary,
+  EquipmentDetailSummary,
   EquipmentFamilySummary,
   EquipmentRecord,
   GlobalSearchResultGroup,
@@ -69,6 +72,37 @@ function matchesTaskRange(dueIso: string, range: TaskTimeRange, todayIso: string
 }
 
 export class DemoMechanixService implements MechanixDataService {
+  async getDashboardSummary(): Promise<DashboardSummary> {
+    const [todayTasks, weekTasks, monthTasks, equipment, upcoming, alerts, certData, signed] =
+      await Promise.all([
+        this.getTasksByRange('today'),
+        this.getTasksByRange('week'),
+        this.getTasksByRange('month'),
+        this.getEquipmentList(),
+        this.getUpcomingInspections(),
+        this.getOperationalAlerts(),
+        this.getVendorCertificates({includeArchived: false}),
+        this.getSignedInspections(),
+      ]);
+    const activeEquipment = equipment.filter((e) => e.status !== 'archived');
+    const activeUnitsTotal = activeEquipment.reduce((sum, item) => sum + item.quantity, 0);
+    const certAttentionCount = certData.items.filter(
+      (cert) => evaluateVendorCertificate(cert, certData.alertWindowDays).requiresAttention,
+    ).length;
+
+    return {
+      todayTasksCount: todayTasks.length,
+      weekTasksCount: weekTasks.length,
+      monthTasksCount: monthTasks.length,
+      activeEquipmentCount: activeEquipment.length,
+      activeUnitsTotal,
+      signedInspectionsCount: signed.length,
+      certAttentionCount,
+      upcomingInspections: upcoming,
+      operationalAlerts: alerts,
+    };
+  }
+
   async getDemoUsers(): Promise<readonly DemoUser[]> {
     return DEMO_USERS;
   }
@@ -84,6 +118,37 @@ export class DemoMechanixService implements MechanixDataService {
   async getEquipmentById(eqId: string): Promise<EquipmentRecord | null> {
     const all = await this.getEquipmentList();
     return all.find((item) => item.eqId === eqId) ?? null;
+  }
+
+  async getEquipmentDetailSummary(eqId: string): Promise<EquipmentDetailSummary | null> {
+    const eq = await this.getEquipmentById(eqId);
+    if (!eq) return null;
+    const [schedules, signedInspections, correctiveActions, rtsLog, knowledgeEntries, contacts] =
+      await Promise.all([
+        this.getMaintenanceSchedules({includeArchived: false}),
+        this.getSignedInspections(),
+        this.getCorrectiveActions(),
+        this.getReturnToServiceLog(),
+        this.getKnowledgeEntries({includeArchived: false}),
+        this.getContactsPreview({includeArchived: false}),
+      ]);
+    return {
+      equipment: eq,
+      schedules: schedules.filter((s) => s.eqId === eq.eqId),
+      signedInspections: signedInspections.filter((i) => i.eqId === eq.eqId),
+      correctiveActions: correctiveActions.filter((a) => a.eqId === eq.eqId),
+      returnToServiceLog: rtsLog.filter((r) => r.eqId === eq.eqId),
+      knowledgeEntries: knowledgeEntries.filter(
+        (k) =>
+          k.linkedEquipmentIds?.includes(eq.eqId) ||
+          (k.equipmentFamily && k.equipmentFamily === eq.family),
+      ),
+      contacts: contacts.filter(
+        (c) =>
+          c.linkedEquipmentIds?.includes(eq.eqId) ||
+          c.departmentOrVendor === eq.location.department,
+      ),
+    };
   }
 
   async getEquipmentFamilies(): Promise<readonly EquipmentFamilySummary[]> {

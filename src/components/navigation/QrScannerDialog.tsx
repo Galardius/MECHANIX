@@ -1,16 +1,27 @@
 import * as React from 'react';
 import {useNavigate} from '@tanstack/react-router';
-import {Camera, CameraOff, Cpu, QrCode, RefreshCw, Search} from 'lucide-react';
+import {
+  Camera,
+  CameraOff,
+  Cpu,
+  Flashlight,
+  FlashlightOff,
+  QrCode,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
 import {extractEquipmentCodeFromScan} from '@shared/domain/qrPayload';
 import type {EquipmentRecord} from '@shared/types/domain';
-import {getMechanixDataService} from '@/services/providerFactory';
+import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
 import {
   createQrFrameDecoder,
   isCameraApiSupported,
   listVideoInputDevices,
   mapCameraErrorToHebrew,
   openQrCameraStream,
+  setStreamTorch,
   stopMediaStream,
+  supportsStreamTorch,
   type VideoDeviceOption,
 } from '@/lib/qrCamera';
 import {DialogLayout} from '@/components/common/DialogLayout';
@@ -29,6 +40,7 @@ import {EquipmentStatusBadge, TechCode} from '@/components/common/StatusIndicato
 export interface QrScannerDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly autoStartCamera?: boolean;
 }
 
 const SAMPLE_QR_CODES = [
@@ -39,8 +51,13 @@ const SAMPLE_QR_CODES = [
 
 type CameraState = 'idle' | 'requesting' | 'scanning' | 'error';
 
-export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
+export function QrScannerDialog({
+  open,
+  onOpenChange,
+  autoStartCamera = false,
+}: QrScannerDialogProps) {
   const navigate = useNavigate();
+  const isDemoMode = resolveDataProviderMode() === 'demo';
   const [code, setCode] = React.useState('');
   const [matches, setMatches] = React.useState<readonly EquipmentRecord[] | null>(null);
   const [searchedCode, setSearchedCode] = React.useState('');
@@ -51,12 +68,15 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
   const [devices, setDevices] = React.useState<readonly VideoDeviceOption[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = React.useState<string>('');
   const [lastScannedRaw, setLastScannedRaw] = React.useState<string | null>(null);
+  const [torchSupported, setTorchSupported] = React.useState(false);
+  const [torchEnabled, setTorchEnabled] = React.useState(false);
 
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
   const rafRef = React.useRef<number | null>(null);
   const scanningActiveRef = React.useRef(false);
+  const autoStartedForOpenRef = React.useRef(false);
 
   const cameraSupported = isCameraApiSupported();
 
@@ -73,6 +93,8 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    setTorchSupported(false);
+    setTorchEnabled(false);
   }, []);
 
   const stopCamera = React.useCallback(() => {
@@ -88,12 +110,14 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
     setCameraError(null);
     setCameraState('idle');
     setLastScannedRaw(null);
+    autoStartedForOpenRef.current = false;
   }, [stopCamera]);
 
   // Always release camera tracks when dialog closes or component unmounts
   React.useEffect(() => {
     if (!open) {
       releaseCameraTracks();
+      autoStartedForOpenRef.current = false;
     }
     return () => {
       releaseCameraTracks();
@@ -134,6 +158,8 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
       try {
         const stream = await openQrCameraStream(deviceIdOverride || selectedDeviceId || undefined);
         streamRef.current = stream;
+        setTorchSupported(supportsStreamTorch(stream));
+        setTorchEnabled(false);
 
         // Populate available video inputs after permission is granted
         const available = await listVideoInputDevices();
@@ -169,6 +195,9 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
             lastAttemptMs = nowMs;
             void decodeFrame(videoRef.current, canvasRef.current).then((decodedText) => {
               if (!scanningActiveRef.current || !decodedText) return;
+              if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(40);
+              }
               stopCamera();
               const extracted = extractEquipmentCodeFromScan(decodedText);
               setLastScannedRaw(extracted);
@@ -192,6 +221,26 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
     [runLookup, selectedDeviceId, stopCamera],
   );
 
+  // Instant camera activation on mobile field scan button when camera API is available
+  React.useEffect(() => {
+    if (open && autoStartCamera && cameraSupported && !autoStartedForOpenRef.current) {
+      autoStartedForOpenRef.current = true;
+      const timer = window.setTimeout(() => {
+        void startCamera();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [open, autoStartCamera, cameraSupported, startCamera]);
+
+  const handleToggleTorch = async () => {
+    const next = !torchEnabled;
+    const ok = await setStreamTorch(streamRef.current, next);
+    if (ok) {
+      setTorchEnabled(next);
+    }
+  };
+
   return (
     <DialogLayout
       open={open}
@@ -214,20 +263,37 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
               <span>סריקה באמצעות מצלמה</span>
             </div>
             <div className="flex items-center gap-1.5">
+              {cameraState === 'scanning' && torchSupported ? (
+                <Button
+                  type="button"
+                  variant={torchEnabled ? 'default' : 'secondary'}
+                  size="sm"
+                  onClick={() => void handleToggleTorch()}
+                  aria-label={torchEnabled ? 'כיבוי פנס' : 'הדלקת פנס'}
+                  aria-pressed={torchEnabled}
+                >
+                  {torchEnabled ? (
+                    <FlashlightOff className="h-4 w-4" strokeWidth={1.75} />
+                  ) : (
+                    <Flashlight className="h-4 w-4" strokeWidth={1.75} />
+                  )}
+                  <span>{torchEnabled ? 'כיבוי פנס' : 'פנס'}</span>
+                </Button>
+              ) : null}
               {cameraState === 'scanning' || cameraState === 'requesting' ? (
-                <Button type="button" variant="destructive" size="xs" onClick={stopCamera}>
-                  <CameraOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <Button type="button" variant="destructive" size="sm" onClick={stopCamera}>
+                  <CameraOff className="h-4 w-4" strokeWidth={1.75} />
                   <span>עצירת סריקה</span>
                 </Button>
               ) : (
                 <Button
                   type="button"
                   variant="secondary"
-                  size="xs"
+                  size="sm"
                   disabled={!cameraSupported}
                   onClick={() => void startCamera()}
                 >
-                  <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <Camera className="h-4 w-4" strokeWidth={1.75} />
                   <span>הפעלת מצלמה לסריקה</span>
                 </Button>
               )}
@@ -290,11 +356,11 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
               muted
               autoPlay
               aria-label="תצוגת מצלמה לסריקת קוד QR"
-              className="aspect-video w-full object-cover"
+              className="aspect-[3/4] max-h-[50dvh] w-full object-cover sm:aspect-video sm:max-h-none"
             />
             {cameraState === 'scanning' ? (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="h-36 w-36 rounded-[var(--radius-card)] border-2 border-primary" />
+                <div className="h-44 w-44 rounded-[var(--radius-card)] border-2 border-primary sm:h-36 sm:w-36" />
               </div>
             ) : null}
             <div className="border-t border-border bg-card/90 px-2.5 py-1.5 text-[length:var(--fs-badge)] text-muted-foreground">
@@ -346,24 +412,26 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[length:var(--fs-badge)] text-muted-foreground">קודי בדיקה מהירה:</span>
-          {SAMPLE_QR_CODES.map((sample) => (
-            <Button
-              key={sample.code}
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                setCode(sample.code);
-                void runLookup(sample.code);
-              }}
-            >
-              <span>{sample.label}</span>
-              <TechCode className="text-[11px] opacity-80">{sample.code}</TechCode>
-            </Button>
-          ))}
-        </div>
+        {isDemoMode ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[length:var(--fs-badge)] text-muted-foreground">קודי בדיקה מהירה:</span>
+            {SAMPLE_QR_CODES.map((sample) => (
+              <Button
+                key={sample.code}
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  setCode(sample.code);
+                  void runLookup(sample.code);
+                }}
+              >
+                <span>{sample.label}</span>
+                <TechCode className="text-[11px] opacity-80">{sample.code}</TechCode>
+              </Button>
+            ))}
+          </div>
+        ) : null}
 
         {/* Zero matches: explicitly block without fallback */}
         {matches !== null && matches.length === 0 ? (

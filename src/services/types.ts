@@ -2,8 +2,10 @@ import type {
   ContactPreview,
   CorrectiveActionRecord,
   CorrectiveActionStatus,
+  DashboardSummary,
   DemoUser,
   DepartmentLocationSummary,
+  EquipmentDetailSummary,
   EquipmentFamilySummary,
   EquipmentRecord,
   GlobalSearchResultGroup,
@@ -90,10 +92,12 @@ export interface VendorCertificateInput {
  */
 export interface MechanixDataService {
   // --- Read Queries ---
+  getDashboardSummary(): Promise<DashboardSummary>;
   getDemoUsers(): Promise<readonly DemoUser[]>;
   getTeamMembers(): Promise<readonly TeamMemberSummary[]>;
   getEquipmentList(): Promise<readonly EquipmentRecord[]>;
   getEquipmentById(eqId: string): Promise<EquipmentRecord | null>;
+  getEquipmentDetailSummary(eqId: string): Promise<EquipmentDetailSummary | null>;
   getEquipmentFamilies(): Promise<readonly EquipmentFamilySummary[]>;
   getDepartmentsSummary(): Promise<readonly DepartmentLocationSummary[]>;
   getManagedLocations(): Promise<readonly ManagedLocationRecord[]>;

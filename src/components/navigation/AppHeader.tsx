@@ -9,12 +9,15 @@ import {
   Moon,
   Palette,
   ScanLine,
+  Search,
   Settings,
   Sun,
   User,
+  X,
 } from 'lucide-react';
 import {APP_BRAND_NAME, ROLE_LABELS} from '@shared/constants/labels';
 import {ROUTE_BREADCRUMBS} from '@shared/constants/navigation';
+import {resolveDataProviderMode} from '@/services/providerFactory';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {useAppAuth} from '@/app/providers/AuthProvider';
 import {useDemoUsers, useOperationalAlerts} from '@/hooks/useDemoData';
@@ -117,7 +120,14 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
 
   const [mobileNotificationsOpen, setMobileNotificationsOpen] = React.useState(false);
   const [mobileProfileOpen, setMobileProfileOpen] = React.useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
+  const isDemoMode = resolveDataProviderMode() === 'demo';
+
+  // Collapse mobile search drawer automatically when navigating to another route
+  React.useEffect(() => {
+    setMobileSearchOpen(false);
+  }, [pathname]);
 
   // Keep mobile header height stable in flow to avoid scroll-driven layout oscillation
   React.useEffect(() => {
@@ -181,8 +191,27 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
             : 'border-b border-transparent',
         )}
       >
-        {/* Row 1 Start (Right in RTL): Mobile wordmark / Desktop contextual back + breadcrumbs */}
-        <div className="order-2 flex min-h-[56px] min-w-0 items-center gap-2 lg:order-1 lg:min-h-0">
+        {/* Row 1 Start (Right in RTL): Mobile back + wordmark / Desktop contextual back + breadcrumbs */}
+        <div
+          className={cn(
+            'order-2 flex min-h-[var(--header-height)] min-w-0 items-center gap-1.5 lg:order-1 lg:min-h-0 lg:gap-2',
+            mobileSearchOpen && 'hidden lg:flex',
+          )}
+        >
+          {/* Mobile Contextual Back Button (internal routes only) */}
+          {parentFallback ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={handleBack}
+              aria-label="חזרה לעמוד הקודם"
+              className="inline-flex h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground lg:hidden"
+            >
+              <ArrowRight className="h-[var(--icon-header)] w-[var(--icon-header)]" strokeWidth={ICON_STROKE_WIDTH} />
+            </Button>
+          ) : null}
+
           {/* Mobile Wordmark */}
           <Link
             to="/"
@@ -244,16 +273,51 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
           </nav>
         </div>
 
-        {/* Center on lg+ / Full-width second row on mobile */}
+        {/* Center on lg+ / Expandable single-row search bar on mobile */}
         <div
-          data-search-collapsed="false"
-          className="order-3 w-full min-w-0 overflow-visible pb-2.5 lg:order-2 lg:flex lg:flex-1 lg:justify-center lg:px-2 lg:py-0"
+          data-search-collapsed={mobileSearchOpen ? 'false' : 'true'}
+          className={cn(
+            'order-3 w-full min-w-0 overflow-visible lg:order-2 lg:flex lg:flex-1 lg:justify-center lg:px-2 lg:py-0',
+            mobileSearchOpen ? 'flex min-h-[var(--header-height)] items-center gap-2 py-1.5' : 'hidden lg:flex',
+          )}
         >
-          <GlobalSearch />
+          <GlobalSearch
+            autoFocus={mobileSearchOpen}
+            onRequestClose={() => setMobileSearchOpen(false)}
+          />
+          {mobileSearchOpen ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setMobileSearchOpen(false)}
+              aria-label="סגירת חיפוש"
+              className="inline-flex h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground lg:hidden"
+            >
+              <X className="h-[var(--icon-header)] w-[var(--icon-header)]" strokeWidth={ICON_STROKE_WIDTH} />
+            </Button>
+          ) : null}
         </div>
 
         {/* Row 1 End (Left in RTL): Action Controls */}
-        <div className="order-1 flex shrink-0 items-center gap-1 lg:order-3">
+        <div
+          className={cn(
+            'order-1 flex shrink-0 items-center gap-0.5 sm:gap-1 lg:order-3',
+            mobileSearchOpen && 'hidden lg:flex',
+          )}
+        >
+          {/* Mobile Expandable Search Trigger */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setMobileSearchOpen(true)}
+            aria-label="פתיחת חיפוש גלובלי"
+            aria-expanded={mobileSearchOpen}
+            className="inline-flex h-11 w-11 text-muted-foreground hover:text-foreground lg:hidden"
+          >
+            <Search className="h-[var(--icon-header)] w-[var(--icon-header)]" strokeWidth={ICON_STROKE_WIDTH} />
+          </Button>
           {/* Desktop-only QR Scanner (redundant on mobile where bottom nav has center scan) */}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -483,7 +547,9 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
         <SheetContent side="bottom" className="rounded-t-[var(--radius-sheet-top)]">
           <SheetHeader>
             <SheetTitle>התראות פעילות</SheetTitle>
-            <SheetDescription>עד 5 התראות אחרונות מנתוני ההדגמה.</SheetDescription>
+            <SheetDescription>
+              {isDemoMode ? 'עד 5 התראות אחרונות מנתוני ההדגמה.' : 'עד 5 התראות תפעוליות אחרונות.'}
+            </SheetDescription>
           </SheetHeader>
           <SheetBody className="p-0 pb-safe-bottom">
             {recentAlerts.length === 0 ? (

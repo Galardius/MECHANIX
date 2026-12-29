@@ -13,16 +13,9 @@ import {
 } from 'lucide-react';
 import {TASK_RANGE_LABELS} from '@shared/constants/labels';
 import {formatDisplayDate, getRelativeDueLabel} from '@shared/domain/clock';
-import {evaluateVendorCertificate} from '@shared/domain/vendorCertificates';
 import type {TaskTimeRange} from '@shared/types/domain';
-import {
-  useEquipmentList,
-  useOperationalAlerts,
-  useSignedInspections,
-  useTasksByRange,
-  useUpcomingInspections,
-  useVendorCertificates,
-} from '@/hooks/useDemoData';
+import {useDashboardSummary, useTasksByRange} from '@/hooks/useMechanixData';
+import {useQrScanner} from '@/app/providers/QrScannerContext';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {PageSection} from '@/components/common/PageSection';
@@ -51,38 +44,27 @@ export function DashboardPage() {
     isError: tasksError,
     refetch: refetchTasks,
   } = useTasksByRange(taskRange);
-  const {data: todayTasks = []} = useTasksByRange('today');
-  const {data: weekTasks = []} = useTasksByRange('week');
-  const {data: monthTasks = []} = useTasksByRange('month');
-  const {data: equipment = []} = useEquipmentList();
   const {
-    data: upcoming,
+    data: summary,
     isLoading: upcomingLoading,
     isError: upcomingError,
     refetch: refetchUpcoming,
-  } = useUpcomingInspections();
-  const {data: alerts} = useOperationalAlerts();
-  const {data: certData} = useVendorCertificates({includeArchived: false});
-  const {data: signedInspections = []} = useSignedInspections();
+  } = useDashboardSummary();
 
-  const certAttentionCount = React.useMemo(() => {
-    const windowDays = certData?.alertWindowDays ?? 45;
-    return (certData?.items ?? []).filter(
-      (cert) => evaluateVendorCertificate(cert, windowDays).requiresAttention,
-    ).length;
-  }, [certData]);
+  const todayTasksCount = summary?.todayTasksCount ?? 0;
+  const weekTasksCount = summary?.weekTasksCount ?? 0;
+  const monthTasksCount = summary?.monthTasksCount ?? 0;
+  const activeEquipmentCount = summary?.activeEquipmentCount ?? 0;
+  const activeUnitsTotal = summary?.activeUnitsTotal ?? 0;
+  const signedInspectionsCount = summary?.signedInspectionsCount ?? 0;
+  const certAttentionCount = summary?.certAttentionCount ?? 0;
+  const upcoming = summary?.upcomingInspections;
+  const alerts = summary?.operationalAlerts;
 
-  const activeEquipment = React.useMemo(
-    () => equipment.filter((e) => e.status !== 'archived'),
-    [equipment],
-  );
-  const activeUnitsTotal = React.useMemo(
-    () => activeEquipment.reduce((sum, item) => sum + item.quantity, 0),
-    [activeEquipment],
-  );
+  const {openQrScanner} = useQrScanner();
 
-  const openQrScanner = () => {
-    window.dispatchEvent(new CustomEvent('mechanix:open-qr'));
+  const handleOpenQrScanner = () => {
+    openQrScanner({autoStartCamera: true});
   };
 
   const quickActions = [
@@ -105,7 +87,7 @@ export function DashboardPage() {
       label: 'סריקת מכשיר',
       hint: 'איתור לפי QR או קוד',
       icon: ScanLine,
-      onClick: openQrScanner,
+      onClick: handleOpenQrScanner,
     },
     {
       id: 'qa-contacts',
@@ -174,32 +156,44 @@ export function DashboardPage() {
           <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
             <button
               type="button"
+              aria-pressed={taskRange === 'today'}
               onClick={() => setTaskRange('today')}
-              className="mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
+              className={cn(
+                'mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
+                taskRange === 'today' && 'border-primary bg-accent/25 ring-1 ring-primary/25',
+              )}
             >
               <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">היום</div>
               <div className="mt-0.5 text-[length:var(--fs-metric)] font-bold text-foreground sm:mt-1">
-                <TechCode>{todayTasks.length}</TechCode>
+                <TechCode>{todayTasksCount}</TechCode>
               </div>
             </button>
             <button
               type="button"
+              aria-pressed={taskRange === 'week'}
               onClick={() => setTaskRange('week')}
-              className="mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
+              className={cn(
+                'mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
+                taskRange === 'week' && 'border-primary bg-accent/25 ring-1 ring-primary/25',
+              )}
             >
               <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">השבוע</div>
               <div className="mt-0.5 text-[length:var(--fs-metric)] font-bold text-foreground sm:mt-1">
-                <TechCode>{weekTasks.length}</TechCode>
+                <TechCode>{weekTasksCount}</TechCode>
               </div>
             </button>
             <button
               type="button"
+              aria-pressed={taskRange === 'month'}
               onClick={() => setTaskRange('month')}
-              className="mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
+              className={cn(
+                'mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
+                taskRange === 'month' && 'border-primary bg-accent/25 ring-1 ring-primary/25',
+              )}
             >
               <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">החודש</div>
               <div className="mt-0.5 text-[length:var(--fs-metric)] font-bold text-foreground sm:mt-1">
-                <TechCode>{monthTasks.length}</TechCode>
+                <TechCode>{monthTasksCount}</TechCode>
               </div>
             </button>
             <Link
@@ -209,7 +203,7 @@ export function DashboardPage() {
               <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">ציוד</div>
               <div className="mt-0.5 flex items-baseline justify-center gap-2 sm:mt-1 sm:justify-start">
                 <span className="text-[length:var(--fs-metric)] font-bold text-foreground">
-                  <TechCode>{activeEquipment.length}</TechCode>
+                  <TechCode>{activeEquipmentCount}</TechCode>
                 </span>
                 <span className="hidden text-[length:var(--fs-badge)] text-muted-foreground sm:inline">
                   (<TechCode>{activeUnitsTotal}</TechCode> יחידות)
@@ -373,7 +367,7 @@ export function DashboardPage() {
             <div className="flex shrink-0 items-center gap-1">
               <Button asChild variant="ghost" size="xs">
                 <Link to="/inspections" search={{tab: 'history'}}>
-                  <span>היסטוריה ({signedInspections.length})</span>
+                  <span>היסטוריה ({signedInspectionsCount})</span>
                 </Link>
               </Button>
               <Button asChild variant="ghost" size="xs">

@@ -5,7 +5,7 @@ Hebrew description: **פורטל ניהול ותחזוקת מערכות אלקט
 
 This contract captures the approved Milestone 1.2 implementation decisions for the application shell, design tokens, typography, icons, soft elevation, color palettes, responsive behavior, and governance rules.
 
-> Historical AI Studio documents are preserved unmodified under `docs/archive/aistudio/`. This contract aligns with the authoritative root document `DESIGN_TOKENS.md`.
+> Historical AI Studio documents (including the original `DESIGN_TOKENS` snapshot) are preserved unmodified under `docs/archive/aistudio/`. This contract is the authoritative design reference aligned with `src/styles/` and `scripts/design-governance-check.mjs`.
 
 ---
 
@@ -24,9 +24,9 @@ This contract captures the approved Milestone 1.2 implementation decisions for t
 ## 3. Approved Shell Dimensions
 | Token | Desktop | Mobile (`< 1024px`) |
 |---|---|---|
-| Expanded sidebar | `232px` (`14.5rem`) | Right drawer, max `320px` |
+| Expanded sidebar | `248px` (`15.5rem`) | Right drawer, max `320px` |
 | Collapsed sidebar | `64px` (`4rem`) | N/A |
-| Header minimum height | `64px` (`4rem`) | `56px` row 1 + collapsible search row 2 |
+| Header minimum height | `64px` (`4rem`) | `56px` single row + expandable search bar |
 | Page horizontal padding | `24px` (`1.5rem`) | `16px` (`1rem`) |
 | Standard card gap | `16px` (`1rem`) | `12px` (`0.75rem`) |
 | Card padding | `20px` (`1.25rem`) | `16px` (`1rem`) |
@@ -44,12 +44,12 @@ This contract captures the approved Milestone 1.2 implementation decisions for t
 ## 5. Icon System
 - `lucide-react` exclusively, default `strokeWidth={1.75}` (`ICON_STROKE_WIDTH`).
 - Centralized size tokens: inline `14px`, small `16px`, buttons `18px`, nav/header `20px`, mobile nav `22px`, quick actions `24px`, empty states `40px`.
-- Navigation icons: `House`, `CalendarDays`, `ClipboardCheck`, `ListChecks`, `Boxes`, `BookOpen`, `ContactRound`, `ChartNoAxesCombined`, `Settings`.
+- Navigation icons: `House`, `CalendarDays`, `ClipboardCheck`, `ListChecks`, `Cpu`, `BookOpen`, `FileText`, `Users`, `BarChart3`, `Settings`.
 
 ## 6. Approved Color Palettes & Independence
 - **Default palette**: `mechanix-blue`, **default mode**: `system`, persisted under `mechanix_2_ui_prefs_v1`.
 - Four approved palettes: `mechanix-blue`, `ice-blue`, `graphite`, `neutral` (Light + Dark).
-- Palette selection **never** changes geometry or operational status/frequency semantics (`success`, `warning`, `error`, `info`, `archived`; monthly/quarterly/annual/exceptional).
+- Palette selection **never** changes geometry or operational status/frequency semantics (`success`, `warning`, `error`, `info`, `archived`; monthly/quarterly/annual/exceptional/vendor).
 
 ## 7. Change-Scope Protocol
 Every visual modification must declare the smallest valid scope:
@@ -67,7 +67,7 @@ Before changing UI:
 Enforced by `scripts/design-governance-check.mjs` (`bun run check:design`):
 - No global `overflow-x: clip` / `overflow-x: hidden` on `html` or `body`.
 - All 4 theme files define required light & dark semantic tokens.
-- No hardcoded hex colors in `src/features/`, `src/components/` and `src/layouts/` TSX files (except theme swatch previews in `AppearanceControls.tsx`).
+- No hardcoded hex colors in `src/features/`, `src/components/` and `src/layouts/` TSX files (including `AppearanceControls.tsx`, which renders miniature previews directly from semantic CSS tokens).
 - No external Google Fonts CDN references in `index.html` or `src/styles/`.
 
 ## 9. Visual Approval Workflow

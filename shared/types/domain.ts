@@ -395,3 +395,26 @@ export interface GlobalSearchResultGroup {
   readonly contacts: readonly ContactPreview[];
   readonly documents?: readonly TechnicalDocumentRecord[];
 }
+
+export interface DashboardSummary {
+  readonly todayTasksCount: number;
+  readonly weekTasksCount: number;
+  readonly monthTasksCount: number;
+  readonly activeEquipmentCount: number;
+  readonly activeUnitsTotal: number;
+  readonly signedInspectionsCount: number;
+  readonly certAttentionCount: number;
+  readonly upcomingInspections: readonly UpcomingInspectionPreview[];
+  readonly operationalAlerts: readonly OperationalAlert[];
+}
+
+export interface EquipmentDetailSummary {
+  readonly equipment: EquipmentRecord;
+  readonly schedules: readonly MaintenanceScheduleRecord[];
+  readonly signedInspections: readonly SignedInspectionLogEntry[];
+  readonly correctiveActions: readonly CorrectiveActionRecord[];
+  readonly returnToServiceLog: readonly ReturnToServiceRecord[];
+  readonly knowledgeEntries: readonly KnowledgeEntry[];
+  readonly contacts: readonly ContactPreview[];
+}
+

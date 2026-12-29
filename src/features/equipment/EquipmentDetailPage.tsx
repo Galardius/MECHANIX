@@ -36,18 +36,12 @@ import type {SignedInspectionLogEntry} from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
   useCatalogActor,
-  useContactsPreview,
-  useCorrectiveActions,
-  useEquipmentById,
-  useInvalidateDemoOperationalData,
-  useKnowledgeEntries,
-  useMaintenanceSchedules,
+  useEquipmentDetailSummary,
+  useInvalidateOperationalData,
   useManagedCategories,
   useManagedLocations,
-  useReturnToServiceLog,
-  useSignedInspections,
   useTechnicalDocuments,
-} from '@/hooks/useDemoData';
+} from '@/hooks/useMechanixData';
 import {parsePhoneNumbers, toTelHref} from '@/lib/phoneLinks';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
@@ -79,17 +73,12 @@ export function EquipmentDetailPage() {
   const navigate = useNavigate();
   const {activeUserId} = useTheme();
   const {currentUser} = useCatalogActor(activeUserId);
-  const {data: equipment, isLoading, isError, refetch} = useEquipmentById(id ?? '');
-  const {data: allSchedules = []} = useMaintenanceSchedules({includeArchived: false});
-  const {data: signedInspections = []} = useSignedInspections();
-  const {data: correctiveActions = []} = useCorrectiveActions();
-  const {data: rtsLog = []} = useReturnToServiceLog();
+  const {data: detailSummary, isLoading, isError, refetch} = useEquipmentDetailSummary(id ?? '');
   const {data: managedCategories = []} = useManagedCategories();
   const {data: managedLocations = []} = useManagedLocations();
-  const {data: knowledgeEntries = []} = useKnowledgeEntries({includeArchived: false});
-  const {data: contacts = []} = useContactsPreview({includeArchived: false});
   const {data: technicalDocuments = []} = useTechnicalDocuments({includeArchived: false});
-  const invalidateDemoData = useInvalidateDemoOperationalData();
+  const invalidateDemoData = useInvalidateOperationalData();
+  const equipment = detailSummary?.equipment ?? null;
 
   const [rtsOpen, setRtsOpen] = React.useState(false);
   const [rtsRationale, setRtsRationale] = React.useState('');
@@ -130,20 +119,12 @@ export function EquipmentDetailPage() {
     );
   }
 
-  const eqSchedules = allSchedules.filter((s) => s.eqId === equipment.eqId);
-  const eqInspections = signedInspections.filter((i) => i.eqId === equipment.eqId);
-  const eqActions = correctiveActions.filter((a) => a.eqId === equipment.eqId);
-  const eqRts = rtsLog.filter((r) => r.eqId === equipment.eqId);
-  const eqKnowledge = knowledgeEntries.filter(
-    (k) =>
-      k.linkedEquipmentIds?.includes(equipment.eqId) ||
-      (k.equipmentFamily && k.equipmentFamily === equipment.family),
-  );
-  const eqContacts = contacts.filter(
-    (c) =>
-      c.linkedEquipmentIds?.includes(equipment.eqId) ||
-      c.departmentOrVendor === equipment.location.department,
-  );
+  const eqSchedules = detailSummary?.schedules ?? [];
+  const eqInspections = detailSummary?.signedInspections ?? [];
+  const eqActions = detailSummary?.correctiveActions ?? [];
+  const eqRts = detailSummary?.returnToServiceLog ?? [];
+  const eqKnowledge = detailSummary?.knowledgeEntries ?? [];
+  const eqContacts = detailSummary?.contacts ?? [];
   const eqDocuments = technicalDocuments.filter((doc) =>
     doc.linkedEquipmentIds?.includes(equipment.eqId),
   );

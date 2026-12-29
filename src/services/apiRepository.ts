@@ -2,8 +2,10 @@ import type {
   ContactPreview,
   CorrectiveActionRecord,
   CorrectiveActionStatus,
+  DashboardSummary,
   DemoUser,
   DepartmentLocationSummary,
+  EquipmentDetailSummary,
   EquipmentFamilySummary,
   EquipmentRecord,
   GlobalSearchResultGroup,
@@ -262,6 +264,12 @@ export class ApiMechanixService implements MechanixDataService {
     return items;
   }
 
+  // --- Consolidated Summary Reads ---
+  async getDashboardSummary(): Promise<DashboardSummary> {
+    const res = await this.client.get<DashboardSummary>('/dashboard/summary');
+    return res.data;
+  }
+
   // --- Batch 5B deferred read ---
   async getDemoUsers(): Promise<readonly DemoUser[]> {
     return notImplementedEndpoint('getDemoUsers');
@@ -283,6 +291,29 @@ export class ApiMechanixService implements MechanixDataService {
         `/equipment/${encodeURIComponent(eqId)}`,
       );
       return toEquipmentRecord(res.data);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  async getEquipmentDetailSummary(eqId: string): Promise<EquipmentDetailSummary | null> {
+    try {
+      const res = await this.client.get<{
+        readonly equipment: ApiEquipmentRecord;
+        readonly schedules: readonly MaintenanceScheduleRecord[];
+        readonly signedInspections: readonly SignedInspectionLogEntry[];
+        readonly correctiveActions: readonly CorrectiveActionRecord[];
+        readonly returnToServiceLog: readonly ReturnToServiceRecord[];
+        readonly knowledgeEntries: readonly KnowledgeEntry[];
+        readonly contacts: readonly ContactPreview[];
+      }>(`/equipment/${encodeURIComponent(eqId)}/summary`);
+      return {
+        ...res.data,
+        equipment: toEquipmentRecord(res.data.equipment),
+      };
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 404) {
         return null;

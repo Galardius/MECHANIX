@@ -44,13 +44,13 @@ export function NotificationsPage() {
 
   const handleMarkRead = async (alertId: string) => {
     await getMechanixDataService().markAlertRead(alertId);
-    invalidateDemoData();
+    invalidateDemoData(['alerts', 'dashboard']);
     toast.info('ההתראה סומנה כנקראה. התראת הליקוי נשארת פעילה עד לאישור סגירה מורשה.');
   };
 
   const handleMarkAllRead = async () => {
     await getMechanixDataService().markAllAlertsRead();
-    invalidateDemoData();
+    invalidateDemoData(['alerts', 'dashboard']);
     toast.info('כל ההתראות סומנו כנקראו. ליקויים פתוחים נשארים פעילים עד לאישור סגירה.');
   };
 

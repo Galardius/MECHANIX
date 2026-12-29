@@ -26,7 +26,7 @@
     --fs-wordmark: 1.25rem;                                 /* 20px */
     --fs-page-title: calc(1.25rem * var(--text-scale));     /* 20px */
     --fs-section-title: calc(1.125rem * var(--text-scale)); /* 18px */
-    --fs-input: calc(1rem * var(--text-scale));             /* 16px prevents iOS zoom */
+    --fs-input: max(1rem, calc(1rem * var(--text-scale)));  /* >=16px prevents iOS zoom even on small text */
     --fs-metric: calc(1.5rem * var(--text-scale));          /* 24px */
   }
 }

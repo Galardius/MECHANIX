@@ -95,25 +95,7 @@
   --z-toast: 70;
 }
 
-/* Mobile Control & Shell Overrides (< 1024px) */
-@media (max-width: 1023.98px) {
-  :root {
-    --control-h-xs: 2rem;       /* 32px */
-    --control-h-sm: 2.25rem;    /* 36px */
-    --control-h-md: 2.75rem;    /* 44px */
-    --control-h-lg: 3rem;       /* 48px */
-    --control-h-xl: 3.25rem;    /* 52px */
-
-    --header-height: 3.5rem;    /* 56px mobile */
-    --avatar-size: 2rem;        /* 32px mobile */
-    --page-padding: 1rem;       /* 16px mobile */
-    --card-padding: 1rem;       /* 16px mobile */
-    --card-gap: 0.75rem;        /* 12px mobile compact */
-    --radius-input: 0.75rem;    /* 12px mobile search/input */
-  }
-}
-
-/* Density Modes */
+/* Density Modes (Desktop; mobile media query below preserves compact field geometry) */
 :root[data-density='compact'] {
   --table-row-h: 2.25rem;       /* 36px */
   --table-cell-px: 0.75rem;
@@ -134,4 +116,23 @@
   --table-cell-py: 0.875rem;
   --card-padding: 1.5rem;
   --card-gap: 1.5rem;
+}
+
+/* Mobile Control & Shell Overrides (< 1024px) */
+@media (max-width: 1023.98px) {
+  :root,
+  :root[data-density] {
+    --control-h-xs: 2rem;       /* 32px */
+    --control-h-sm: 2.25rem;    /* 36px */
+    --control-h-md: 2.75rem;    /* 44px */
+    --control-h-lg: 3rem;       /* 48px */
+    --control-h-xl: 3.25rem;    /* 52px */
+
+    --header-height: 3.5rem;    /* 56px mobile */
+    --avatar-size: 2rem;        /* 32px mobile */
+    --page-padding: 1rem;       /* 16px mobile */
+    --card-padding: 1rem;       /* 16px mobile */
+    --card-gap: 0.75rem;        /* 12px mobile compact */
+    --radius-input: 0.75rem;    /* 12px mobile search/input */
+  }
 }

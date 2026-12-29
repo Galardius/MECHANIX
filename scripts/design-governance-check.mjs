@@ -151,8 +151,8 @@ const tokenExpectations = {
   'search-max-w': ['35rem'],
   'avatar-size': ['2.125rem', '2rem'],
   'page-padding': ['1.5rem', '1rem'],
-  'card-padding': ['1.25rem', '1rem', '1rem', '1.5rem'],
-  'card-gap': ['1rem', '0.75rem', '0.875rem', '1.5rem'],
+  'card-padding': ['1.25rem', '1rem', '1.5rem', '1rem'],
+  'card-gap': ['1rem', '0.875rem', '1.5rem', '0.75rem'],
   'max-w-dashboard': ['100rem'],
   'radius-btn-sm': ['0.5rem'],
   'radius-btn': ['0.5rem'],
@@ -238,6 +238,7 @@ const requiredOperational = [
   'freq-quarterly', 'freq-quarterly-bg', 'freq-quarterly-border', 'freq-quarterly-fg',
   'freq-annual', 'freq-annual-bg', 'freq-annual-border', 'freq-annual-fg',
   'freq-exceptional', 'freq-exceptional-bg', 'freq-exceptional-border', 'freq-exceptional-fg',
+  'freq-vendor', 'freq-vendor-bg', 'freq-vendor-border', 'freq-vendor-fg',
 ];
 if (exists('src/styles/status.css')) {
   const blocks = parseCssBlocks(css('src/styles/status.css'));

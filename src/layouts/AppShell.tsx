@@ -1,29 +1,25 @@
 import * as React from 'react';
+import {QrScannerProvider, useQrScanner} from '@/app/providers/QrScannerContext';
 import {AppSidebar} from '@/components/navigation/AppSidebar';
 import {AppHeader} from '@/components/navigation/AppHeader';
 import {MobileNavigation} from '@/components/navigation/MobileNavigation';
 import {QrScannerDialog} from '@/components/navigation/QrScannerDialog';
+import {OfflineBanner} from '@/components/pwa/OfflineBanner';
 
 export interface AppShellProps {
   readonly children: React.ReactNode;
 }
 
-export function AppShell({children}: AppShellProps) {
-  const [qrOpen, setQrOpen] = React.useState(false);
-
-  // Listen to custom event so Quick Actions on Dashboard can also open the shared QR Scanner
-  React.useEffect(() => {
-    const onOpenQr = () => setQrOpen(true);
-    window.addEventListener('mechanix:open-qr', onOpenQr);
-    return () => window.removeEventListener('mechanix:open-qr', onOpenQr);
-  }, []);
+function AppShellInner({children}: AppShellProps) {
+  const {isOpen, autoStartCamera, openQrScanner, setQrOpen} = useQrScanner();
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <AppSidebar />
 
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-        <AppHeader onOpenQrScanner={() => setQrOpen(true)} />
+        <AppHeader onOpenQrScanner={() => openQrScanner({autoStartCamera: false})} />
+        <OfflineBanner />
 
         <main
           id="main-content"
@@ -33,8 +29,20 @@ export function AppShell({children}: AppShellProps) {
         </main>
       </div>
 
-      <MobileNavigation onOpenQrScanner={() => setQrOpen(true)} />
-      <QrScannerDialog open={qrOpen} onOpenChange={setQrOpen} />
+      <MobileNavigation onOpenQrScanner={() => openQrScanner({autoStartCamera: true})} />
+      <QrScannerDialog
+        open={isOpen}
+        onOpenChange={setQrOpen}
+        autoStartCamera={autoStartCamera}
+      />
     </div>
+  );
+}
+
+export function AppShell({children}: AppShellProps) {
+  return (
+    <QrScannerProvider>
+      <AppShellInner>{children}</AppShellInner>
+    </QrScannerProvider>
   );
 }

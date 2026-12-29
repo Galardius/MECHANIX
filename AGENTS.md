@@ -17,11 +17,11 @@
 ## אילוצי הנדסה
 - **מחסנית:** React 19, TypeScript (strict), Vite 8, Tailwind CSS v4, shadcn/ui מקומי (`src/components/ui/`), Lucide React (`strokeWidth={1.75}`), TanStack Router/Query/Table, React Hook Form, Zod, Cloudflare Workers + Hono + Drizzle ORM + D1.
 - **מנהל חבילות יחיד:** `bun` (`bun.lock`). אין ליצור lockfiles אחרים.
-- **אחסון מקומי מבודד:** `mechanix_2_ui_prefs_v1` (העדפות UI) ו־`mechanix_2_demo_inspection_drafts_v1` (טיוטות דמו).
+- **אחסון מקומי מבודד:** `mechanix_2_ui_prefs_v1` (העדפות UI), `mechanix_2_demo_inspection_drafts_v1` (טיוטות ביקורת בדמו), ו־`mechanix_2_demo_ops_v1` (מצב תפעולי בדמו).
 - **נתוני דמו:** `src/services/demoFixtures.ts` בלבד — אין לייבא נתוני ייצור או פרטים אישיים.
 - **ללא החלשות:** אין `any`, אין ביטול חוקי lint גלובלית, ואין להוסיף קבצי `.md` מיותרים בשורש המאגר.
 
 ## Git והגנה על הייצור
 - בצע `commit` ו־`push` ל־`main` כשהמשתמש מבקש או מאשר זאת; הימנע מפקודות הרסניות (`reset --hard`, `force push`) בלי אישור מפורש.
 - אין לשנות או למחוק את ענף הגיבוי `backup/pre-rebuild-7630c97`.
-- אין לשנות אוטומטית את `"name"` ב־`wrangler.jsonc` (`"electrocore"` היסטורי).
+- אין לשנות אוטומטית את `"name"` ב־`wrangler.jsonc` (`"mechanix"`) ללא תיאום מול הגדרות הפריסה ב־Cloudflare.

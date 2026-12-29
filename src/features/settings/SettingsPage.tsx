@@ -37,6 +37,7 @@ import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
 import {Input} from '@/components/ui/input';
+import {PWAInstallButton} from '@/components/pwa/PWAInstallButton';
 import {DataImportSection} from './DataImportSection';
 import {BackupRestoreSection} from './BackupRestoreSection';
 
@@ -164,11 +165,14 @@ export function SettingsPage() {
         title="הגדרות וניהול מערכת"
         description="ריכוז העדפות תצוגה, התראות, גישה למסכי ניהול הנתונים, ייבוא מבוקר וגיבוי מקומי בהתאם להרשאות התפקיד."
         actions={
-          currentUser ? (
-            <Badge variant={isAdmin ? 'info' : 'neutral'}>
-              תפקיד פעיל: {ROLE_LABELS[currentUser.role]}
-            </Badge>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            <PWAInstallButton variant="secondary" size="sm" />
+            {currentUser ? (
+              <Badge variant={isAdmin ? 'info' : 'neutral'}>
+                תפקיד פעיל: {ROLE_LABELS[currentUser.role]}
+              </Badge>
+            ) : null}
+          </div>
         }
       />
 

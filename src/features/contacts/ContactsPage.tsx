@@ -280,7 +280,7 @@ export function ContactsPage() {
       toast.error(res.error);
       return;
     }
-    invalidateDemoData();
+    invalidateDemoData(['contacts', 'equipment', 'search']);
     setContactDialogOpen(false);
     toast.success(
       editingContact
@@ -300,7 +300,7 @@ export function ContactsPage() {
       toast.error(res.error);
       return;
     }
-    invalidateDemoData();
+    invalidateDemoData(['contacts', 'equipment', 'search']);
     toast.success(
       res.data.isArchived
         ? `איש הקשר ״${res.data.name}״ הועבר לארכיון.`
@@ -340,7 +340,7 @@ export function ContactsPage() {
     const numeric = Number(effectiveAlertDaysDraft);
     const saved = await getMechanixDataService().setCertificateAlertDays(numeric);
     setAlertDaysDraft(null);
-    invalidateDemoData();
+    invalidateDemoData(['contacts', 'alerts', 'dashboard']);
     toast.success(`חלון התראת פקיעת אישורי ספקים עודכן ל־${saved} ימים.`);
   };
 
@@ -366,7 +366,7 @@ export function ContactsPage() {
       toast.error(result.error);
       return;
     }
-    invalidateDemoData();
+    invalidateDemoData(['contacts', 'alerts', 'dashboard', 'equipment']);
     setCertDialogOpen(false);
     toast.success(
       editingCert
@@ -386,7 +386,7 @@ export function ContactsPage() {
       toast.error(res.error);
       return;
     }
-    invalidateDemoData();
+    invalidateDemoData(['contacts', 'alerts', 'dashboard', 'equipment']);
     toast.success(
       res.data.isArchived
         ? `אישור ${res.data.certificateNumber} הועבר לארכיון.`
@@ -401,7 +401,7 @@ export function ContactsPage() {
       toast.error(result.error);
       return;
     }
-    invalidateDemoData();
+    invalidateDemoData(['contacts', 'alerts', 'dashboard']);
     toast.success(`אישור ${result.data.certificateNumber} אומת בהצלחה.`);
   };
 

@@ -18,21 +18,44 @@ interface FlatSearchOption {
 export function GlobalSearch({
   className,
   onActiveStateChange,
+  autoFocus = false,
+  onRequestClose,
 }: {
   readonly className?: string;
   readonly onActiveStateChange?: (active: boolean) => void;
+  readonly autoFocus?: boolean;
+  readonly onRequestClose?: () => void;
 }) {
   const navigate = useNavigate();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = React.useState('');
+  const [debouncedQuery, setDebouncedQuery] = React.useState('');
   const [isOpen, setIsOpen] = React.useState(false);
   const [isFocused, setIsFocused] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(-1);
 
   const trimmed = query.trim();
-  const {data, isFetching} = useGlobalSearch(trimmed);
+
+  React.useEffect(() => {
+    if (trimmed.length === 0) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [trimmed]);
+
+  React.useEffect(() => {
+    if (autoFocus) {
+      inputRef.current?.focus();
+    }
+  }, [autoFocus]);
+
+  const {data, isFetching} = useGlobalSearch(debouncedQuery);
 
   // Ctrl+K / Cmd+K shortcut
   React.useEffect(() => {
@@ -123,7 +146,9 @@ export function GlobalSearch({
   const handleSelectOption = (option: FlatSearchOption) => {
     setIsOpen(false);
     setQuery('');
+    setDebouncedQuery('');
     setActiveIndex(-1);
+    onRequestClose?.();
     void navigate({to: option.to, search: option.search});
   };
 
@@ -132,6 +157,7 @@ export function GlobalSearch({
       event.preventDefault();
       setIsOpen(false);
       setActiveIndex(-1);
+      onRequestClose?.();
       return;
     }
 
@@ -228,7 +254,7 @@ export function GlobalSearch({
           aria-label="תוצאות חיפוש"
           className="mech-animate-panel absolute inset-x-0 top-[calc(100%+6px)] z-[var(--z-dropdown)] max-h-[26rem] overflow-y-auto rounded-[var(--radius-dropdown)] border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-popover)]"
         >
-          {isFetching && !data ? (
+          {(isFetching || debouncedQuery !== trimmed) && !data ? (
             <div className="px-3 py-5 text-center text-[length:var(--fs-secondary)] text-muted-foreground">
               מחפש...
             </div>

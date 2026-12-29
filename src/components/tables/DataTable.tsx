@@ -51,6 +51,8 @@ export function DataTable<TData extends RowData>({
   caption,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [canScrollMore, setCanScrollMore] = React.useState(false);
 
   const mutableData = React.useMemo(() => [...data], [data]);
 
@@ -62,6 +64,27 @@ export function DataTable<TData extends RowData>({
     onSortingChange: setSorting,
     getRowId,
   });
+
+  const updateScrollCue = React.useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 4) {
+      setCanScrollMore(false);
+      return;
+    }
+    const scrolled = Math.abs(el.scrollLeft);
+    setCanScrollMore(maxScroll - scrolled > 4);
+  }, []);
+
+  React.useEffect(() => {
+    updateScrollCue();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateScrollCue);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateScrollCue, mutableData.length, columns.length]);
 
   if (data.length === 0) {
     return (
@@ -76,12 +99,12 @@ export function DataTable<TData extends RowData>({
       {/* Desktop & Tablet Table View */}
       <div
         className={cn(
-          'mech-card overflow-hidden',
+          'mech-card relative overflow-hidden',
           renderMobileRecord ? 'hidden md:block' : 'block',
         )}
       >
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-start text-[length:var(--fs-table)]">
+        <div ref={scrollRef} onScroll={updateScrollCue} className="overflow-x-auto">
+          <table className="w-full border-collapse text-start text-[length:var(--fs-table)] tabular-nums">
             {caption ? <caption className="sr-only">{caption}</caption> : null}
             <thead className="sticky top-0 z-[1] border-b border-border bg-secondary/60 text-[length:var(--fs-secondary)] text-muted-foreground">
               {table.getHeaderGroups().map((headerGroup) => (
@@ -179,6 +202,12 @@ export function DataTable<TData extends RowData>({
             </tbody>
           </table>
         </div>
+        {canScrollMore ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 end-0 w-8 bg-gradient-to-r from-card/90 to-transparent"
+          />
+        ) : null}
       </div>
 
       {/* Mobile Compact Record List */}

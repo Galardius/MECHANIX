@@ -26,6 +26,8 @@ const badgeVariants = cva(
           'border-[var(--freq-annual-border)] bg-[var(--freq-annual-bg)] text-[var(--freq-annual-fg)]',
         'freq-exceptional':
           'border-[var(--freq-exceptional-border)] bg-[var(--freq-exceptional-bg)] text-[var(--freq-exceptional-fg)]',
+        'freq-vendor':
+          'border-[var(--freq-vendor-border)] bg-[var(--freq-vendor-bg)] text-[var(--freq-vendor-fg)]',
       },
     },
     defaultVariants: {

@@ -63,6 +63,37 @@ export function stopMediaStream(stream: MediaStream | null): void {
   }
 }
 
+interface TorchTrackCapabilities extends MediaTrackCapabilities {
+  readonly torch?: boolean;
+}
+
+interface TorchConstraintSet extends MediaTrackConstraintSet {
+  torch?: boolean;
+}
+
+export function supportsStreamTorch(stream: MediaStream | null): boolean {
+  const track = stream?.getVideoTracks()[0];
+  if (!track || typeof track.getCapabilities !== 'function') return false;
+  try {
+    const caps = track.getCapabilities() as TorchTrackCapabilities;
+    return Boolean(caps.torch);
+  } catch {
+    return false;
+  }
+}
+
+export async function setStreamTorch(stream: MediaStream | null, enabled: boolean): Promise<boolean> {
+  const track = stream?.getVideoTracks()[0];
+  if (!track || typeof track.applyConstraints !== 'function') return false;
+  try {
+    const advanced: TorchConstraintSet[] = [{torch: enabled}];
+    await track.applyConstraints({advanced} as MediaTrackConstraints);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Requests explicit camera permission and opens a video stream.
  * Prefers rear camera on mobile; falls back to default desktop camera if environment constraint fails.

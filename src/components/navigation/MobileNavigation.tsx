@@ -12,6 +12,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import {Separator} from '@/components/ui/separator';
+import {PWAInstallButton} from '@/components/pwa/PWAInstallButton';
 import {ICON_STROKE_WIDTH, NAV_ICON_MAP} from './navIcons';
 
 export interface MobileNavigationProps {
@@ -200,6 +201,22 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                                 />
                                 <span>{item.label}</span>
                               </Link>
+                              {item.children && item.children.length > 0 ? (
+                                <ul className="mt-0.5 space-y-0.5 border-s border-sidebar-border/80 ms-5 ps-3">
+                                  {item.children.map((child) => (
+                                    <li key={child.id}>
+                                      <Link
+                                        to={child.to}
+                                        search={child.search}
+                                        onClick={() => setDrawerOpen(false)}
+                                        className="flex min-h-[44px] items-center rounded-[var(--radius-nav)] px-2.5 text-[length:var(--fs-secondary)] font-medium text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground"
+                                      >
+                                        {child.label}
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : null}
                             </li>
                           );
                         })}
@@ -285,10 +302,27 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                           />
                           <span>{item.label}</span>
                         </Link>
+                        {item.children && item.children.length > 0 ? (
+                          <ul className="mt-0.5 space-y-0.5 border-s border-sidebar-border/80 ms-5 ps-3">
+                            {item.children.map((child) => (
+                              <li key={child.id}>
+                                <Link
+                                  to={child.to}
+                                  search={child.search}
+                                  onClick={() => setDrawerOpen(false)}
+                                  className="flex min-h-[44px] items-center rounded-[var(--radius-nav)] px-2.5 text-[length:var(--fs-secondary)] font-medium text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground"
+                                >
+                                  {child.label}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
                       </li>
                     );
                   })}
                 </ul>
+                <PWAInstallButton variant="secondary" size="sm" className="mt-2.5 w-full justify-center" />
               </div>
             </nav>
           </SheetBody>

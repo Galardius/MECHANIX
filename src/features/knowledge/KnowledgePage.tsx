@@ -231,7 +231,7 @@ export function KnowledgePage() {
       toast.error(result.error);
       return;
     }
-    invalidateDemoData();
+    invalidateDemoData(['knowledge', 'equipment', 'search']);
     setFormOpen(false);
     if (selectedEntry && editingEntry && selectedEntry.docId === editingEntry.docId) {
       setSelectedEntry(result.data);
@@ -254,7 +254,7 @@ export function KnowledgePage() {
       toast.error(res.error);
       return;
     }
-    invalidateDemoData();
+    invalidateDemoData(['knowledge', 'equipment', 'search']);
     if (selectedEntry?.docId === entry.docId) {
       setSelectedEntry(res.data);
     }

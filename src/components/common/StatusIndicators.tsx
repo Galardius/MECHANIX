@@ -1,11 +1,13 @@
 import * as React from 'react';
 import {
+  AlertCircle,
   Archive,
   Building2,
   CalendarClock,
   CheckCircle2,
   Clock,
   OctagonAlert,
+  ShieldAlert,
   Wrench,
 } from 'lucide-react';
 import {
@@ -58,6 +60,16 @@ const TASK_STATUS_VARIANT: Record<CorrectiveActionStatus, BadgeProps['variant']>
   closed: 'success',
 };
 
+const TASK_STATUS_ICON: Record<
+  CorrectiveActionStatus,
+  React.ComponentType<{className?: string; strokeWidth?: number}>
+> = {
+  open: AlertCircle,
+  in_progress: Clock,
+  pending_approval: ShieldAlert,
+  closed: CheckCircle2,
+};
+
 export function TaskStatusBadge({
   status,
   className,
@@ -65,9 +77,10 @@ export function TaskStatusBadge({
   readonly status: CorrectiveActionStatus;
   readonly className?: string;
 }) {
+  const Icon = TASK_STATUS_ICON[status];
   return (
     <Badge variant={TASK_STATUS_VARIANT[status]} className={className}>
-      <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span>{TASK_STATUS_LABELS[status]}</span>
     </Badge>
   );
@@ -97,7 +110,7 @@ export function FrequencyBadge({
 
 export function ExternalVendorBadge({className}: {readonly className?: string}) {
   return (
-    <Badge variant="outline" className={cn('text-muted-foreground', className)}>
+    <Badge variant="freq-vendor" className={className}>
       <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span>גורם חוץ</span>
     </Badge>

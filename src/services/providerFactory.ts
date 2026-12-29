@@ -1,7 +1,6 @@
 import {MechanixApiClient} from './apiClient';
 import {ApiMechanixService} from './apiRepository';
 import {readBrowserCookie} from './authClient';
-import {DemoMechanixService} from './demoRepository';
 import type {MechanixDataService} from './types';
 
 export type DataProviderMode = 'demo' | 'api';
@@ -38,9 +37,34 @@ export function resolveDataProviderMode(
   if (raw === 'api') {
     return 'api';
   }
-  throw new DataProviderConfigError(
-    'ערך VITE_DATA_MODE אינו תקין. נדרש "demo" או "api".',
-  );
+  throw new DataProviderConfigError('ערך VITE_DATA_MODE אינו תקין. נדרש "demo" או "api".');
+}
+
+/**
+ * Lazily loads DemoMechanixService (and its fixtures/operational store) via dynamic import
+ * so production `VITE_DATA_MODE=api` builds never bundle demo fixtures into the main chunk.
+ */
+function createLazyDemoService(): MechanixDataService {
+  let instancePromise: Promise<MechanixDataService> | null = null;
+  const load = (): Promise<MechanixDataService> => {
+    if (!instancePromise) {
+      instancePromise = import('./demoRepository').then(
+        (mod) => new mod.DemoMechanixService(),
+      );
+    }
+    return instancePromise;
+  };
+
+  return new Proxy({} as MechanixDataService, {
+    get(_target, prop: string | symbol) {
+      if (prop === 'then') return undefined;
+      return (...args: readonly unknown[]) =>
+        load().then((svc) => {
+          const fn = Reflect.get(svc, prop) as (...params: readonly unknown[]) => unknown;
+          return Reflect.apply(fn, svc, [...args]);
+        });
+    },
+  });
 }
 
 /**
@@ -60,7 +84,7 @@ export function createMechanixDataService(
         }),
     );
   }
-  return new DemoMechanixService();
+  return createLazyDemoService();
 }
 
 let activeService: MechanixDataService | null = null;

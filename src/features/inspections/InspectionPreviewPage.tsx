@@ -1,15 +1,14 @@
 import * as React from 'react';
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
-import {Link, useNavigate, useSearch} from '@tanstack/react-router';
+import {useNavigate, useSearch} from '@tanstack/react-router';
 import {Controller, useForm, useWatch} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {
   AlertTriangle,
-  Archive,
   CheckCircle2,
   ClipboardCheck,
   FileCheck2,
-  Pencil,
+  MessageSquarePlus,
   Plus,
   Printer,
   RotateCcw,
@@ -57,8 +56,6 @@ import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {ActionBar} from '@/components/common/ActionBar';
 import {DialogLayout} from '@/components/common/DialogLayout';
-import {PageToolbar} from '@/components/common/PageToolbar';
-import {EmptyState} from '@/components/feedback/EmptyState';
 import {
   EquipmentStatusBadge,
   TechCode,
@@ -76,6 +73,8 @@ import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {cn} from '@/lib/utils';
 import {InspectionTemplateDialog} from './InspectionTemplateDialog';
 import {InspectionReportDialog} from './InspectionReportDialog';
+import {InspectionHistoryTab} from './InspectionHistoryTab';
+import {InspectionTemplatesTab} from './InspectionTemplatesTab';
 
 interface CompletedPreviewRecord {
   readonly eqId: string;
@@ -153,12 +152,9 @@ export function InspectionPreviewPage() {
     return 'execute';
   });
   const [selectedSchedOverride, setSelectedSchedOverride] = React.useState<string | null>(null);
-  const [historyQuery, setHistoryQuery] = React.useState('');
-  const [historyEqFilter, setHistoryEqFilter] = React.useState('all');
-  const [historyResultFilter, setHistoryResultFilter] = React.useState<
-    'all' | 'passed' | 'passed_with_issues'
-  >('all');
-  const [showArchivedTemplates, setShowArchivedTemplates] = React.useState(false);
+  const [expandedNoteIndices, setExpandedNoteIndices] = React.useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
   const [templateDialogOpen, setTemplateDialogOpen] = React.useState(false);
   const [editingTemplate, setEditingTemplate] = React.useState<InspectionTemplate | null>(null);
   const [selectedReportEntry, setSelectedReportEntry] =
@@ -411,6 +407,7 @@ export function InspectionPreviewPage() {
       setDraftSavedAt(null);
       setLastSavedSnapshot(null);
       setSelectedSchedOverride(null);
+      setExpandedNoteIndices(new Set());
     },
     [templates, activeTemplate, form, currentUser],
   );
@@ -834,35 +831,17 @@ export function InspectionPreviewPage() {
 
   void watchedGeneralNotes;
 
-  const filteredHistory = React.useMemo(() => {
-    const q = historyQuery.trim().toLowerCase();
-    return signedInspections.filter((entry) => {
-      if (historyEqFilter !== 'all' && entry.eqId !== historyEqFilter) return false;
-      if (historyResultFilter !== 'all' && entry.result !== historyResultFilter) return false;
-      if (!q) return true;
-      return [
-        entry.inspectionId,
-        entry.eqId,
-        entry.eqName,
-        entry.technicianName,
-        entry.signatureName,
-        entry.templateTitle ?? entry.templateId,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [signedInspections, historyQuery, historyEqFilter, historyResultFilter]);
-
-  const displayedTemplates = React.useMemo(() => {
-    const base = showArchivedTemplates ? allTemplates : templates;
-    if (!freqFilter) return base;
-    const freqLabel = FREQUENCY_LABELS[freqFilter];
-    return base.filter((tpl) => {
-      const hay = `${tpl.title} ${tpl.templateId} ${tpl.equipmentFamily}`;
-      return hay.includes(freqLabel);
-    });
-  }, [showArchivedTemplates, allTemplates, templates, freqFilter]);
+  const checklistProgress = React.useMemo(() => {
+    const total = activeTemplate?.items.length ?? 0;
+    let answered = 0;
+    let failed = 0;
+    for (const item of normalizedWatchedItems) {
+      if (item.value) answered += 1;
+      if (item.value === 'fail') failed += 1;
+    }
+    const percent = total > 0 ? Math.round((answered / total) * 100) : 0;
+    return {total, answered, failed, percent};
+  }, [activeTemplate, normalizedWatchedItems]);
 
   const familySuggestions = React.useMemo(
     () => families.map((f) => f.name),
@@ -1249,27 +1228,73 @@ export function InspectionPreviewPage() {
             title={activeTemplate.title}
             description="סמנו עבור כל סעיף: תקין, ליקוי או לא רלוונטי. סעיפי חובה נגזרים מהתבנית בלבד."
           >
+            {/* Live Checklist Progress Bar */}
+            <div className="space-y-1.5 rounded-[var(--radius-dropdown)] border border-border bg-secondary/35 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[length:var(--fs-badge)]">
+                <span className="font-medium text-foreground">
+                  התקדמות סעיפים:{' '}
+                  <TechCode className="font-semibold">
+                    {checklistProgress.answered}/{checklistProgress.total}
+                  </TechCode>
+                </span>
+                <div className="flex items-center gap-2">
+                  {checklistProgress.failed > 0 ? (
+                    <Badge variant="warning">{checklistProgress.failed} ליקויים</Badge>
+                  ) : null}
+                  <TechCode className="font-semibold text-muted-foreground">
+                    {checklistProgress.percent}%
+                  </TechCode>
+                </div>
+              </div>
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+                role="progressbar"
+                aria-label="התקדמות מילוי סעיפי הביקורת"
+                aria-valuenow={checklistProgress.answered}
+                aria-valuemin={0}
+                aria-valuemax={checklistProgress.total}
+              >
+                <div
+                  className={cn(
+                    'h-full transition-all duration-[var(--duration-default)]',
+                    checklistProgress.failed > 0
+                      ? 'bg-[var(--status-warning)]'
+                      : checklistProgress.percent === 100
+                        ? 'bg-[var(--status-success)]'
+                        : 'bg-primary',
+                  )}
+                  style={{width: `${checklistProgress.percent}%`}}
+                />
+              </div>
+            </div>
+
             <div className="divide-y divide-border rounded-[var(--radius-dropdown)] border border-border bg-card">
               {activeTemplate.items.map((item, idx) => {
                 const currentAnswer = watchedItems?.[idx];
                 const selectedVal = currentAnswer?.value ?? '';
+                const hasNoteContent = (currentAnswer?.note ?? '').trim().length > 0;
                 const needsNaNote =
                   selectedVal === 'na' &&
                   activeTemplate.requireNaJustification &&
-                  (currentAnswer?.note ?? '').trim().length === 0;
+                  !hasNoteContent;
+                const noteExpandedOnMobile =
+                  selectedVal === 'fail' ||
+                  selectedVal === 'na' ||
+                  hasNoteContent ||
+                  expandedNoteIndices.has(item.index);
 
                 const prevSection = idx > 0 ? activeTemplate.items[idx - 1]?.section : undefined;
                 const showSectionHeader =
                   Boolean(item.section?.trim()) && item.section?.trim() !== prevSection?.trim();
 
                 return (
-                  <div key={item.index} className="space-y-3 p-4">
+                  <div key={item.index} className="space-y-2.5 p-3.5 sm:space-y-3 sm:p-4">
                     {showSectionHeader ? (
                       <div className="rounded-[var(--radius-btn-sm)] bg-secondary/45 px-2.5 py-1 text-[length:var(--fs-badge)] font-semibold text-foreground">
                         {item.section}
                       </div>
                     ) : null}
-                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                    <div className="flex flex-col gap-2.5 md:flex-row md:items-start md:justify-between md:gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="mech-code text-[length:var(--fs-badge)] font-semibold text-muted-foreground">
@@ -1297,7 +1322,7 @@ export function InspectionPreviewPage() {
                           markFormEdited();
                         }}
                         aria-label={`תוצאת ${item.label}`}
-                        className="inline-flex shrink-0 flex-wrap items-center gap-1.5"
+                        className="grid w-full shrink-0 grid-cols-3 gap-1.5 md:inline-flex md:w-auto md:flex-wrap md:items-center"
                       >
                         {ITEM_CHOICES.map((choice) => {
                           const isSelected = selectedVal === choice.value;
@@ -1306,7 +1331,7 @@ export function InspectionPreviewPage() {
                               key={choice.value}
                               value={choice.value}
                               className={cn(
-                                'min-h-[var(--control-h-sm)] rounded-[var(--radius-btn-sm)] border px-3 text-[length:var(--fs-secondary)] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring',
+                                'min-h-[var(--control-h-md)] rounded-[var(--radius-btn-sm)] border px-2 text-center text-[length:var(--fs-secondary)] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring md:min-h-[var(--control-h-sm)] md:px-3',
                                 isSelected
                                   ? choice.activeClass
                                   : 'border-border bg-secondary/45 text-muted-foreground hover:text-foreground',
@@ -1319,7 +1344,27 @@ export function InspectionPreviewPage() {
                       </RadioGroupPrimitive.Root>
                     </div>
 
-                    <div>
+                    {!noteExpandedOnMobile ? (
+                      <div className="md:hidden">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() =>
+                            setExpandedNoteIndices((prev) => {
+                              const next = new Set(prev);
+                              next.add(item.index);
+                              return next;
+                            })
+                          }
+                        >
+                          <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          <span>הוספת הערה לסעיף</span>
+                        </Button>
+                      </div>
+                    ) : null}
+
+                    <div className={cn(!noteExpandedOnMobile && 'hidden md:block')}>
                       <Input
                         placeholder={
                           selectedVal === 'na'
@@ -1449,222 +1494,30 @@ export function InspectionPreviewPage() {
       </FormLayout>
         </TabsContent>
 
-        <TabsContent value="history" className="space-y-4">
-          <PageToolbar
-            start={
-              <>
-                <Input
-                  value={historyQuery}
-                  onChange={(e) => setHistoryQuery(e.target.value)}
-                  placeholder="חיפוש לפי קוד ביקורת, ציוד, תבנית או מבצע..."
-                  aria-label="חיפוש בהיסטוריית ביקורות"
-                  className="min-w-[200px] flex-1 sm:max-w-xs"
-                />
-                <select
-                  aria-label="סינון לפי ציוד"
-                  value={historyEqFilter}
-                  onChange={(e) => setHistoryEqFilter(e.target.value)}
-                  className="mech-field h-[var(--control-h-md)] px-2.5 text-[length:var(--fs-table)]"
-                >
-                  <option value="all">כל הציוד</option>
-                  {equipmentList.map((eq) => (
-                    <option key={eq.eqId} value={eq.eqId}>
-                      {eq.eqId} · {eq.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="סינון לפי תוצאת ביקורת"
-                  value={historyResultFilter}
-                  onChange={(e) =>
-                    setHistoryResultFilter(
-                      e.target.value as 'all' | 'passed' | 'passed_with_issues',
-                    )
-                  }
-                  className="mech-field h-[var(--control-h-md)] px-2.5 text-[length:var(--fs-table)]"
-                >
-                  <option value="all">כל התוצאות</option>
-                  <option value="passed">{INSPECTION_RESULT_LABELS.passed}</option>
-                  <option value="passed_with_issues">
-                    {INSPECTION_RESULT_LABELS.passed_with_issues}
-                  </option>
-                </select>
-              </>
-            }
+        <TabsContent value="history">
+          <InspectionHistoryTab
+            signedInspections={signedInspections}
+            equipmentList={equipmentList}
+            onSelectReport={setSelectedReportEntry}
           />
-
-          {filteredHistory.length === 0 ? (
-            <EmptyState
-              title="אין דוחות ביקורת חתומים להצגה"
-              description="ביקורות שנחתמו בלשונית ביצוע ביקורת יישמרו כאן כצילום מצב בלתי ניתן לשינוי להדפסת A4."
-            />
-          ) : (
-            <div className="space-y-3">
-              {filteredHistory.map((entry) => (
-                <Card key={entry.inspectionId}>
-                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <TechCode className="font-semibold text-[var(--interactive-fg)]">
-                          {entry.inspectionId}
-                        </TechCode>
-                        <Badge
-                          variant={entry.result === 'passed_with_issues' ? 'warning' : 'success'}
-                        >
-                          {INSPECTION_RESULT_LABELS[entry.result]}
-                        </Badge>
-                        <Badge variant="info">{SIGNATURE_STATUS_LABELS[entry.signatureStatus]}</Badge>
-                        {entry.templateVersion ? (
-                          <Badge variant="outline">מהדורה {entry.templateVersion}</Badge>
-                        ) : null}
-                      </div>
-                      <div className="text-[length:var(--fs-table)] font-semibold text-foreground">
-                        <Link
-                          to="/equipment/$id"
-                          params={{id: entry.eqId}}
-                          className="hover:underline"
-                        >
-                          {entry.eqName} (<TechCode>{entry.eqId}</TechCode>)
-                        </Link>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2 text-[length:var(--fs-badge)] text-muted-foreground">
-                        <span>{entry.templateTitle ?? entry.templateId}</span>
-                        <span aria-hidden="true">·</span>
-                        <TechCode>{formatDisplayDate(entry.inspectionDate)}</TechCode>
-                        <span aria-hidden="true">·</span>
-                        <span>מבצע: {entry.technicianName}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>חתימה: {entry.signatureName}</span>
-                        {entry.schedId ? (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              תזמון: <TechCode>{entry.schedId}</TechCode>
-                            </span>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      {entry.correctiveActionId ? (
-                        <Button asChild variant="secondary" size="xs">
-                          <Link to="/tasks">פעולה מתקנת ({entry.correctiveActionId})</Link>
-                        </Button>
-                      ) : null}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => setSelectedReportEntry(entry)}
-                      >
-                        <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        <span>דוח A4</span>
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
         </TabsContent>
 
-        <TabsContent value="templates" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[length:var(--fs-secondary)] text-muted-foreground">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-[var(--primary)]"
-                checked={showArchivedTemplates}
-                onChange={(e) => setShowArchivedTemplates(e.target.checked)}
-              />
-              <span>הצגת תבניות בארכיון ({allTemplates.filter((t) => t.isArchived).length})</span>
-            </label>
-            {!isAdmin ? (
-              <Badge variant="neutral">ניהול תבניות מורשה למנהל מערכת בלבד</Badge>
-            ) : null}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {displayedTemplates.map((tpl) => (
-              <Card key={tpl.templateId} className={tpl.isArchived ? 'opacity-75' : undefined}>
-                <CardHeader className="border-b border-border pb-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <TechCode className="text-[length:var(--fs-badge)]">
-                          {tpl.templateId}
-                        </TechCode>
-                        <Badge variant="outline">מהדורה {tpl.version ?? 1}</Badge>
-                        {tpl.isArchived ? <Badge variant="archived">בארכיון</Badge> : null}
-                      </div>
-                      <CardTitle className="text-[length:var(--fs-table)]">{tpl.title}</CardTitle>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3 pt-3 text-[length:var(--fs-badge)]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="neutral">
-                      {tpl.model === 'single_equipment' ? 'ציוד יחיד' : 'סבב קבוצה'}
-                    </Badge>
-                    {tpl.equipmentFamily ? (
-                      <Badge variant="info">משפחה: {tpl.equipmentFamily}</Badge>
-                    ) : null}
-                    <Badge variant="outline">{tpl.items.length} סעיפים</Badge>
-                    <Badge variant="outline">{tpl.mandatoryItemIndices.length} חובה</Badge>
-                    {tpl.criticalItemIndices.length > 0 ? (
-                      <Badge variant="warning">{tpl.criticalItemIndices.length} קריטיים</Badge>
-                    ) : null}
-                  </div>
-                  <div className="text-muted-foreground">
-                    {tpl.requireNaJustification
-                      ? 'נדרש נימוק בעת סימון לא רלוונטי (NA).'
-                      : 'נימוק ל־NA אופציונלי בתבנית זו.'}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
-                    {!tpl.isArchived ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => {
-                          handleSelectTemplate(tpl.templateId);
-                          setActiveTab('execute');
-                        }}
-                      >
-                        <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        <span>שימוש לביקורת</span>
-                      </Button>
-                    ) : null}
-                    {isAdmin ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => {
-                            setEditingTemplate(tpl);
-                            setTemplateDialogOpen(true);
-                          }}
-                        >
-                          <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          <span>עריכה</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => handleToggleTemplateArchive(tpl)}
-                        >
-                          <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          <span>{tpl.isArchived ? 'שחזור' : 'ארכיון'}</span>
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+        <TabsContent value="templates">
+          <InspectionTemplatesTab
+            templates={templates}
+            allTemplates={allTemplates}
+            freqFilter={freqFilter}
+            isAdmin={isAdmin}
+            onUseTemplate={(templateId) => {
+              handleSelectTemplate(templateId);
+              setActiveTab('execute');
+            }}
+            onEditTemplate={(tpl) => {
+              setEditingTemplate(tpl);
+              setTemplateDialogOpen(true);
+            }}
+            onToggleArchive={handleToggleTemplateArchive}
+          />
         </TabsContent>
       </Tabs>
 

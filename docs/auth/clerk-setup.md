@@ -113,7 +113,7 @@
 
 ## 7. שילוב Frontend ומסך כניסה (Milestone 1.9)
 
-- **חבילה מותקנת:** `@clerk/react@6.22.4` (Core 3 Signal-based `useSignIn()`, תואם React 19.3.1 ו־Vite 8).
+- **חבילה מותקנת:** `@clerk/react@6.22.4` (Core 3 Signal-based `useSignIn()`, תואם React 19 ו־Vite 8).
 - **אתחול מותנה (`src/app/providers/AuthProvider.tsx`):** `<ClerkProvider>` נטען **רק** כאשר `VITE_AUTH_MODE=clerk` וקיים `VITE_CLERK_PUBLISHABLE_KEY` תקין (`pk_*`). במצב `demo` (ברירת מחדל) Clerk אינו נטען כלל. תצורה חסרה/פגומה או דליפת `sk_*` נכשלות סגור (`misconfigured`) ללא fallback לדמו.
 - **מסלול כניסה רשמי (`src/features/auth/LoginFormView.tsx`, `ClerkLoginFlow.tsx`, `LoginPage.tsx`):**
   - עברית ו־RTL מובנה, כרטיס יחיד ומאופק עם טוקנים ורכיבים קיימים בלבד.
@@ -146,10 +146,10 @@
 
 ## 9. ממצאי בדיקה לקריאה בלבד של Clerk Development instance וצעדים שנותרו לבעל המוצר
 
-בבדיקה לקריאה בלבד של האפליקציה הקיימת `MECHANIX` (`app_3O4gocOUaHAVOxQE3j0Nzo7bQ5i`, instance: `ins_3O4goaPkAJ8PQ5fAdUoHmEQLETR`):
+בבדיקה לקריאה בלבד של אפליקציית ה־Development ב־Clerk (מזהים מנוהלים מחוץ ל־Git):
 - **תקין:** כל ספקי OAuth החברתיים מושבתים (`enabled: false`), סיסמה מופעלת ונדרשת (`min_length: 15`), `device_trust` פעיל.
 - **נדרשת פעולת בעל מוצר (לא שונה מרחוק ללא אישור):**
-  1. **מצב גישה (`auth_access_control.sign_up_mode`):** מוגדר כרגע כ־`public` — יש להעביר ל־**Invite-only / Restricted** ב־Clerk Dashboard.
+  1. **מצב גישה (`auth_access_control.sign_up_mode`):** יש לוודא העברה מ־`public` ל־**Invite-only / Restricted** ב־Clerk Dashboard.
   2. **אסטרטגיות דוא״ל (`auth_email.sign_in_strategies`):** `email_code` פעיל לצד סיסמה — מומלץ לאמת אם להשאיר סיסמה בלבד או גם קוד חד־פעמי.
   3. **הוספת מפתחות מקומיים:** הזנת `VITE_CLERK_PUBLISHABLE_KEY` ב־`.env.local` ו־`CLERK_SECRET_KEY`/`CLERK_PUBLISHABLE_KEY`/`CLERK_ISSUER`/`CLERK_AUTHORIZED_PARTIES` ב־`.dev.vars`.
   4. **משתמש בדיקה סינתטי ומיפוי מפורש:** יצירת משתמש סינתטי אחד (ללא פרטים אמיתיים) ומיפויו באמצעות `bun run db:map-identity`.
@@ -160,5 +160,5 @@
 1. השלמת הקשחת Clerk Development instance ואימות חי מקצה לקצה (סעיף 9 לעיל).
 2. חשיפת נתיב Webhook מאומת Svix (`POST /api/v1/auth/webhooks/clerk`) + Rate Limiting ב־Workers (לוודא שהנתיב ציבורי ומאומת אך ורק ע״י `verifyWebhook` + `CLERK_WEBHOOK_SIGNING_SECRET`).
 3. הקמת סביבת staging / D1 / R2 מרוחקות ב־Cloudflare, הרצת מיגרציות ותרגול שחזור מרוחק.
-4. הכרעה על שם ה־Worker ב־`wrangler.jsonc` (`"electrocore"` מול `"mechanix"`).
+4. שם ה־Worker ב־`wrangler.jsonc` עודכן כבר ל־`"mechanix"` — יש לוודא התאמה מול הגדרות הפריסה ב־Cloudflare לפני מעבר לייצור.
 5. החלטה עסקית על אכיפת MFA למשתמשים פריווילגיים (`admin`, `manager`) ומסלול תשלום מתאים לפני עלייה לייצור.

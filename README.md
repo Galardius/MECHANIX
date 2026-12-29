@@ -15,7 +15,7 @@ bun run build      # בנייה לייצור
 
 ## מחסנית טכנולוגית
 - **Frontend:** React 19, TypeScript (strict), Vite 8, Tailwind CSS v4, shadcn/ui (`src/components/ui/`), Radix UI, Lucide React (`strokeWidth={1.75}`), TanStack Router / Query / Table, React Hook Form, Zod, date-fns.
-- **Backend (בפיתוח):** Cloudflare Workers, Hono, Drizzle ORM, D1, מתאם Clerk (`@clerk/backend`, `@clerk/hono`, `@clerk/react`).
+- **Backend:** Cloudflare Workers, Hono, Drizzle ORM, D1, מתאם Clerk (`@clerk/backend`, `@clerk/hono`, `@clerk/react`).
 - **מנהל חבילות:** `bun` בלבד (`bun.lock`).
 
 ## מבנה תיקיות עיקרי
@@ -35,4 +35,4 @@ bun run build      # בנייה לייצור
 ## סביבות ו־Git
 - ענף ראשי: `main` (פריסה אוטומטית ב־Cloudflare Workers).
 - ענף גיבוי מוגן: `backup/pre-rebuild-7630c97`.
-- אחסון מקומי מבודד: `mechanix_2_ui_prefs_v1` (העדפות UI) ו־`mechanix_2_demo_inspection_drafts_v1` (טיוטות דמו).
+- אחסון מקומי מבודד: `mechanix_2_ui_prefs_v1` (העדפות UI), `mechanix_2_demo_inspection_drafts_v1` (טיוטות ביקורת בדמו), ו־`mechanix_2_demo_ops_v1` (מצב תפעולי בדמו).

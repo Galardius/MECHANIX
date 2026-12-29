@@ -20,7 +20,7 @@ import {useTheme} from '@/app/providers/ThemeProvider';
 import {
   useContactsPreview,
   useDemoInspectionTemplates,
-  useDemoUsers,
+  useCatalogActor,
   useInvalidateDemoOperationalData,
   useMaintenanceSchedules,
   useManagedCategories,
@@ -42,8 +42,7 @@ import {BackupRestoreSection} from './BackupRestoreSection';
 
 export function SettingsPage() {
   const {activeUserId} = useTheme();
-  const {data: users = []} = useDemoUsers();
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
+  const {currentUser, canManage, remote} = useCatalogActor(activeUserId);
   const invalidateAll = useInvalidateDemoOperationalData();
 
   const {data: locations = []} = useManagedLocations();
@@ -55,10 +54,10 @@ export function SettingsPage() {
   const {data: certData} = useVendorCertificates({includeArchived: false});
   const {data: notificationPrefs} = useNotificationPreferences();
 
-  const isAdmin = currentUser
+  const isAdmin = canManage && currentUser
     ? hasPermission(currentUser.role, 'manage_users_and_base_data')
     : false;
-  const canConfigureAlerts = currentUser
+  const canConfigureAlerts = !remote && currentUser
     ? hasPermission(currentUser.role, 'approve_corrective_closure')
     : false;
 
@@ -379,7 +378,7 @@ export function SettingsPage() {
       {isAdmin && currentUser ? (
         <div className="space-y-4">
           <DataImportSection currentUser={currentUser} />
-          <BackupRestoreSection currentUser={currentUser} />
+          {!remote && <BackupRestoreSection currentUser={currentUser} />}
         </div>
       ) : (
         <Card>

@@ -24,7 +24,7 @@ import type {
   ManagedLocationRecord,
 } from '@shared/types/domain';
 import {
-  useDemoUsers,
+  useCatalogActor,
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useMaintenanceSchedules,
@@ -83,15 +83,14 @@ export function EquipmentPage() {
   const searchParams = equipmentSearch.parse(useSearch({strict: false}));
   const {activeUserId, preferences, updatePreferences} = useTheme();
 
-  const {data: users = []} = useDemoUsers();
+  const {currentUser, canManage} = useCatalogActor(activeUserId);
   const {data: equipment = [], isLoading, isError, refetch} = useEquipmentList();
   const {data: activeSchedules = []} = useMaintenanceSchedules({includeArchived: false});
   const {data: managedLocations = []} = useManagedLocations();
   const {data: managedCategories = []} = useManagedCategories();
   const invalidateDemoData = useInvalidateDemoOperationalData();
 
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
-  const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
+  const isAdmin = canManage && currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
 
   const {families, departments, units} = React.useMemo(() => catalogSummary(equipment), [equipment]);
   const familyFilter = searchParams.family ?? ALL_VALUE;

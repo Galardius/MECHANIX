@@ -1,3 +1,4 @@
+import {resolveDataProviderMode} from '@/services/providerFactory';
 import * as React from 'react';
 import {Link, useNavigate} from '@tanstack/react-router';
 import {
@@ -515,12 +516,14 @@ export function DashboardPage() {
       </div>
 
       {/* Subtle Demo Scope Note */}
-      <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
-        <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span>
-          תצוגת הדגמה מבודדת — כל הנתונים נגזרים ממאגר ההדגמה המתמשך ללא כתיבה לנתוני ייצור.
-        </span>
-      </div>
+      {resolveDataProviderMode() === 'demo' && (
+        <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>
+            תצוגת הדגמה מבודדת — כל הנתונים נגזרים ממאגר ההדגמה המתמשך ללא כתיבה לנתוני ייצור.
+          </span>
+        </div>
+      )}
     </PageContainer>
   );
 }

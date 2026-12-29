@@ -821,7 +821,7 @@ export class ApiMechanixService implements MechanixDataService {
 
   async executeAtomicImport(
     _actor: DemoUser,
-    _preview: ImportValidationPreview,
+    preview: ImportValidationPreview,
   ): Promise<
     ServiceActionResult<{
       readonly entity: ImportEntityType;
@@ -829,7 +829,22 @@ export class ApiMechanixService implements MechanixDataService {
       readonly executedAtIso: string;
     }>
   > {
-    return notImplementedEndpoint('executeAtomicImport');
+    if (preview.entity !== 'equipment' || !preview.canImport || !preview.validRows.length ||
+        preview.totalRows !== preview.validRows.length || preview.invalidRows.length) {
+      return {ok: false, error: 'נדרש קובץ ציוד תקין ללא שורות חסומות.'};
+    }
+    return executeAction(async () => {
+      const rows = preview.validRows.map(({normalized}) => {
+        if (normalized?.kind !== 'equipment') {
+          throw new ApiClientError(400, 'VALIDATION_ERROR', 'שורת ציוד לא תקינה.');
+        }
+        return {...normalized.data, isUnscheduled: true};
+      });
+      const result = await this.client.post<{
+        entity: 'equipment'; importedCount: number; executedAtIso: string;
+      }>('/equipment/import', {body: rows});
+      return result.data;
+    });
   }
 
   async exportDemoBackup(_actor: DemoUser): Promise<ServiceActionResult<DemoBackupEnvelope>> {

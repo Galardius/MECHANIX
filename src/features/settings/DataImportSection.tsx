@@ -1,3 +1,4 @@
+import {buildCsvContent} from '@shared/domain/spreadsheetExport';
 import * as React from 'react';
 import {
   AlertTriangle,
@@ -63,6 +64,7 @@ function downloadCsvFile(content: string, filename: string): void {
 }
 
 export function DataImportSection({currentUser}: {readonly currentUser: DemoUser}) {
+  const remote = !currentUser.isDemoAccount;
   const invalidateAll = useInvalidateDemoOperationalData();
   const {data: equipment = []} = useEquipmentList();
   const {data: locations = []} = useManagedLocations();
@@ -114,6 +116,8 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    setConfirmed(false);
+    setColumnOverrides({});
     setFileName(file.name);
     setImportSummary(null);
     setExecutionError(null);
@@ -122,7 +126,9 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
   };
 
   const handleDownloadTemplate = () => {
-    const csv = buildImportTemplateCsv(entity);
+    const csv = remote
+      ? buildCsvContent(IMPORT_FIELD_SPECS.equipment.map((field) => field.labelHe), [])
+      : buildImportTemplateCsv(entity);
     downloadCsvFile(csv, `mechanix-import-template-${entity}-${getTodayIso()}.csv`);
   };
 
@@ -142,6 +148,8 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
       setRawCsv('');
       setFileName(null);
       setConfirmed(false);
+    } catch {
+      setExecutionError('לא התקבל אישור שמירה. רעננו את רשימת הציוד לפני ניסיון נוסף.');
     } finally {
       setIsExecuting(false);
     }
@@ -168,6 +176,7 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
         <div className="rounded-[var(--radius-nav)] border border-border bg-secondary/40 p-3 text-[length:var(--fs-badge)] text-muted-foreground space-y-1">
           <div className="font-semibold text-foreground">כללי בטיחות לייבוא נתונים:</div>
           <ul className="list-disc ps-5 space-y-0.5">
+            {remote && <li>עד 50 רשומות ציוד בקובץ. קטגוריות ומיקומים חסרים ייווצרו בשמירה.</li>}
             <li>רשומות קיימות לעולם אינן נדרסות בשקט — כל כפילות מזוהה וחוסמת את האצווה.</li>
             <li>ייבוא ציוד חדש אינו יוצר תזמוני תחזוקה אוטומטית (נשמר לא מתוזמן עד להגדרה מפורשת).</li>
             <li>כללי ההתאמה המאושרים (כולל אי־תזמון AC-DN-01 / AC-DN-02) נשמרים במלואם.</li>
@@ -194,7 +203,7 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ALL_IMPORT_ENTITIES.map((item) => (
+                {ALL_IMPORT_ENTITIES.filter((item) => !remote || item === 'equipment').map((item) => (
                   <SelectItem key={item} value={item}>
                     {IMPORT_ENTITY_LABELS[item]}
                   </SelectItem>
@@ -404,7 +413,10 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
             ) : null}
 
             {/* Explicit Confirmation + Atomic Execution */}
-            {preview.canImport ? (
+            {remote && preview.totalRows > 50 && (
+              <p role="alert">ניתן לייבא עד 50 רשומות בכל קובץ. פצלו את הקובץ ונסו שוב.</p>
+            )}
+            {preview.canImport && (!remote || preview.totalRows <= 50) ? (
               <div className="space-y-3 border-t border-border pt-3">
                 <label className="flex cursor-pointer items-start gap-2.5 text-[length:var(--fs-secondary)]">
                   <input
@@ -415,7 +427,7 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
                   />
                   <span>
                     אני מאשר/ת ייבוא אטומי של <TechCode>{preview.validRows.length}</TechCode> רשומות
-                    מסוג <strong>{IMPORT_ENTITY_LABELS[entity]}</strong> למאגר ההדגמה המקומי, לאחר
+                    מסוג <strong>{IMPORT_ENTITY_LABELS[entity]}</strong> {remote ? 'למסד הנתונים המשותף' : 'למאגר ההדגמה המקומי'}, לאחר
                     בדיקת התצוגה המקדימה.
                   </span>
                 </label>

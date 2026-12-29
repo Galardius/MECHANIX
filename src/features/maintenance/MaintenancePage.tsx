@@ -576,44 +576,10 @@ export function MaintenancePage() {
                     />
                   ) : null}
                 </Button>
-                {isAdmin ? (
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    onClick={() => openCreateSchedule()}
-                    aria-label="תיאום טיפול חדש"
-                  >
-                    <Plus className="h-4 w-4" strokeWidth={1.75} />
-                  </Button>
-                ) : null}
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
-              <TabsList className="no-print h-9 w-full justify-between gap-1 rounded-none border-0 bg-transparent p-0 shadow-none sm:w-auto sm:justify-start">
-                <TabsTrigger
-                  value="monthly"
-                  className="h-9 flex-1 gap-1.5 rounded-[var(--radius-btn-sm)] border-0 bg-transparent px-3 text-[length:var(--fs-button)] font-medium text-muted-foreground shadow-none hover:bg-secondary/60 hover:text-foreground data-[state=active]:bg-secondary data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none sm:flex-initial"
-                >
-                  <CalendarDays className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <span>לוח שנה</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="annual"
-                  className="h-9 flex-1 gap-1.5 rounded-[var(--radius-btn-sm)] border-0 bg-transparent px-3 text-[length:var(--fs-button)] font-medium text-muted-foreground shadow-none hover:bg-secondary/60 hover:text-foreground data-[state=active]:bg-secondary data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none sm:flex-initial"
-                >
-                  <Grid3X3 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <span>תצוגה שנתית</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="list"
-                  className="h-9 flex-1 gap-1.5 rounded-[var(--radius-btn-sm)] border-0 bg-transparent px-3 text-[length:var(--fs-button)] font-medium text-muted-foreground shadow-none hover:bg-secondary/60 hover:text-foreground data-[state=active]:bg-secondary data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none sm:flex-initial"
-                >
-                  <List className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <span>תצוגת רשימה</span>
-                </TabsTrigger>
-              </TabsList>
-
+            <div className="flex items-center justify-end gap-3">
               <div className="no-print hidden items-center gap-1.5 sm:flex">
                 <Button
                   type="button"
@@ -644,12 +610,6 @@ export function MaintenancePage() {
                 >
                   <Printer className="h-4 w-4" strokeWidth={1.75} />
                 </Button>
-                {isAdmin ? (
-                  <Button type="button" size="sm" className="h-9" onClick={() => openCreateSchedule()}>
-                    <Plus className="h-4 w-4" strokeWidth={1.75} />
-                    <span>תיאום</span>
-                  </Button>
-                ) : null}
               </div>
             </div>
           </div>
@@ -1190,34 +1150,6 @@ export function MaintenancePage() {
           />
         </TabsContent>
       </Tabs>
-
-        {/* Unscheduled equipment transparency section (AGENTS.md Rule 6) — collapsed to keep calendar calm */}
-        {unscheduledEquipment.length > 0 ? (
-          <details className="no-print group rounded-[var(--radius-card)] border border-border bg-card/60">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-[length:var(--fs-badge)] font-medium text-muted-foreground hover:text-foreground">
-              <span>ציוד לא מתוזמן במכוון ({unscheduledEquipment.length})</span>
-              <ChevronLeft
-                className="h-4 w-4 shrink-0 transition-transform group-open:-rotate-90"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </summary>
-            <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] p-4 md:grid-cols-2">
-              {unscheduledEquipment.map((eq) => (
-                <Alert key={eq.eqId} variant="info" title={`${eq.name} (${eq.eqId})`}>
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                    <span>{eq.unscheduledReason ?? 'לא הוגדר תזמון תחזוקה מונעת.'}</span>
-                    <Button asChild variant="secondary" size="xs">
-                      <Link to="/equipment/$id" params={{id: eq.eqId}}>
-                        פתיחת כרטיס
-                      </Link>
-                    </Button>
-                  </div>
-                </Alert>
-              ))}
-            </div>
-          </details>
-        ) : null}
       </div>
 
       {/* Schedule Details Dialog — strictly NO direct completion from board */}

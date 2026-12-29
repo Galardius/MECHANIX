@@ -300,7 +300,7 @@ export function MaintenanceDaySheet({
         </SheetBody>
 
         {canCreate ? (
-          <SheetFooter>
+          <SheetFooter className="border-t border-[var(--border-subtle)] p-4">
             <Button type="button" className="w-full" onClick={handleScheduleClick}>
               <Plus className="h-4 w-4" strokeWidth={1.75} />
               <span>תיאום טיפול</span>

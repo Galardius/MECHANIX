@@ -5,6 +5,7 @@ import {APP_BRAND_NAME} from '@shared/constants/labels';
 import {SIDEBAR_NAV_ITEMS, type NavItemConfig} from '@shared/constants/navigation';
 import {cn} from '@/lib/utils';
 import {useTheme} from '@/app/providers/ThemeProvider';
+import {useEquipmentFamilies} from '@/hooks/useDemoData';
 import {Button} from '@/components/ui/button';
 import {Separator} from '@/components/ui/separator';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
@@ -54,7 +55,9 @@ function toBranchedItems(items: readonly NavItemConfig[]): BranchedMenuItem[] {
     return {
       value: item.id,
       label: item.label,
-      icon: <Icon className="h-[var(--icon-nav)] w-[var(--icon-nav)]" strokeWidth={ICON_STROKE_WIDTH} />,
+      icon: (
+        <Icon className="h-[var(--icon-nav)] w-[var(--icon-nav)]" strokeWidth={ICON_STROKE_WIDTH} />
+      ),
       children: item.children?.map((child) => ({
         value: child.id,
         label: child.label,
@@ -93,7 +96,9 @@ function CollapsedNavItem({
           <Icon
             className={cn(
               'h-[var(--icon-nav)] w-[var(--icon-nav)] shrink-0',
-              active ? 'text-[var(--sidebar-active-fg)]' : 'text-muted-foreground group-hover:text-foreground',
+              active
+                ? 'text-[var(--sidebar-active-fg)]'
+                : 'text-muted-foreground group-hover:text-foreground',
             )}
             strokeWidth={ICON_STROKE_WIDTH}
           />
@@ -115,60 +120,80 @@ export function AppSidebar() {
   const search = useRouterState({
     select: (s) => (s.location.search ?? {}) as Record<string, unknown>,
   });
+  const {data: equipmentFamilies = []} = useEquipmentFamilies();
 
-  const group1 = React.useMemo(() => SIDEBAR_NAV_ITEMS.filter((i) => i.group === 1), []);
-  const group2 = React.useMemo(() => SIDEBAR_NAV_ITEMS.filter((i) => i.group === 2), []);
-  const group3 = React.useMemo(() => SIDEBAR_NAV_ITEMS.filter((i) => i.group === 3), []);
+  // Merge dynamic equipment family branches under `equipment`
+  const allNavItems = React.useMemo<readonly NavItemConfig[]>(() => {
+    const sortedFamilies = [...equipmentFamilies].sort((a, b) =>
+      a.name.localeCompare(b.name, 'he'),
+    );
+    return SIDEBAR_NAV_ITEMS.map((item) => {
+      if (item.id !== 'equipment' || sortedFamilies.length === 0) return item;
+      return {
+        ...item,
+        children: sortedFamilies.map((fam) => ({
+          id: `eq-family-${fam.filterKey}`,
+          label: fam.name,
+          to: '/equipment',
+          search: {family: fam.filterKey},
+        })),
+      };
+    });
+  }, [equipmentFamilies]);
+
+  const group1 = React.useMemo(() => allNavItems.filter((i) => i.group === 1), [allNavItems]);
+  const group2 = React.useMemo(() => allNavItems.filter((i) => i.group === 2), [allNavItems]);
+  const group3 = React.useMemo(() => allNavItems.filter((i) => i.group === 3), [allNavItems]);
 
   const targetMap = React.useMemo(() => {
     const map = new Map<string, {to: string; search?: Record<string, string>}>();
-    for (const item of SIDEBAR_NAV_ITEMS) {
+    for (const item of allNavItems) {
       map.set(item.id, {to: item.to});
       for (const child of item.children ?? []) {
         map.set(child.id, {to: child.to, search: child.search});
       }
     }
     return map;
-  }, []);
+  }, [allNavItems]);
 
   const activeValue = React.useMemo(
-    () => buildActiveValue(SIDEBAR_NAV_ITEMS, pathname, search),
-    [pathname, search],
+    () => buildActiveValue(allNavItems, pathname, search),
+    [allNavItems, pathname, search],
   );
 
-  const [openValues, setOpenValues] = React.useState<string[]>(() =>
-    SIDEBAR_NAV_ITEMS.filter((i) => i.children && isRouteActive(pathname, i.to)).map((i) => i.id),
-  );
-
-  React.useEffect(() => {
-    const activeParentIds = SIDEBAR_NAV_ITEMS.filter(
+  // Accordion state: only the active section (or last toggled section) stays open
+  const [openValues, setOpenValues] = React.useState<string[]>(() => {
+    const activeParent = allNavItems.find(
       (i) => i.children && isRouteActive(pathname, i.to),
-    ).map((i) => i.id);
-    if (activeParentIds.length === 0) return;
-    setOpenValues((prev) => {
-      const next = new Set(prev);
-      let changed = false;
-      for (const id of activeParentIds) {
-        if (!next.has(id)) {
-          next.add(id);
-          changed = true;
-        }
-      }
-      return changed ? Array.from(next) : prev;
-    });
-  }, [pathname]);
+    );
+    return activeParent ? [activeParent.id] : [];
+  });
+
+  // Automatically collapse previously open branches when navigating to another route
+  React.useEffect(() => {
+    const activeParent = allNavItems.find(
+      (i) => i.children && isRouteActive(pathname, i.to),
+    );
+    setOpenValues(activeParent ? [activeParent.id] : []);
+  }, [allNavItems, pathname]);
 
   const handleToggle = React.useCallback((value: string, open: boolean) => {
-    setOpenValues((prev) => (open ? [...new Set([...prev, value])] : prev.filter((v) => v !== value)));
+    setOpenValues(open ? [value] : []);
   }, []);
 
   const handleSelect = React.useCallback(
     (value: string) => {
       const target = targetMap.get(value);
       if (!target) return;
+      // Close any unrelated expanded branch when jumping to a leaf item
+      const isParentWithChildren = allNavItems.some((i) => i.id === value && i.children?.length);
+      const parentOfChild = allNavItems.find((i) => i.children?.some((c) => c.id === value));
+      if (!isParentWithChildren && !parentOfChild) {
+        setOpenValues([]);
+      }
       void navigate({to: target.to, search: target.search});
     },
-    [navigate, targetMap],
+    [allNavItems, navigate, targetMap],
   );
 
   const branchedGroup1 = React.useMemo(() => toBranchedItems(group1), [group1]);
@@ -199,11 +224,17 @@ export function AppSidebar() {
             <Layers
               className={cn(
                 'h-[var(--icon-nav)] w-[var(--icon-nav)] shrink-0',
-                isDevRouteActive ? 'text-[var(--sidebar-active-fg)]' : 'text-muted-foreground group-hover:text-foreground',
+                isDevRouteActive
+                  ? 'text-[var(--sidebar-active-fg)]'
+                  : 'text-muted-foreground group-hover:text-foreground',
               )}
               strokeWidth={ICON_STROKE_WIDTH}
             />
-            {!collapsed ? <span className="truncate">קטלוג רכיבים</span> : <span className="sr-only">קטלוג רכיבים</span>}
+            {!collapsed ? (
+              <span className="truncate">קטלוג רכיבים</span>
+            ) : (
+              <span className="sr-only">קטלוג רכיבים</span>
+            )}
           </Link>
         );
       })()

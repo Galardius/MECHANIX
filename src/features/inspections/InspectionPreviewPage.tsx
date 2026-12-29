@@ -123,7 +123,9 @@ export function InspectionPreviewPage() {
     schedId?: string;
     tab?: string;
     inspectionId?: string;
+    freq?: 'monthly' | 'quarterly' | 'annual';
   };
+  const freqFilter = search.freq;
   const {activeUserId} = useTheme();
   const {currentUser} = useCatalogActor(activeUserId);
   const {
@@ -852,10 +854,15 @@ export function InspectionPreviewPage() {
     });
   }, [signedInspections, historyQuery, historyEqFilter, historyResultFilter]);
 
-  const displayedTemplates = React.useMemo(
-    () => (showArchivedTemplates ? allTemplates : templates),
-    [showArchivedTemplates, allTemplates, templates],
-  );
+  const displayedTemplates = React.useMemo(() => {
+    const base = showArchivedTemplates ? allTemplates : templates;
+    if (!freqFilter) return base;
+    const freqLabel = FREQUENCY_LABELS[freqFilter];
+    return base.filter((tpl) => {
+      const hay = `${tpl.title} ${tpl.templateId} ${tpl.equipmentFamily}`;
+      return hay.includes(freqLabel);
+    });
+  }, [showArchivedTemplates, allTemplates, templates, freqFilter]);
 
   const familySuggestions = React.useMemo(
     () => families.map((f) => f.name),
@@ -884,8 +891,20 @@ export function InspectionPreviewPage() {
   return (
     <PageContainer maxWidth="inspection">
       <PageHeader
-        title="ביקורות — תצוגת טופס הדגמה"
-        description="ביצוע ביקורות, היסטוריית דוחות חתומים להדפסת A4 וניהול תבניות עם ניהול מהדורות."
+        title={
+          freqFilter === 'monthly'
+            ? 'ביקורות חודשיות'
+            : freqFilter === 'quarterly'
+              ? 'ביקורות רבעוניות'
+              : freqFilter === 'annual'
+                ? 'ביקורות שנתיות'
+                : 'ביקורות'
+        }
+        description={
+          freqFilter
+            ? `תצוגה ממוקדת לביקורות בתדירות ${FREQUENCY_LABELS[freqFilter]}.`
+            : 'ביצוע ביקורות, היסטוריית דוחות חתומים להדפסת A4 וניהול תבניות עם ניהול מהדורות.'
+        }
         meta={
           draftSavedAt ? (
             <Badge variant="info">

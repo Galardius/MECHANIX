@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Bell,
   ChevronLeft,
-  House,
   LogOut,
   Moon,
   Palette,
@@ -204,48 +203,36 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
             </Tooltip>
           ) : null}
 
-          {/* Desktop Breadcrumbs (minimal Home icon on home; no duplicate label) */}
+          {/* Desktop Breadcrumbs (without duplicate Home icon; Home is in the sidebar) */}
           <nav aria-label="נתיב ניווט" className="hidden min-w-0 items-center gap-1 lg:flex">
-            {breadcrumbs.map((crumb, index) => {
-              const isLast = index === breadcrumbs.length - 1;
-              return (
-                <React.Fragment key={crumb.to}>
-                  {index > 0 ? (
-                    <ChevronLeft
-                      className="h-4 w-4 shrink-0 text-muted-foreground/70"
-                      strokeWidth={ICON_STROKE_WIDTH}
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  {crumb.isHome ? (
-                    <Link
-                      to="/"
-                      aria-label="דף הבית"
-                      className={cn(
-                        'inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-nav)] transition-colors hover:bg-secondary/70 hover:text-foreground',
-                        isLast ? 'text-foreground' : 'text-muted-foreground',
-                      )}
-                    >
-                      <House
-                        className="h-[var(--icon-header)] w-[var(--icon-header)]"
+            {breadcrumbs
+              .filter((crumb) => !crumb.isHome)
+              .map((crumb, index, list) => {
+                const isLast = index === list.length - 1;
+                return (
+                  <React.Fragment key={crumb.to}>
+                    {index > 0 ? (
+                      <ChevronLeft
+                        className="h-4 w-4 shrink-0 text-muted-foreground/70"
                         strokeWidth={ICON_STROKE_WIDTH}
+                        aria-hidden="true"
                       />
-                    </Link>
-                  ) : isLast ? (
-                    <span className="truncate text-[length:var(--fs-nav)] font-semibold text-foreground">
-                      {crumb.label}
-                    </span>
-                  ) : (
-                    <Link
-                      to={crumb.to}
-                      className="truncate text-[length:var(--fs-nav)] text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      {crumb.label}
-                    </Link>
-                  )}
-                </React.Fragment>
-              );
-            })}
+                    ) : null}
+                    {isLast ? (
+                      <span className="truncate text-[length:var(--fs-nav)] font-semibold text-foreground">
+                        {crumb.label}
+                      </span>
+                    ) : (
+                      <Link
+                        to={crumb.to}
+                        className="truncate text-[length:var(--fs-nav)] text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        {crumb.label}
+                      </Link>
+                    )}
+                  </React.Fragment>
+                );
+              })}
           </nav>
         </div>
 

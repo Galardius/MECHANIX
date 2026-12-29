@@ -41,7 +41,7 @@ export interface BranchedMenuProps {
  * Exact RTL-aware implementation of React Bits `BranchedMenu` with zero extra dependencies.
  * Matches the documented geometry and defaults:
  *   trunk=14, indent=40, radius=10, lineWidth=1.5, rowHeight=36,
- *   fontSize=14 (headers +1px), drawDuration=400ms, foldDuration=300ms.
+ *   headerHeight=44 (rowHeight+8), fontSize=14, drawDuration=250ms, foldDuration=200ms.
  *
  * Uses a solid rail/trunk/branch SVG layer (`lineColor`) so joints never darken,
  * plus an animated `stroke-dashoffset` accent path (`accentColor`) tracing from the
@@ -62,12 +62,12 @@ export function BranchedMenu({
   radius = 10,
   lineWidth = 1.5,
   fontSize = 14,
-  drawDuration = 400,
-  foldDuration = 300,
+  drawDuration = 250,
+  foldDuration = 200,
   className,
   ariaLabel = 'ניווט ראשי',
 }: BranchedMenuProps) {
-  const headerHeight = rowHeight + 4;
+  const headerHeight = rowHeight + 8;
   const openSet = React.useMemo(() => new Set(openValues), [openValues]);
 
   // Compute the vertical elbow geometry for a section's branch SVG.
@@ -97,7 +97,7 @@ export function BranchedMenu({
         ['--bm-fold' as string]: `${foldDuration}ms`,
       }}
     >
-      <ul className="relative space-y-0.5">
+      <ul className="relative space-y-1">
         {items.map((item) => {
           const hasChildren = Boolean(item.children && item.children.length > 0);
           const isOpen = hasChildren && openSet.has(item.value);
@@ -133,21 +133,20 @@ export function BranchedMenu({
                 className={cn(
                   'group relative flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-nav)] pe-2.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   isSectionActive
-                    ? 'font-semibold text-[var(--bm-accent)]'
-                    : 'font-medium text-[var(--bm-ink)] opacity-80 hover:bg-[var(--sidebar-hover-bg)] hover:opacity-100',
+                    ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-fg)]'
+                    : 'font-medium text-[var(--bm-ink)] hover:bg-[var(--sidebar-hover-bg)]',
                 )}
                 style={{
                   minHeight: headerHeight,
                   paddingInlineStart: trunk - 8,
-                  fontSize: fontSize + 1,
+                  fontSize,
                 }}
               >
                 {/* Short active ink marker on the trunk rail beside the current leaf */}
                 {isSelfActive && !hasChildren ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute start-0 top-1/2 h-5 -translate-y-1/2 rounded-full bg-[var(--bm-accent)] transition-all duration-200"
-                    style={{width: Math.max(2, lineWidth + 0.5)}}
+                    className="pointer-events-none absolute start-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[var(--bm-accent)] transition-all duration-200"
                   />
                 ) : null}
 

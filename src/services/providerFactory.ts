@@ -15,7 +15,8 @@ export class DataProviderConfigError extends Error {
 
 /**
  * Resolves client data provider mode from Vite env vars.
- * Defaults to 'demo' when VITE_DATA_MODE is unset or empty.
+ * In production (env.PROD === true), fails closed when VITE_DATA_MODE is missing,
+ * empty, whitespace, or non-string. Defaults to 'demo' in development and test.
  * Fails closed on any invalid value (never falls back silently).
  */
 export function resolveDataProviderMode(
@@ -23,7 +24,15 @@ export function resolveDataProviderMode(
 ): DataProviderMode {
   const raw =
     typeof env.VITE_DATA_MODE === 'string' ? env.VITE_DATA_MODE.trim().toLowerCase() : '';
-  if (raw === '' || raw === 'demo') {
+  if (raw === '') {
+    if (env.PROD === true) {
+      throw new DataProviderConfigError(
+        'ערך VITE_DATA_MODE חסר בסביבת production. נדרש להגדיר במפורש "api" או "demo".',
+      );
+    }
+    return 'demo';
+  }
+  if (raw === 'demo') {
     return 'demo';
   }
   if (raw === 'api') {
@@ -36,7 +45,7 @@ export function resolveDataProviderMode(
 
 /**
  * Explicit data provider factory.
- * Defaults to 'demo' until Stage 3/5 backend is approved and connected.
+ * Defaults to 'demo' when called without an explicit mode argument.
  * When mode === 'api', failures propagate directly and NEVER fall back to demo data.
  */
 export function createMechanixDataService(

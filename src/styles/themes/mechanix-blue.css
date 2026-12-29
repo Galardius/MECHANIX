@@ -1,7 +1,7 @@
 /* ==========================================================================
    Theme Palette 1: Mechanix Blue (Default)
    Primary seed: #0066FF | Secondary seed: #00B8D9
-   Light bg: #F5F7FB | Dark bg: #0B1120
+   Light bg: #F5F7FB | Dark bg: #0D1117
    ========================================================================== */
 
 :root,
@@ -69,15 +69,15 @@
 .dark,
 .dark[data-theme='mechanix-blue'],
 .dark [data-theme='mechanix-blue'] {
-  --background: #0B1120;
+  --background: #0D1117;
   --foreground: #F1F5F9;
 
-  --card: #131D30;
-  --card-top: #141E35;
-  --card-bottom: #10182B;
+  --card: #171E29;
+  --card-top: #19212D;
+  --card-bottom: #151C26;
   --card-foreground: #F1F5F9;
 
-  --popover: #141E34;
+  --popover: #1C2431;
   --popover-foreground: #F1F5F9;
 
   --primary: #2470E5;
@@ -89,14 +89,14 @@
   --primary-foreground: #FFFFFF;
   --interactive-fg: #75ADFF;
 
-  --secondary: #18233A;
-  --secondary-top: #1D2A45;
-  --secondary-bottom: #151F34;
-  --secondary-hover: #21304E;
+  --secondary: #202938;
+  --secondary-top: #242E3E;
+  --secondary-bottom: #1C2533;
+  --secondary-hover: #2A3546;
   --secondary-foreground: #E2E8F0;
 
-  --muted: #162036;
-  --muted-foreground: #9BAAC0;
+  --muted: #1B2431;
+  --muted-foreground: #A6B2C5;
 
   --accent: #13284A;
   --accent-secondary: #22D3EE;
@@ -108,23 +108,23 @@
   --destructive-border: #991B1B;
   --destructive-foreground: #FFFFFF;
 
-  --border: #22304A;
-  --border-subtle: #1A253B;
-  --input: #314466;
-  --input-bg: #0A101E;
+  --border: #2A3443;
+  --border-subtle: #222B38;
+  --input: #39485E;
+  --input-bg: #101620;
   --ring: #5B9BFF;
   --ring-alpha: oklch(0.66 0.2 256 / 30%);
 
-  --sidebar: #0E1627;
+  --sidebar: #111720;
   --sidebar-foreground: #CBD5E1;
-  --sidebar-border: #1E2B44;
-  --sidebar-active-bg: #15284A;
+  --sidebar-border: #26303E;
+  --sidebar-active-bg: #172D4D;
   --sidebar-active-border: #264882;
   --sidebar-active-fg: #93C5FD;
   --sidebar-active-indicator: #5B9BFF;
-  --sidebar-hover-bg: #152036;
+  --sidebar-hover-bg: #1C2635;
 
   --overlay: oklch(0.05 0.02 258 / 68%);
-  --surface-elevated: #162138;
-  --surface-footer: #0D1424;
+  --surface-elevated: #1C2431;
+  --surface-footer: #121923;
 }

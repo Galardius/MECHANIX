@@ -5,7 +5,6 @@ import {APP_BRAND_NAME} from '@shared/constants/labels';
 import {SIDEBAR_NAV_ITEMS, type NavItemConfig} from '@shared/constants/navigation';
 import {cn} from '@/lib/utils';
 import {useTheme} from '@/app/providers/ThemeProvider';
-import {useEquipmentFamilies} from '@/hooks/useDemoData';
 import {Button} from '@/components/ui/button';
 import {Separator} from '@/components/ui/separator';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
@@ -81,7 +80,7 @@ function CollapsedNavItem({
           to={item.to}
           aria-current={active ? 'page' : undefined}
           className={cn(
-            'group relative flex min-h-[40px] items-center justify-center rounded-[var(--radius-nav)] px-0 transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'group relative flex min-h-[44px] items-center justify-center rounded-[var(--radius-nav)] px-0 transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             active
               ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-fg)]'
               : 'bg-transparent font-medium text-sidebar-foreground hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground',
@@ -120,26 +119,7 @@ export function AppSidebar() {
   const search = useRouterState({
     select: (s) => (s.location.search ?? {}) as Record<string, unknown>,
   });
-  const {data: equipmentFamilies = []} = useEquipmentFamilies();
-
-  // Merge dynamic equipment family branches under `equipment`
-  const allNavItems = React.useMemo<readonly NavItemConfig[]>(() => {
-    const sortedFamilies = [...equipmentFamilies].sort((a, b) =>
-      a.name.localeCompare(b.name, 'he'),
-    );
-    return SIDEBAR_NAV_ITEMS.map((item) => {
-      if (item.id !== 'equipment' || sortedFamilies.length === 0) return item;
-      return {
-        ...item,
-        children: sortedFamilies.map((fam) => ({
-          id: `eq-family-${fam.filterKey}`,
-          label: fam.name,
-          to: '/equipment',
-          search: {family: fam.filterKey},
-        })),
-      };
-    });
-  }, [equipmentFamilies]);
+  const allNavItems = SIDEBAR_NAV_ITEMS;
 
   const group1 = React.useMemo(() => allNavItems.filter((i) => i.group === 1), [allNavItems]);
   const group2 = React.useMemo(() => allNavItems.filter((i) => i.group === 2), [allNavItems]);
@@ -289,7 +269,7 @@ export function AppSidebar() {
       </div>
 
       {/* Navigation Hierarchy using exact React Bits BranchedMenu geometry */}
-      <div className="flex flex-1 flex-col overflow-y-auto px-2.5 py-2">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-2">
         {collapsed ? (
           <div className="space-y-3.5">
             <ul className="space-y-0.5">
@@ -316,25 +296,31 @@ export function AppSidebar() {
           </div>
         ) : (
           <div className="space-y-3.5">
-            <BranchedMenu
-              items={branchedGroup1}
-              activeValue={activeValue}
-              openValues={openValues}
-              onSelect={handleSelect}
-              onToggle={handleToggle}
-              ariaLabel="תפעול מרכזי"
-            />
+            <div>
+              <div className="mb-2 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground">תפעול</div>
+              <BranchedMenu
+                items={branchedGroup1}
+                activeValue={activeValue}
+                openValues={openValues}
+                onSelect={handleSelect}
+                onToggle={handleToggle}
+                ariaLabel="תפעול"
+              />
+            </div>
 
             <Separator className="bg-sidebar-border/75" />
 
-            <BranchedMenu
-              items={branchedGroup2}
-              activeValue={activeValue}
-              openValues={openValues}
-              onSelect={handleSelect}
-              onToggle={handleToggle}
-              ariaLabel="ציוד וידע"
-            />
+            <div>
+              <div className="mb-2 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground">מידע מקצועי</div>
+              <BranchedMenu
+                items={branchedGroup2}
+                activeValue={activeValue}
+                openValues={openValues}
+                onSelect={handleSelect}
+                onToggle={handleToggle}
+                ariaLabel="מידע מקצועי"
+              />
+            </div>
 
             {devLinkNode ? (
               <>
@@ -357,14 +343,17 @@ export function AppSidebar() {
               ))}
             </ul>
           ) : (
-            <BranchedMenu
-              items={branchedGroup3}
-              activeValue={activeValue}
-              openValues={openValues}
-              onSelect={handleSelect}
-              onToggle={handleToggle}
-              ariaLabel="הגדרות מערכת"
-            />
+            <div>
+              <div className="mb-2 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground">ניהול</div>
+              <BranchedMenu
+                items={branchedGroup3}
+                activeValue={activeValue}
+                openValues={openValues}
+                onSelect={handleSelect}
+                onToggle={handleToggle}
+                ariaLabel="ניהול"
+              />
+            </div>
           )}
         </div>
       </div>

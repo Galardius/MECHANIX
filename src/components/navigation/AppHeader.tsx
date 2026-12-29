@@ -1,9 +1,10 @@
 import * as React from 'react';
-import {Link, useNavigate, useRouterState} from '@tanstack/react-router';
+import {Link, useCanGoBack, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
 import {
   ArrowRight,
   Bell,
   ChevronLeft,
+  ListChecks,
   LogOut,
   Moon,
   Palette,
@@ -40,7 +41,6 @@ import {
 } from '@/components/ui/sheet';
 import {GlobalSearch} from './GlobalSearch';
 import {ICON_STROKE_WIDTH} from './navIcons';
-import {AppearanceControls} from '@/features/settings/AppearanceControls';
 
 export interface AppHeaderProps {
   readonly onOpenQrScanner: () => void;
@@ -57,29 +57,32 @@ function getInitials(fullName: string | undefined): string {
 function buildBreadcrumbs(
   pathname: string,
 ): readonly {readonly label: string; readonly to: string; readonly isHome?: boolean}[] {
+  const homeLabel = ROUTE_BREADCRUMBS['/']?.label ?? 'בית';
+  const equipmentLabel = ROUTE_BREADCRUMBS['/equipment']?.label ?? 'ציוד ומערכות';
+
   if (pathname === '/') {
-    return [{label: 'דף הבית', to: '/', isHome: true}];
+    return [{label: homeLabel, to: '/', isHome: true}];
   }
 
   if (pathname.startsWith('/equipment/') && pathname !== '/equipment/') {
     const eqId = decodeURIComponent(pathname.replace('/equipment/', ''));
     return [
-      {label: 'דף הבית', to: '/', isHome: true},
-      {label: 'ציוד ומכונות', to: '/equipment'},
+      {label: homeLabel, to: '/', isHome: true},
+      {label: equipmentLabel, to: '/equipment'},
       {label: eqId, to: pathname},
     ];
   }
 
   if (import.meta.env.DEV && pathname === '/dev/design-system') {
     return [
-      {label: 'דף הבית', to: '/', isHome: true},
+      {label: homeLabel, to: '/', isHome: true},
       {label: 'קטלוג רכיבים (פיתוח)', to: '/dev/design-system'},
     ];
   }
 
   const current = ROUTE_BREADCRUMBS[pathname];
   if (!current) {
-    return [{label: 'דף הבית', to: '/', isHome: true}];
+    return [{label: homeLabel, to: '/', isHome: true}];
   }
 
   const trail: {label: string; to: string; isHome?: boolean}[] = [];
@@ -103,6 +106,8 @@ function getParentFallbackPath(pathname: string): string | null {
 
 export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const {activeUserId, resolvedDark, toggleLightDark} = useTheme();
   const auth = useAppAuth();
   const pathname = useRouterState({select: (s) => s.location.pathname});
@@ -110,19 +115,22 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
   const {data: users} = useDemoUsers(!isAuthenticatedClerk && auth.mode === 'demo');
   const {data: alerts} = useOperationalAlerts();
 
-  const [appearanceOpen, setAppearanceOpen] = React.useState(false);
   const [mobileNotificationsOpen, setMobileNotificationsOpen] = React.useState(false);
   const [mobileProfileOpen, setMobileProfileOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
 
   // Keep mobile header height stable in flow to avoid scroll-driven layout oscillation
   React.useEffect(() => {
+    const mainContent = document.getElementById('main-content');
+    if (!mainContent) return;
+
     const onScroll = () => {
-      setScrolled(window.scrollY > 4);
+      setScrolled(mainContent.scrollTop > 4);
     };
 
-    window.addEventListener('scroll', onScroll, {passive: true});
-    return () => window.removeEventListener('scroll', onScroll);
+    onScroll();
+    mainContent.addEventListener('scroll', onScroll, {passive: true});
+    return () => mainContent.removeEventListener('scroll', onScroll);
   }, []);
 
   const activeUser = React.useMemo(
@@ -155,8 +163,8 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
 
   const handleBack = () => {
     if (!parentFallback) return;
-    if (window.history.length > 1) {
-      window.history.back();
+    if (canGoBack) {
+      router.history.back();
     } else {
       void navigate({to: parentFallback});
     }
@@ -174,7 +182,7 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
         )}
       >
         {/* Row 1 Start (Right in RTL): Mobile wordmark / Desktop contextual back + breadcrumbs */}
-        <div className="flex min-h-[56px] min-w-0 items-center gap-2 lg:min-h-0">
+        <div className="order-2 flex min-h-[56px] min-w-0 items-center gap-2 lg:order-1 lg:min-h-0">
           {/* Mobile Wordmark */}
           <Link
             to="/"
@@ -245,7 +253,7 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
         </div>
 
         {/* Row 1 End (Left in RTL): Action Controls */}
-        <div className="order-2 flex shrink-0 items-center gap-1 lg:order-3">
+        <div className="order-1 flex shrink-0 items-center gap-1 lg:order-3">
           {/* Desktop-only QR Scanner (redundant on mobile where bottom nav has center scan) */}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -263,42 +271,21 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
             <TooltipContent>סריקת ציוד (QR)</TooltipContent>
           </Tooltip>
 
-          {/* Desktop-only Palette Trigger (on mobile, moved into Profile sheet) */}
+          {/* Desktop-only Tasks Shortcut */}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                type="button"
+                asChild
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => setAppearanceOpen(true)}
-                aria-label="הגדרות מראה ותצוגה"
                 className="hidden h-10 w-10 text-muted-foreground hover:text-foreground lg:inline-flex"
               >
-                <Palette className="h-[var(--icon-header)] w-[var(--icon-header)]" strokeWidth={ICON_STROKE_WIDTH} />
+                <Link to="/tasks" aria-label="משימות">
+                  <ListChecks className="h-[var(--icon-header)] w-[var(--icon-header)]" strokeWidth={ICON_STROKE_WIDTH} />
+                </Link>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>מראה וערכות צבע</TooltipContent>
-          </Tooltip>
-
-          {/* Light / Dark Mode Quick Toggle */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={toggleLightDark}
-                aria-label={resolvedDark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
-                className="h-11 w-11 text-muted-foreground hover:text-foreground lg:h-10 lg:w-10"
-              >
-                {resolvedDark ? (
-                  <Sun className="h-[var(--icon-header)] w-[var(--icon-header)]" strokeWidth={ICON_STROKE_WIDTH} />
-                ) : (
-                  <Moon className="h-[var(--icon-header)] w-[var(--icon-header)]" strokeWidth={ICON_STROKE_WIDTH} />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{resolvedDark ? 'מצב בהיר' : 'מצב כהה'}</TooltipContent>
+            <TooltipContent>משימות</TooltipContent>
           </Tooltip>
 
           {/* Desktop Vertical Separator */}
@@ -432,6 +419,19 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
                     <span>מראה ותצוגה</span>
                   </Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    toggleLightDark();
+                  }}
+                >
+                  {resolvedDark ? (
+                    <Sun className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                  ) : (
+                    <Moon className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                  )}
+                  <span>{resolvedDark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/settings">
                     <Settings className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
@@ -477,19 +477,6 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
           </button>
         </div>
       </header>
-
-      {/* Desktop Appearance Sheet */}
-      <Sheet open={appearanceOpen} onOpenChange={setAppearanceOpen}>
-        <SheetContent side="end" size="details">
-          <SheetHeader>
-            <SheetTitle>מראה ותצוגה</SheetTitle>
-            <SheetDescription>השינויים מוחלים מיד ונשמרים להעדפות המשתמש המקומיות.</SheetDescription>
-          </SheetHeader>
-          <SheetBody>
-            <AppearanceControls compact />
-          </SheetBody>
-        </SheetContent>
-      </Sheet>
 
       {/* Mobile Notifications Bottom Sheet */}
       <Sheet open={mobileNotificationsOpen} onOpenChange={setMobileNotificationsOpen}>
@@ -565,6 +552,24 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
               />
               <span>מראה ותצוגה</span>
             </Link>
+            <button
+              type="button"
+              onClick={toggleLightDark}
+              className="group flex min-h-[48px] w-full items-center gap-3 rounded-[var(--radius-nav)] px-3 text-start text-[length:var(--fs-nav)] font-medium text-foreground transition-colors hover:bg-secondary/70 cursor-pointer"
+            >
+              {resolvedDark ? (
+                <Sun
+                  className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground"
+                  strokeWidth={ICON_STROKE_WIDTH}
+                />
+              ) : (
+                <Moon
+                  className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground"
+                  strokeWidth={ICON_STROKE_WIDTH}
+                />
+              )}
+              <span>{resolvedDark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}</span>
+            </button>
             <Link
               to="/settings"
               onClick={() => setMobileProfileOpen(false)}

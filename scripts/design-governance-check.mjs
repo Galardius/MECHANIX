@@ -143,7 +143,7 @@ const tokenExpectations = {
   'space-6': ['1.5rem'],
   'space-8': ['2rem'],
   'space-12': ['3rem'],
-  'sidebar-width': ['14.5rem'],
+  'sidebar-width': ['15.5rem'],
   'sidebar-width-collapsed': ['4rem'],
   'header-height': ['4rem', '3.5rem'],
   'bottom-nav-height': ['4rem'],
@@ -155,7 +155,7 @@ const tokenExpectations = {
   'card-gap': ['1rem', '0.75rem', '0.875rem', '1.5rem'],
   'max-w-dashboard': ['100rem'],
   'radius-btn-sm': ['0.5rem'],
-  'radius-btn': ['0.625rem'],
+  'radius-btn': ['0.5rem'],
   'radius-input': ['0.625rem', '0.75rem'],
   'radius-card': ['0.75rem'],
   'radius-dialog': ['1rem'],
@@ -341,11 +341,17 @@ const varRefFiles = [
 ];
 for (const file of varRefFiles) {
   const source = file.endsWith('.css') ? css(file) : read(file);
+  const localTokens = new Set();
+  if (!file.endsWith('.css')) {
+    for (const match of source.matchAll(/\[\s*['"]--([\w-]+)['"](?:\s+as\s+[^\]'"]+)?\s*\]\s*:/g)) {
+      localTokens.add(match[1]);
+    }
+  }
   for (const match of source.matchAll(/var\(\s*--([\w-]+)\s*([,)])/g)) {
     const name = match[1];
     const hasFallback = match[2] === ',';
     if (hasFallback || allowedRuntimePrefix.test(name)) continue;
-    if (!definedTokens.has(name)) {
+    if (!definedTokens.has(name) && !localTokens.has(name)) {
       errors.push(`Undefined CSS custom property reference --${name} in ${file}`);
     }
   }

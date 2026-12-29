@@ -71,7 +71,7 @@ describe('design-governance-check.mjs', () => {
     const tokens = path.join(dir, 'src/styles/tokens.css');
     writeFileSync(
       tokens,
-      readFileSync(tokens, 'utf8').replace('--sidebar-width: 14.5rem;', '--sidebar-width: 16rem;'),
+      readFileSync(tokens, 'utf8').replace('--sidebar-width: 15.5rem;', '--sidebar-width: 16rem;'),
     );
     const result = runGovernance(dir);
     expect(result.ok).toBe(false);

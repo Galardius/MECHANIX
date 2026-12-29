@@ -25,7 +25,7 @@
   --radius-tooltip: 0.375rem;    /* 6px */
   --radius-nav: 0.5rem;          /* 8px */
   --radius-btn-sm: 0.5rem;       /* 8px */
-  --radius-btn: 0.625rem;        /* 10px */
+  --radius-btn: 0.5rem;          /* 8px */
   --radius-input: 0.625rem;      /* 10px */
   --radius-card: 0.75rem;        /* 12px */
   --radius-dropdown: 0.75rem;    /* 12px */
@@ -53,7 +53,7 @@
 
   /* Shell & Layout Dimensions (Milestone 1.2 Section 6) */
   --header-height: 4rem;        /* 64px desktop min-height */
-  --sidebar-width: 14.5rem;     /* 232px expanded */
+  --sidebar-width: 15.5rem;     /* 248px expanded */
   --sidebar-width-collapsed: 4rem; /* 64px collapsed */
   --mobile-drawer-max: 20rem;   /* 320px */
   --bottom-nav-height: 4rem;    /* 64px + safe-area */

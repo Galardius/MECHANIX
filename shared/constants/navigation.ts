@@ -30,26 +30,14 @@ export interface NavItemConfig {
 
 export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
   // Group 1 — Core Operations
-  {id: 'home', label: 'דף הבית', to: '/', icon: 'home', group: 1},
+  {id: 'home', label: 'בית', to: '/', icon: 'home', group: 1},
   {id: 'maintenance', label: 'לוח טיפולים', to: '/maintenance', icon: 'calendar', group: 1},
-  {
-    id: 'inspections',
-    label: 'ביקורות',
-    to: '/inspections',
-    icon: 'clipboard-check',
-    group: 1,
-    children: [
-      {id: 'inspections-monthly', label: 'ביקורות חודשיות', to: '/inspections', search: {freq: 'monthly'}},
-      {id: 'inspections-quarterly', label: 'ביקורות רבעוניות', to: '/inspections', search: {freq: 'quarterly'}},
-      {id: 'inspections-annual', label: 'ביקורות שנתיות', to: '/inspections', search: {freq: 'annual'}},
-    ],
-  },
+  {id: 'inspections', label: 'ביקורות ותחזוקה', to: '/inspections', icon: 'clipboard-check', group: 1},
   {id: 'tasks', label: 'משימות', to: '/tasks', icon: 'list-checks', group: 1},
 
-  // Group 2 — Assets, Knowledge, Documents & Reports
-  {id: 'equipment', label: 'ציוד ומכונות', to: '/equipment', icon: 'cpu', group: 2},
-  {id: 'knowledge', label: 'מאגר ידע', to: '/knowledge', icon: 'book-open', group: 2},
-  {id: 'documents', label: 'מסמכים', to: '/documents', icon: 'file-text', group: 2},
+  // Group 2 — Assets, Knowledge, Contacts & Documents
+  {id: 'equipment', label: 'ציוד ומערכות', to: '/equipment', icon: 'cpu', group: 2},
+  {id: 'knowledge', label: 'תקלות ופתרונות', to: '/knowledge', icon: 'book-open', group: 2},
   {
     id: 'contacts',
     label: 'אנשי קשר',
@@ -61,9 +49,10 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
       {id: 'contacts-certs', label: 'תעודות והסמכות', to: '/contacts', search: {tab: 'certificates'}},
     ],
   },
-  {id: 'reports', label: 'דוחות', to: '/reports', icon: 'bar-chart-3', group: 2},
+  {id: 'documents', label: 'מסמכים', to: '/documents', icon: 'file-text', group: 2},
 
-  // Group 3 — Bottom-anchored Administration
+  // Group 3 — Bottom-anchored Reports & Administration
+  {id: 'reports', label: 'דוחות', to: '/reports', icon: 'bar-chart-3', group: 3},
   {
     id: 'settings',
     label: 'הגדרות',
@@ -83,13 +72,13 @@ export interface RouteBreadcrumbConfig {
 }
 
 export const ROUTE_BREADCRUMBS: Record<string, RouteBreadcrumbConfig> = {
-  '/': {label: 'דף הבית'},
+  '/': {label: 'בית'},
   '/maintenance': {label: 'לוח טיפולים', parent: '/'},
-  '/inspections': {label: 'ביקורות', parent: '/'},
+  '/inspections': {label: 'ביקורות ותחזוקה', parent: '/'},
   '/tasks': {label: 'משימות', parent: '/'},
-  '/equipment': {label: 'ציוד ומכונות', parent: '/'},
-  '/knowledge': {label: 'מאגר ידע', parent: '/'},
-  '/documents': {label: 'מסמכים טכניים', parent: '/'},
+  '/equipment': {label: 'ציוד ומערכות', parent: '/'},
+  '/knowledge': {label: 'תקלות ופתרונות', parent: '/'},
+  '/documents': {label: 'מסמכים', parent: '/'},
   '/contacts': {label: 'אנשי קשר', parent: '/'},
   '/reports': {label: 'דוחות', parent: '/'},
   '/settings': {label: 'הגדרות', parent: '/'},

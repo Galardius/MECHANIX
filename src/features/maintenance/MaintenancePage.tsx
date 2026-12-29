@@ -5,18 +5,14 @@ import {
   Archive,
   ArchiveRestore,
   Calendar,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   ExternalLink,
   Filter,
-  Grid3X3,
-  List,
   Mail,
   Pencil,
   Phone,
-  Plus,
   Printer,
   Search,
   SlidersHorizontal,
@@ -75,7 +71,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {Tabs, TabsContent} from '@/components/ui/tabs';
 import {EmptyState} from '@/components/feedback/EmptyState';
 import {ErrorState} from '@/components/feedback/ErrorState';
 import {LoadingState} from '@/components/feedback/LoadingState';
@@ -317,11 +313,6 @@ export function MaintenancePage() {
     const wi = monthlyWeeks.findIndex((week) => week.some((c) => c.dateIso === selectedDayIso));
     return wi >= 0 ? (weekVendorSchedulesMap.get(wi) ?? []) : [];
   }, [selectedDayIso, monthlyWeeks, weekVendorSchedulesMap]);
-
-  const unscheduledEquipment = React.useMemo(
-    () => equipmentList.filter((eq) => eq.isUnscheduled && eq.status !== 'archived'),
-    [equipmentList],
-  );
 
   const hasFilters =
     query.trim().length > 0 ||

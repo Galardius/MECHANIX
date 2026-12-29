@@ -36,6 +36,12 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
   const isMaintenanceActive = isRouteActive(pathname, '/maintenance');
   const isInspectionsActive = isRouteActive(pathname, '/inspections');
   const isDevRouteActive = isDev ? isRouteActive(pathname, '/dev/design-system') : false;
+  const isDrawerRouteActive =
+    !isHomeActive &&
+    !isMaintenanceActive &&
+    !isInspectionsActive &&
+    (SIDEBAR_NAV_ITEMS.some((item) => isRouteActive(pathname, item.to)) || isDevRouteActive);
+  const isMenuActive = drawerOpen || isDrawerRouteActive;
 
   return (
     <>
@@ -122,8 +128,19 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
             onClick={() => setDrawerOpen(true)}
             aria-label="פתיחת תפריט ניווט מלא"
             aria-expanded={drawerOpen}
-            className="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-nav)] text-[12px] leading-tight font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+            className={cn(
+              'relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-nav)] text-[12px] leading-tight whitespace-nowrap transition-colors cursor-pointer',
+              isMenuActive
+                ? 'font-semibold text-[var(--sidebar-active-fg)]'
+                : 'font-medium text-muted-foreground hover:text-foreground',
+            )}
           >
+            {isMenuActive ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 h-[2.5px] w-7 rounded-b-full bg-[var(--sidebar-active-indicator)]"
+              />
+            ) : null}
             <Menu className="h-[var(--icon-mobile-nav)] w-[var(--icon-mobile-nav)]" strokeWidth={ICON_STROKE_WIDTH} />
             <span>תפריט</span>
           </button>
@@ -136,57 +153,65 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
           <SheetHeader className="border-sidebar-border/80">
             <SheetTitle className="mech-wordmark text-foreground">{APP_BRAND_NAME}</SheetTitle>
           </SheetHeader>
-          <SheetBody className="flex flex-1 flex-col px-3 py-3">
+          <SheetBody className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
             <nav aria-label="תפריט ניווט נייד" className="flex flex-1 flex-col">
               <div className="space-y-3.5">
-                {[group1, group2].map((items, idx) => (
-                  <React.Fragment key={idx}>
+                {[
+                  {label: 'תפעול', items: group1},
+                  {label: 'מידע מקצועי', items: group2},
+                ].map(({label, items}, idx) => (
+                  <React.Fragment key={label}>
                     {idx > 0 ? <Separator className="bg-sidebar-border/75" /> : null}
-                    <ul className="space-y-0.5">
-                      {items.map((item) => {
-                        const Icon = NAV_ICON_MAP[item.icon];
-                        const active = isRouteActive(pathname, item.to);
-                        return (
-                          <li key={item.id}>
-                            <Link
-                              to={item.to}
-                              onClick={() => setDrawerOpen(false)}
-                              aria-current={active ? 'page' : undefined}
-                              className={cn(
-                                'group relative flex min-h-[48px] items-center gap-3 rounded-[var(--radius-nav)] px-3 text-[length:var(--fs-nav)] transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                                active
-                                  ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-fg)]'
-                                  : 'bg-transparent font-medium text-sidebar-foreground hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground',
-                              )}
-                            >
-                              {active ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute inset-y-2.5 start-0 w-[3px] rounded-full bg-[var(--sidebar-active-indicator)]"
-                                />
-                              ) : null}
-                              <Icon
+                    <div>
+                      <div className="mb-2 px-3 text-xs font-medium text-muted-foreground">
+                        {label}
+                      </div>
+                      <ul className="space-y-1">
+                        {items.map((item) => {
+                          const Icon = NAV_ICON_MAP[item.icon];
+                          const active = isRouteActive(pathname, item.to);
+                          return (
+                            <li key={item.id}>
+                              <Link
+                                to={item.to}
+                                onClick={() => setDrawerOpen(false)}
+                                aria-current={active ? 'page' : undefined}
                                 className={cn(
-                                  'h-5 w-5 shrink-0 transition-colors duration-[var(--duration-fast)]',
+                                  'group relative flex min-h-[48px] items-center gap-3 rounded-[var(--radius-nav)] px-3 text-[length:var(--fs-nav)] transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                                   active
-                                    ? 'text-[var(--sidebar-active-fg)]'
-                                    : 'text-muted-foreground group-hover:text-foreground',
+                                    ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-fg)]'
+                                    : 'bg-transparent font-medium text-sidebar-foreground hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground',
                                 )}
-                                strokeWidth={ICON_STROKE_WIDTH}
-                              />
-                              <span>{item.label}</span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                              >
+                                {active ? (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute inset-y-2.5 start-0 w-[3px] rounded-full bg-[var(--sidebar-active-indicator)]"
+                                  />
+                                ) : null}
+                                <Icon
+                                  className={cn(
+                                    'h-5 w-5 shrink-0 transition-colors duration-[var(--duration-fast)]',
+                                    active
+                                      ? 'text-[var(--sidebar-active-fg)]'
+                                      : 'text-muted-foreground group-hover:text-foreground',
+                                  )}
+                                  strokeWidth={ICON_STROKE_WIDTH}
+                                />
+                                <span>{item.label}</span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   </React.Fragment>
                 ))}
 
                 {isDev ? (
                   <>
                     <Separator className="bg-sidebar-border/75" />
-                    <ul className="space-y-0.5">
+                    <ul className="space-y-1">
                       <li>
                         <Link
                           to="/dev/design-system"
@@ -225,7 +250,8 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
               {/* Bottom-anchored Settings */}
               <div className="mt-auto pt-4 pb-safe-bottom">
                 <Separator className="mb-3 bg-sidebar-border/75" />
-                <ul className="space-y-0.5">
+                <div className="mb-2 px-3 text-xs font-medium text-muted-foreground">ניהול</div>
+                <ul className="space-y-1">
                   {group3.map((item) => {
                     const Icon = NAV_ICON_MAP[item.icon];
                     const active = isRouteActive(pathname, item.to);

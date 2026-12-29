@@ -13,6 +13,14 @@ export function useDemoUsers(enabled = true) {
   });
 }
 
+export function useTeamMembers() {
+  return useQuery({
+    queryKey: ['team-members'],
+    queryFn: () => getMechanixDataService().getTeamMembers(),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 /** Never use a stored demo selection as the identity for a server write. */
 export function useCatalogActor(activeUserId: string | null | undefined) {
   const {mode, principal, status} = useAppAuth();

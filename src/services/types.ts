@@ -20,6 +20,7 @@ import type {
   SignedInspectionLogEntry,
   TaskTimeRange,
   TechnicalDocumentRecord,
+  TeamMemberSummary,
   UpcomingInspectionPreview,
   VendorCertificateRecord,
 } from '@shared/types/domain';
@@ -90,6 +91,7 @@ export interface VendorCertificateInput {
 export interface MechanixDataService {
   // --- Read Queries ---
   getDemoUsers(): Promise<readonly DemoUser[]>;
+  getTeamMembers(): Promise<readonly TeamMemberSummary[]>;
   getEquipmentList(): Promise<readonly EquipmentRecord[]>;
   getEquipmentById(eqId: string): Promise<EquipmentRecord | null>;
   getEquipmentFamilies(): Promise<readonly EquipmentFamilySummary[]>;

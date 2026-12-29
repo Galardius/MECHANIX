@@ -42,6 +42,7 @@ import {
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useReturnToServiceLog,
+  useTeamMembers,
 } from '@/hooks/useDemoData';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
@@ -118,6 +119,7 @@ export function TasksPage() {
   } = useCorrectiveActions();
   const {data: equipmentList = []} = useEquipmentList();
   const {data: rtsLog = []} = useReturnToServiceLog();
+  const {data: teamMembers = []} = useTeamMembers();
   const invalidateDemoData = useInvalidateDemoOperationalData();
 
   const todayIso = getTodayIso();
@@ -127,8 +129,24 @@ export function TasksPage() {
   );
   const [query, setQuery] = React.useState(() => search.eqId ?? '');
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const [assigneeFilter, setAssigneeFilter] = React.useState<string>('all');
   const [timeRangeFilter, setTimeRangeFilter] = React.useState<'all' | TaskTimeRange>('all');
   const [overdueOnly, setOverdueOnly] = React.useState(false);
+
+  const assigneeOptions = React.useMemo(() => {
+    const names = new Set<string>();
+    for (const member of teamMembers) {
+      if (member.role !== 'viewer' && member.fullName.trim()) {
+        names.add(member.fullName.trim());
+      }
+    }
+    for (const item of actions) {
+      if (item.assigneeName.trim()) {
+        names.add(item.assigneeName.trim());
+      }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'he'));
+  }, [teamMembers, actions]);
 
   // Create Corrective Action dialog state
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -174,6 +192,13 @@ export function TasksPage() {
       if (statusFilter !== 'all' && item.status !== statusFilter) {
         return false;
       }
+      if (assigneeFilter === '__mine__') {
+        if (!currentUser || item.assigneeName.trim() !== currentUser.fullName.trim()) {
+          return false;
+        }
+      } else if (assigneeFilter !== 'all' && item.assigneeName.trim() !== assigneeFilter) {
+        return false;
+      }
       if (!matchesDueRange(item.dueIso, timeRangeFilter, todayIso)) {
         return false;
       }
@@ -199,7 +224,7 @@ export function TasksPage() {
       }
       return true;
     });
-  }, [actions, query, statusFilter, timeRangeFilter, todayIso, overdueOnly, isActionOverdue]);
+  }, [actions, query, statusFilter, assigneeFilter, currentUser, timeRangeFilter, todayIso, overdueOnly, isActionOverdue]);
 
   const equipmentNeedingRts = React.useMemo(
     () => equipmentList.filter((eq) => eq.status === 'down' || eq.status === 'maintenance'),
@@ -444,6 +469,23 @@ export function TasksPage() {
                   </SelectContent>
                 </Select>
 
+                <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
+                  <SelectTrigger className="w-[175px]" aria-label="סינון לפי גורם אחראי">
+                    <SelectValue placeholder="כל הצוות" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">כל הצוות</SelectItem>
+                    {currentUser ? (
+                      <SelectItem value="__mine__">המשימות שלי</SelectItem>
+                    ) : null}
+                    {assigneeOptions.map((name) => (
+                      <SelectItem key={name} value={name}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
                 <fieldset
                   className="m-0 flex flex-wrap items-center gap-1 border-0 p-0"
                   aria-label="סינון לפי טווח זמן"
@@ -472,7 +514,11 @@ export function TasksPage() {
               </>
             }
             end={
-              query || statusFilter !== 'all' || timeRangeFilter !== 'all' || overdueOnly ? (
+              query ||
+              statusFilter !== 'all' ||
+              assigneeFilter !== 'all' ||
+              timeRangeFilter !== 'all' ||
+              overdueOnly ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -480,6 +526,7 @@ export function TasksPage() {
                   onClick={() => {
                     setQuery('');
                     setStatusFilter('all');
+                    setAssigneeFilter('all');
                     setTimeRangeFilter('all');
                     setOverdueOnly(false);
                   }}
@@ -885,12 +932,29 @@ export function TasksPage() {
           </div>
 
           <FormField label="גורם אחראי לטיפול" htmlFor="ca-assignee">
-            <Input
-              id="ca-assignee"
-              value={newAssigneeName}
-              onChange={(e) => setNewAssigneeName(e.target.value)}
-              placeholder={currentUser?.fullName ?? 'שם טכנאי / צוות אחראי...'}
-            />
+            <div className="space-y-2">
+              <Input
+                id="ca-assignee"
+                value={newAssigneeName}
+                onChange={(e) => setNewAssigneeName(e.target.value)}
+                placeholder={currentUser?.fullName ?? 'שם טכנאי / צוות אחראי...'}
+              />
+              {assigneeOptions.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="בחירה מהירה מהצוות">
+                  {assigneeOptions.map((name) => (
+                    <Button
+                      key={name}
+                      type="button"
+                      size="xs"
+                      variant={newAssigneeName.trim() === name ? 'default' : 'secondary'}
+                      onClick={() => setNewAssigneeName(name)}
+                    >
+                      {name}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </FormField>
 
           <FormField
@@ -968,11 +1032,28 @@ export function TasksPage() {
               </Select>
             </FormField>
             <FormField label="אחראי לטיפול" htmlFor="edit-ca-assignee" required>
-              <Input
-                id="edit-ca-assignee"
-                value={editAssignee}
-                onChange={(e) => setEditAssignee(e.target.value)}
-              />
+              <div className="space-y-2">
+                <Input
+                  id="edit-ca-assignee"
+                  value={editAssignee}
+                  onChange={(e) => setEditAssignee(e.target.value)}
+                />
+                {assigneeOptions.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="בחירה מהירה מהצוות">
+                    {assigneeOptions.map((name) => (
+                      <Button
+                        key={name}
+                        type="button"
+                        size="xs"
+                        variant={editAssignee.trim() === name ? 'default' : 'secondary'}
+                        onClick={() => setEditAssignee(name)}
+                      >
+                        {name}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             </FormField>
             <FormField label="תאריך יעד" htmlFor="edit-ca-due" required>
               <Input

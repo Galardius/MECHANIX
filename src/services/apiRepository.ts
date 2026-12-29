@@ -19,6 +19,7 @@ import type {
   SignedInspectionLogEntry,
   TaskTimeRange,
   TechnicalDocumentRecord,
+  TeamMemberSummary,
   UpcomingInspectionPreview,
   VendorCertificateRecord,
 } from '@shared/types/domain';
@@ -264,6 +265,11 @@ export class ApiMechanixService implements MechanixDataService {
   // --- Batch 5B deferred read ---
   async getDemoUsers(): Promise<readonly DemoUser[]> {
     return notImplementedEndpoint('getDemoUsers');
+  }
+
+  async getTeamMembers(): Promise<readonly TeamMemberSummary[]> {
+    const res = await this.client.get<readonly TeamMemberSummary[]>('/team');
+    return res.data;
   }
 
   // --- Batch 5A Core Pilot reads ---

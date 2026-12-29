@@ -14,7 +14,9 @@ import {
   Filter,
   Grid3X3,
   List,
+  Mail,
   Pencil,
+  Phone,
   Plus,
   Printer,
   Search,
@@ -47,10 +49,12 @@ import type {MaintenanceFrequency, MaintenanceScheduleRecord} from '@shared/type
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
   useCatalogActor,
+  useContactsPreview,
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useMaintenanceSchedules,
 } from '@/hooks/useDemoData';
+import {parsePhoneNumbers, toTelHref} from '@/lib/phoneLinks';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageToolbar} from '@/components/common/PageToolbar';
@@ -78,7 +82,7 @@ import {EmptyState} from '@/components/feedback/EmptyState';
 import {ErrorState} from '@/components/feedback/ErrorState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {cn} from '@/lib/utils';
-import {MaintenanceDaySheet} from './MaintenanceDaySheet';
+import {findVendorContactsForEquipment, MaintenanceDaySheet} from './MaintenanceDaySheet';
 import {ScheduleFormDialog} from './ScheduleFormDialog';
 
 const FREQUENCY_SHORT_MARKER: Record<MaintenanceFrequency, string> = {
@@ -130,6 +134,7 @@ export function MaintenancePage() {
   } = useMaintenanceSchedules({includeArchived: showArchived});
   const {data: allSchedulesWithArchived = []} = useMaintenanceSchedules({includeArchived: true});
   const {data: equipmentList = []} = useEquipmentList();
+  const {data: contacts = []} = useContactsPreview();
 
   const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
 
@@ -1393,6 +1398,71 @@ export function MaintenancePage() {
               </div>
             </dl>
 
+            {detailSchedule.isExternalVendor
+              ? (() => {
+                  const vendorContacts = findVendorContactsForEquipment(
+                    contacts,
+                    detailSchedule.eqId,
+                  );
+                  if (vendorContacts.length === 0) return null;
+                  return (
+                    <div className="space-y-2 rounded-[var(--radius-dropdown)] border border-border bg-secondary/20 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[length:var(--fs-badge)] font-semibold text-foreground">
+                          איש קשר ספק
+                        </span>
+                        <Link
+                          to="/contacts"
+                          onClick={() => setDetailScheduleId(null)}
+                          className="text-[length:var(--fs-badge)] text-[var(--interactive-fg)] hover:underline"
+                        >
+                          כל אנשי הקשר
+                        </Link>
+                      </div>
+                      <div className="divide-y divide-[var(--border-subtle)]">
+                        {vendorContacts.map((vendor) => {
+                          const phones = parsePhoneNumbers(vendor.phone);
+                          const email = vendor.email?.trim() || null;
+                          return (
+                            <div
+                              key={vendor.contactId}
+                              className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-[length:var(--fs-secondary)] font-semibold text-foreground">
+                                  {vendor.name}
+                                </div>
+                                <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">
+                                  {vendor.departmentOrVendor}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {phones.map((phone) => (
+                                  <Button key={phone} asChild variant="outline" size="xs">
+                                    <a href={toTelHref(phone)}>
+                                      <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                      <span className="mech-code">{phone}</span>
+                                    </a>
+                                  </Button>
+                                ))}
+                                {email ? (
+                                  <Button asChild variant="outline" size="xs">
+                                    <a href={`mailto:${email}`}>
+                                      <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                      <span>מייל</span>
+                                    </a>
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()
+              : null}
+
             {detailSchedule.templateNote ? (
               <Alert variant="warning" title="הערת תבנית">
                 {detailSchedule.templateNote}
@@ -1412,8 +1482,15 @@ export function MaintenancePage() {
         onClose={() => setSelectedDayIso(null)}
         daySchedules={selectedDayIso ? (monthlyOccurrencesByDate.get(selectedDayIso) ?? []) : []}
         weekVendorSchedules={selectedDayWeekVendors}
+        contacts={contacts}
         canCreate={isAdmin}
         onSelectSchedule={(schedId) => setDetailScheduleId(schedId)}
+        onOpenInspection={(sched) => {
+          void navigate({
+            to: '/inspections',
+            search: {eqId: sched.eqId, schedId: sched.schedId},
+          });
+        }}
         onRequestCreate={(dateIso) => openCreateSchedule(dateIso)}
       />
 

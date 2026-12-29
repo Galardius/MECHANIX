@@ -248,26 +248,27 @@ export function BranchedMenu({
                         : null}
                     </svg>
 
-                    {/* Child button rows aligned precisely to `indent` and `rowHeight` */}
+                    {/* Child button rows aligned cleanly past the branch endpoints so hover/active pills never cover the SVG lines */}
                     <ul className="relative">
                       {item.children.map((child) => {
                         const isChildActive = child.value === activeValue;
                         return (
-                          <li key={child.value} style={{height: rowHeight}}>
+                          <li
+                            key={child.value}
+                            className="flex items-center"
+                            style={{height: rowHeight, paddingInlineStart: indent}}
+                          >
                             <button
                               type="button"
                               onClick={() => onSelect?.(child.value, child)}
                               aria-current={isChildActive ? 'page' : undefined}
                               className={cn(
-                                'flex h-full w-full cursor-pointer items-center gap-2 rounded-[var(--radius-nav)] pe-2.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring',
+                                'flex h-[calc(100%-4px)] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-nav)] px-2.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring',
                                 isChildActive
-                                  ? 'font-semibold text-[var(--bm-accent)]'
+                                  ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--bm-accent)]'
                                   : 'font-normal text-[var(--bm-ink)] opacity-70 hover:bg-[var(--sidebar-hover-bg)] hover:opacity-100',
                               )}
-                              style={{
-                                paddingInlineStart: indent,
-                                fontSize,
-                              }}
+                              style={{fontSize}}
                             >
                               {child.icon ? (
                                 <span

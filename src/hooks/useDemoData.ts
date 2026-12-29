@@ -6,7 +6,8 @@ import {getMechanixDataService, resolveDataProviderMode} from '@/services/provid
 
 export function useDemoUsers(enabled = true) {
   return useQuery({
-    queryKey: ['demo-users'],\n    enabled,
+    queryKey: ['demo-users'],
+    enabled,
     queryFn: () => getMechanixDataService().getDemoUsers(),
     staleTime: Infinity,
   });

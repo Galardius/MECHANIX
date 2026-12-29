@@ -100,7 +100,7 @@ function DayScheduleRow({
         <div className="flex min-w-0 items-center gap-3">
           {isWeeklyVendor ? (
             <Building2
-              className="h-4 w-4 shrink-0 text-muted-foreground"
+              className="h-4 w-4 shrink-0 text-[var(--freq-vendor)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />

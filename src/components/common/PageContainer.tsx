@@ -10,12 +10,12 @@ export type PageMaxWidth =
   | 'profile';
 
 const maxWidthClasses: Record<PageMaxWidth, string> = {
-  dashboard: 'max-w-[var(--max-w-dashboard)]',
+  dashboard: 'max-w-none',
   full: 'max-w-none',
-  'equipment-detail': 'max-w-[var(--max-w-equipment-detail)]',
-  settings: 'max-w-[var(--max-w-settings)]',
-  inspection: 'max-w-[var(--max-w-inspection)]',
-  profile: 'max-w-[var(--max-w-profile)]',
+  'equipment-detail': 'max-w-none',
+  settings: 'max-w-none',
+  inspection: 'max-w-none',
+  profile: 'max-w-none',
 };
 
 export interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -31,7 +31,7 @@ export function PageContainer({
   return (
     <div
       className={cn(
-        'mx-auto w-full space-y-5 p-[var(--page-padding)]',
+        'mx-auto w-full space-y-4 p-[var(--page-padding)]',
         maxWidthClasses[maxWidth],
         className,
       )}

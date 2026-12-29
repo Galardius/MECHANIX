@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {validateEquipmentBatch} from '../server/services/equipmentImport';
+import {validateEquipmentBatch} from '../../server/services/equipmentImport';
 
 const row = {
   eqId: 'TEST-01', name: 'ציוד בדיקה', category: 'בדיקה', family: 'בדיקה',

@@ -1,3 +1,4 @@
+import {buildCsvContent} from '@shared/domain/spreadsheetExport';
 import * as React from 'react';
 import {
   AlertTriangle,
@@ -125,7 +126,9 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
   };
 
   const handleDownloadTemplate = () => {
-    const csv = buildImportTemplateCsv(entity);
+    const csv = remote
+      ? buildCsvContent(IMPORT_FIELD_SPECS.equipment.map((field) => field.labelHe), [])
+      : buildImportTemplateCsv(entity);
     downloadCsvFile(csv, `mechanix-import-template-${entity}-${getTodayIso()}.csv`);
   };
 

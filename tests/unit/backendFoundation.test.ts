@@ -73,8 +73,15 @@ function createSqliteD1Adapter(sqlite: DatabaseSync): D1Database {
     },
     async batch(statements: {run: () => Promise<unknown>}[]) {
       const out = [];
-      for (const s of statements) out.push(await s.run());
-      return out;
+      sqlite.exec('BEGIN');
+      try {
+        for (const s of statements) out.push(await s.run());
+        sqlite.exec('COMMIT');
+        return out;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
     },
     async exec(sql: string) {
       sqlite.exec(sql);
@@ -170,6 +177,38 @@ describe('Stage 3 backend foundation (Hono + Drizzle D1 + RBAC + Unit Isolation)
   afterEach(() => {
     sqlite.close();
     setClockProvider(null);
+  });
+
+  it('imports equipment atomically for an authorized session, then reads it in another session', async () => {
+    const csrf = 'csrf-test-only-0123456789abcdef';
+    sqlite.prepare('UPDATE sessions SET csrf_token_hash = ?').run(await hashOpaqueToken(csrf));
+    sqlite.prepare('INSERT INTO role_permissions VALUES (?, ?, ?)').run(
+      'admin', 'manage_users_and_base_data', FIXED_NOW.toISOString(),
+    );
+    const post = (token: string, rows: unknown[]) => apiApp.request(
+      'http://localhost/api/v1/equipment/import',
+      {method: 'POST', body: JSON.stringify(rows), headers: {
+        'content-type': 'application/json', origin: 'http://localhost',
+        cookie: 'mechanix_session=' + token + '; mechanix_csrf=' + csrf, 'x-csrf-token': csrf,
+      }},
+      {DB: d1, ALLOWED_ORIGINS: 'http://localhost'},
+    );
+    const row = {eqId: 'IMPORT-01', name: 'Test item', category: 'New category', family: 'Testing',
+      building: 'New building', department: 'New department', status: 'active', unitId: 'unit-b',
+      recordKind: 'individual', quantity: 1, isUnscheduled: true};
+    expect((await post(TOKEN_TECH_A, [row])).status).toBe(403);
+    const rows = [row, {...row, eqId: 'IMPORT-02'}];
+    expect((await post(TOKEN_ADMIN_A, rows)).status).toBe(201);
+    expect((await post(TOKEN_ADMIN_A, rows)).status).toBe(409);
+    const result = await apiApp.request('/api/v1/equipment/IMPORT-02',
+      {headers: {cookie: 'mechanix_session=' + TOKEN_TECH_A}}, {DB: d1});
+    expect(result.status).toBe(200);
+    expect(sqlite.prepare("SELECT count(*) AS n, count(DISTINCT location_id) AS places, count(DISTINCT category_id) AS cats FROM equipment WHERE unit_id='unit-a' AND eq_id LIKE 'IMPORT-%' AND is_unscheduled=1").get())
+      .toMatchObject({n: 2, places: 1, cats: 1});
+    expect(sqlite.prepare("SELECT count(*) AS n FROM audit_logs WHERE action='equipment:import'").get()).toMatchObject({n: 1});
+    // A global primary-key collision from another unit must roll back new references too.
+    expect((await post(TOKEN_ADMIN_A, [{...row, eqId: 'TEST-B-01', category: 'Rollback category'}])).status).toBe(409);
+    expect(sqlite.prepare("SELECT count(*) AS n FROM equipment_categories WHERE name='Rollback category'").get()).toMatchObject({n: 0});
   });
 
   it('applies local Drizzle migration with all 9 foundation tables', () => {

@@ -29,6 +29,12 @@ export interface DemoUser {
   readonly isDemoAccount: boolean;
 }
 
+export interface TeamMemberSummary {
+  readonly userId: string;
+  readonly fullName: string;
+  readonly role: UserRole;
+}
+
 export interface EquipmentLocation {
   readonly building: string;
   readonly floor?: string;

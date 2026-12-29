@@ -36,7 +36,7 @@ describe('MECHANIX independent Demo MVP modules', () => {
     expect(screen.getByText(/AC-DN-01/)).toBeInTheDocument();
     expect(screen.getByText(/AC-DN-02/)).toBeInTheDocument();
 
-    const annualTab = screen.getByRole('tab', {name: /מטריצה שנתית/});
+    const annualTab = screen.getByRole('tab', {name: /תצוגה שנתית/});
     await user.click(annualTab);
     expect(await screen.findByText(/פריסת טיפולים שנתית/)).toBeInTheDocument();
   });

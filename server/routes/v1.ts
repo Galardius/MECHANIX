@@ -28,7 +28,9 @@ import {ClerkIdentityProvider} from '../auth/clerkIdentityProvider';
 import {AuthConfigError, resolveServerAuthConfig} from '../auth/config';
 import {csrfProtection, isAllowedOrigin} from '../auth/csrf';
 import {D1SessionResolver, extractCookieValue} from '../auth/session';
+import {and, asc, eq} from 'drizzle-orm';
 import {createDatabase} from '../db/client';
+import {users} from '../db/schema';
 import {DEFAULT_SESSION_COOKIE_NAME, type AppEnv} from '../env';
 import {ApiError, jsonSuccess} from '../errors';
 import {
@@ -193,6 +195,21 @@ v1Routes.use('/*', csrfProtection());
 v1Routes.get('/me', requirePermission('view_portal'), (c) => {
   const principal = getRequiredPrincipal(c);
   return jsonSuccess(c, principal);
+});
+
+v1Routes.get('/team', requirePermission('view_portal'), async (c) => {
+  const principal = getRequiredPrincipal(c);
+  const db = createDatabase(c.env.DB);
+  const rows = await db
+    .select({
+      userId: users.userId,
+      fullName: users.fullName,
+      role: users.roleId,
+    })
+    .from(users)
+    .where(and(eq(users.unitId, principal.unitId), eq(users.isActive, true)))
+    .orderBy(asc(users.fullName));
+  return jsonSuccess(c, rows);
 });
 
 // ---------------------------------------------------------------------------

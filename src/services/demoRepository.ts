@@ -22,6 +22,7 @@ import type {
   SignedInspectionLogEntry,
   TaskTimeRange,
   TechnicalDocumentRecord,
+  TeamMemberSummary,
   UpcomingInspectionPreview,
   VendorCertificateRecord,
 } from '@shared/types/domain';
@@ -70,6 +71,10 @@ function matchesTaskRange(dueIso: string, range: TaskTimeRange, todayIso: string
 export class DemoMechanixService implements MechanixDataService {
   async getDemoUsers(): Promise<readonly DemoUser[]> {
     return DEMO_USERS;
+  }
+
+  async getTeamMembers(): Promise<readonly TeamMemberSummary[]> {
+    return DEMO_USERS.map(({userId, fullName, role}) => ({userId, fullName, role}));
   }
 
   async getEquipmentList(): Promise<readonly EquipmentRecord[]> {

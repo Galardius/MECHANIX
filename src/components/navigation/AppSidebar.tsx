@@ -271,7 +271,7 @@ export function AppSidebar() {
       {/* Navigation Hierarchy using exact React Bits BranchedMenu geometry */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-2">
         {collapsed ? (
-          <div className="space-y-3.5">
+          <div className="space-y-2.5 [@media(min-height:800px)]:space-y-3.5">
             <ul className="space-y-0.5">
               {group1.map((item) => (
                 <li key={item.id}>
@@ -287,6 +287,14 @@ export function AppSidebar() {
                 </li>
               ))}
             </ul>
+            <Separator className="bg-sidebar-border/75" />
+            <ul className="space-y-0.5">
+              {group3.map((item) => (
+                <li key={item.id}>
+                  <CollapsedNavItem item={item} active={isRouteActive(pathname, item.to)} />
+                </li>
+              ))}
+            </ul>
             {devLinkNode ? (
               <>
                 <Separator className="bg-sidebar-border/75" />
@@ -295,9 +303,11 @@ export function AppSidebar() {
             ) : null}
           </div>
         ) : (
-          <div className="space-y-3.5">
+          <div className="space-y-2.5 [@media(min-height:800px)]:space-y-3.5">
             <div>
-              <div className="mb-2 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground">תפעול</div>
+              <div className="mb-1.5 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground [@media(min-height:800px)]:mb-2">
+                תפעול
+              </div>
               <BranchedMenu
                 items={branchedGroup1}
                 activeValue={activeValue}
@@ -311,7 +321,9 @@ export function AppSidebar() {
             <Separator className="bg-sidebar-border/75" />
 
             <div>
-              <div className="mb-2 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground">מידע מקצועי</div>
+              <div className="mb-1.5 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground [@media(min-height:800px)]:mb-2">
+                מידע מקצועי
+              </div>
               <BranchedMenu
                 items={branchedGroup2}
                 activeValue={activeValue}
@@ -319,6 +331,22 @@ export function AppSidebar() {
                 onSelect={handleSelect}
                 onToggle={handleToggle}
                 ariaLabel="מידע מקצועי"
+              />
+            </div>
+
+            <Separator className="bg-sidebar-border/75" />
+
+            <div>
+              <div className="mb-1.5 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground [@media(min-height:800px)]:mb-2">
+                ניהול
+              </div>
+              <BranchedMenu
+                items={branchedGroup3}
+                activeValue={activeValue}
+                openValues={openValues}
+                onSelect={handleSelect}
+                onToggle={handleToggle}
+                ariaLabel="ניהול"
               />
             </div>
 
@@ -330,32 +358,6 @@ export function AppSidebar() {
             ) : null}
           </div>
         )}
-
-        {/* Bottom-anchored Settings */}
-        <div className="mt-auto pt-4">
-          <Separator className="mb-3 bg-sidebar-border/75" />
-          {collapsed ? (
-            <ul className="space-y-0.5">
-              {group3.map((item) => (
-                <li key={item.id}>
-                  <CollapsedNavItem item={item} active={isRouteActive(pathname, item.to)} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div>
-              <div className="mb-2 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground">ניהול</div>
-              <BranchedMenu
-                items={branchedGroup3}
-                activeValue={activeValue}
-                openValues={openValues}
-                onSelect={handleSelect}
-                onToggle={handleToggle}
-                ariaLabel="ניהול"
-              />
-            </div>
-          )}
-        </div>
       </div>
     </aside>
   );

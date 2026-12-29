@@ -459,32 +459,31 @@
   color: var(--sidebar-active-fg);
 }
 
-/* Auth-scoped refined surface (zero global impact on existing app screens) */
+/* Auth-scoped precision architectural surface (zero muddy halo / zero color banding) */
 .mech-auth-surface {
-  background-color: var(--background);
-  background-image: radial-gradient(
-    ellipse 42rem 28rem at 50% 40%,
-    color-mix(in srgb, var(--primary) 7%, transparent) 0%,
-    transparent 70%
-  );
-}
-
-.dark .mech-auth-surface {
-  background-image: radial-gradient(
-    ellipse 44rem 30rem at 50% 40%,
-    color-mix(in srgb, var(--primary) 13%, transparent) 0%,
-    transparent 72%
-  );
-}
-
-.mech-auth-card {
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-dialog);
-  box-shadow: var(--shadow-popover);
+  background-color: var(--background);
 }
 
-.mech-auth-card::before {
+/* Crisp architectural dot-and-grid matrix with wide radial vignette mask */
+.mech-auth-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  background-position: center center;
+  mask-image: radial-gradient(ellipse 66% 58% at 50% 48%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.28) 54%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 66% 58% at 50% 48%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.28) 54%, transparent 100%);
+  z-index: 0;
+}
+
+/* Hairline crisp top horizon accent (1px sharp line, zero banding) */
+.mech-auth-surface::after {
   content: "";
   position: absolute;
   inset-block-start: 0;
@@ -493,18 +492,60 @@
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    transparent 10%,
-    color-mix(in srgb, var(--primary) 34%, transparent) 50%,
-    transparent 90%
+    transparent 12%,
+    color-mix(in srgb, var(--primary) 55%, transparent) 50%,
+    transparent 88%
+  );
+  z-index: 1;
+}
+
+.mech-auth-surface > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Glassmorphic precision card — preserves SpotlightCard::before & luminous::after */
+.mech-auth-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-dialog);
+  background: color-mix(in srgb, var(--card) 84%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid color-mix(in srgb, var(--border) 95%, transparent);
+  box-shadow: var(--shadow-popover);
+}
+
+.dark .mech-auth-card {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border-color: color-mix(in srgb, var(--foreground) 11%, var(--border));
+}
+
+.mech-auth-emblem {
+  background: linear-gradient(180deg, var(--secondary-top) 0%, var(--secondary-bottom) 100%);
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--border));
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, var(--foreground) 8%, transparent),
+    var(--shadow-xs);
+}
+
+.mech-auth-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--border) 95%, transparent) 22%,
+    color-mix(in srgb, var(--border) 95%, transparent) 78%,
+    transparent 100%
   );
 }
 
 .mech-auth-wordmark {
   font-family: var(--font-wordmark);
-  font-size: var(--fs-metric);
+  font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   direction: ltr;
   unicode-bidi: isolate;
 }

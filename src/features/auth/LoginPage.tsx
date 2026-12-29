@@ -9,8 +9,6 @@ const LazyClerkLoginFlow = React.lazy(() =>
   import('./ClerkLoginFlow').then((m) => ({default: m.ClerkLoginFlow})),
 );
 
-const DEMO_FOOTER_NOTE = 'מצב הדגמה מקומי — אימות זהות מופעל בחיבור ל־Clerk בלבד.';
-
 export function LoginPage() {
   const navigate = useNavigate();
   const auth = useAppAuth();
@@ -132,7 +130,6 @@ export function LoginPage() {
           setDemoNotice(null);
           setDemoStep('sign_in');
         }}
-        footerNote={DEMO_FOOTER_NOTE}
       />
     );
   }
@@ -158,7 +155,6 @@ export function LoginPage() {
         setDemoNotice(null);
         setDemoStep('reset_request');
       }}
-      footerNote={DEMO_FOOTER_NOTE}
     />
   );
 }

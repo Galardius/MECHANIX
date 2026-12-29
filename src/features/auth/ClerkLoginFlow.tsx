@@ -389,7 +389,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                   aria-invalid={Boolean(fieldError) || undefined}
                   aria-describedby={fieldError ? 'login-challenge-error' : undefined}
                   disabled={isBusy}
-                  className="mech-auth-input mech-code min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
+                  className="mech-auth-input mech-code min-h-[var(--control-h-md)] ps-3.5 pe-10 text-right lg:min-h-[var(--control-h-lg)]"
                 />
               </div>
             </AuthField>
@@ -398,7 +398,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
               <Button
                 type="submit"
                 loading={isBusy}
-                className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+                className="min-h-[var(--control-h-md)] w-full lg:min-h-[var(--control-h-lg)]"
               >
                 אימות וכניסה
               </Button>
@@ -409,7 +409,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                   variant="secondary"
                   onClick={() => void handleResendChallengeCode()}
                   disabled={isBusy}
-                  className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+                  className="min-h-[var(--control-h-md)] w-full lg:min-h-[var(--control-h-lg)]"
                 >
                   שליחת קוד חדש
                 </Button>
@@ -494,7 +494,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                   aria-invalid={Boolean(fieldError) || undefined}
                   aria-describedby={fieldError ? 'reset-code-error' : undefined}
                   disabled={isBusy}
-                  className="mech-auth-input mech-code min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
+                  className="mech-auth-input mech-code min-h-[var(--control-h-md)] ps-3.5 pe-10 text-right lg:min-h-[var(--control-h-lg)]"
                 />
               </div>
             </AuthField>
@@ -503,7 +503,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
               <Button
                 type="submit"
                 loading={isBusy}
-                className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+                className="min-h-[var(--control-h-md)] w-full lg:min-h-[var(--control-h-lg)]"
               >
                 המשך
               </Button>
@@ -561,7 +561,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                 aria-invalid={Boolean(fieldError) || undefined}
                 aria-describedby={fieldError ? 'reset-new-password-error' : undefined}
                 disabled={isBusy}
-                className="mech-auth-input min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
+                className="mech-auth-input min-h-[var(--control-h-md)] ps-3.5 pe-10 text-right lg:min-h-[var(--control-h-lg)]"
               />
             </div>
           </AuthField>
@@ -591,7 +591,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
                 aria-invalid={Boolean(confirmPasswordError) || undefined}
                 aria-describedby={confirmPasswordError ? 'reset-confirm-password-error' : undefined}
                 disabled={isBusy}
-                className="mech-auth-input min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
+                className="mech-auth-input min-h-[var(--control-h-md)] ps-3.5 pe-10 text-right lg:min-h-[var(--control-h-lg)]"
               />
             </div>
           </AuthField>
@@ -600,7 +600,7 @@ export function ClerkLoginFlow({onAuthenticated}: ClerkLoginFlowProps) {
             <Button
               type="submit"
               loading={isBusy}
-              className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+              className="min-h-[var(--control-h-md)] w-full lg:min-h-[var(--control-h-lg)]"
             >
               שמירת סיסמה וכניסה
             </Button>

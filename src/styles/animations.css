@@ -112,6 +112,32 @@
   }
 }
 
+@keyframes mech-beam-sweep {
+  0% {
+    transform: translateX(-140%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(240%);
+    opacity: 0;
+  }
+}
+
+@keyframes mech-loading-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
 .mech-animate-fade {
   animation: mech-fade-in var(--duration-fast) var(--ease-out);
 }
@@ -153,6 +179,14 @@
   animation: mech-shimmer 1.6s ease-in-out infinite;
 }
 
+.mech-auth-beam-sweep {
+  animation: mech-beam-sweep 6.4s var(--ease-standard) infinite;
+}
+
+.mech-auth-loading-bar {
+  animation: mech-loading-slide 1.5s var(--ease-standard) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;
@@ -169,7 +203,9 @@
   .mech-animate-sheet-start,
   .mech-animate-sheet-end,
   .mech-animate-sheet-bottom,
-  .mech-skeleton-pulse {
+  .mech-skeleton-pulse,
+  .mech-auth-beam-sweep,
+  .mech-auth-loading-bar {
     animation: none;
   }
 }
@@ -189,6 +225,8 @@
 :root[data-reduced-motion='true'] .mech-animate-sheet-start,
 :root[data-reduced-motion='true'] .mech-animate-sheet-end,
 :root[data-reduced-motion='true'] .mech-animate-sheet-bottom,
-:root[data-reduced-motion='true'] .mech-skeleton-pulse {
+:root[data-reduced-motion='true'] .mech-skeleton-pulse,
+:root[data-reduced-motion='true'] .mech-auth-beam-sweep,
+:root[data-reduced-motion='true'] .mech-auth-loading-bar {
   animation: none;
 }

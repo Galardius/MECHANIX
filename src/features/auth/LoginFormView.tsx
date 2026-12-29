@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {Eye, EyeOff, LockKeyhole, Mail} from 'lucide-react';
+import {ArrowLeft, Eye, EyeOff, LockKeyhole, Mail} from 'lucide-react';
 import {Alert} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -79,7 +79,11 @@ export function LoginFormView({
 
   return (
     <AuthCenteredLayout footerNote={footerNote}>
-      <AuthCardShell title="כניסה למערכת" stepKey="sign-in">
+      <AuthCardShell
+        title="כניסה למערכת"
+        subtitle="ניהול תחזוקה, ביקורות וציוד"
+        stepKey="sign-in"
+      >
         <form onSubmit={(e) => void handleSubmit(e)} noValidate>
           {notice ? (
             <Alert variant="info" className="mech-animate-fade mb-4">
@@ -118,7 +122,8 @@ export function LoginFormView({
                 aria-invalid={Boolean(fieldErrors.email) || undefined}
                 aria-describedby={fieldErrors.email ? emailErrorId : undefined}
                 disabled={isSubmitting}
-                className="mech-auth-input min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
+                placeholder="name@organization.org"
+                className="mech-auth-input min-h-[var(--control-h-md)] ps-3.5 pe-10 text-right lg:min-h-[var(--control-h-lg)]"
               />
             </div>
           </AuthField>
@@ -146,7 +151,7 @@ export function LoginFormView({
                 aria-invalid={Boolean(fieldErrors.password) || undefined}
                 aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
                 disabled={isSubmitting}
-                className="mech-auth-input min-h-[var(--control-h-lg)] ps-11 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
+                className="mech-auth-input min-h-[var(--control-h-md)] ps-11 pe-10 text-right lg:min-h-[var(--control-h-lg)]"
               />
               <Button
                 type="button"
@@ -156,7 +161,7 @@ export function LoginFormView({
                 aria-label={showPassword ? 'הסתרת סיסמה' : 'הצגת סיסמה'}
                 aria-pressed={showPassword}
                 disabled={isSubmitting}
-                className="absolute inset-y-0 end-0 h-full min-h-0 min-w-[var(--control-h-lg)] text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-transparent hover:text-foreground"
+                className="absolute inset-y-0 end-0 h-full min-h-0 min-w-[var(--control-h-md)] text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-transparent hover:text-foreground lg:min-w-[var(--control-h-lg)]"
               >
                 {showPassword ? (
                   <EyeOff
@@ -179,13 +184,18 @@ export function LoginFormView({
             <Button
               type="submit"
               loading={isSubmitting}
-              className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+              className="group min-h-[var(--control-h-md)] w-full lg:min-h-[var(--control-h-lg)]"
             >
-              כניסה
+              <span>כניסה</span>
+              <ArrowLeft
+                className="h-4 w-4 transition-transform duration-[var(--duration-fast)] group-hover:-translate-x-0.5"
+                strokeWidth={ICON_STROKE_WIDTH}
+                aria-hidden="true"
+              />
             </Button>
 
             {onForgotPassword ? (
-              <div className="mt-4 flex justify-center">
+              <div className="mt-3.5 flex justify-center">
                 <Button
                   type="button"
                   variant="link"
@@ -245,7 +255,11 @@ export function PasswordRecoveryView({
 
   return (
     <AuthCenteredLayout footerNote={footerNote}>
-      <AuthCardShell title="איפוס סיסמה" stepKey="reset-request">
+      <AuthCardShell
+        title="איפוס סיסמה"
+        subtitle="נשלח קוד חד־פעמי לכתובת הרשומה"
+        stepKey="reset-request"
+      >
         <form onSubmit={(e) => void handleSubmit(e)} noValidate>
           {notice ? (
             <Alert variant="info" className="mech-animate-fade mb-4">
@@ -287,7 +301,8 @@ export function PasswordRecoveryView({
                 aria-invalid={Boolean(fieldError) || undefined}
                 aria-describedby={fieldError ? emailErrorId : undefined}
                 disabled={isSubmitting}
-                className="mech-auth-input min-h-[var(--control-h-lg)] ps-3.5 pe-10 text-start lg:min-h-[var(--control-h-xl)]"
+                placeholder="name@organization.org"
+                className="mech-auth-input min-h-[var(--control-h-md)] ps-3.5 pe-10 text-right lg:min-h-[var(--control-h-lg)]"
               />
             </div>
           </AuthField>
@@ -296,7 +311,7 @@ export function PasswordRecoveryView({
             <Button
               type="submit"
               loading={isSubmitting}
-              className="min-h-[var(--control-h-lg)] w-full lg:min-h-[var(--control-h-xl)]"
+              className="min-h-[var(--control-h-md)] w-full lg:min-h-[var(--control-h-lg)]"
             >
               שליחת קוד איפוס
             </Button>

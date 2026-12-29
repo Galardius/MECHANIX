@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
-  Building2,
   Calendar,
   CalendarDays,
   ChevronLeft,
@@ -37,7 +36,6 @@ import {
   getRelativeDueLabel,
   getTodayIso,
 } from '@shared/domain/clock';
-import {getIsraeliCalendarDay} from '@shared/domain/israelCalendar';
 import {
   buildMonthlyCalendarCells,
   projectScheduleDatesForMonth,
@@ -798,11 +796,14 @@ export function MaintenancePage() {
             </div>
           ) : null}
 
-          {/* TAB 1 (DEFAULT): Minimalist Unified Monthly Calendar */}
-          <TabsContent value="monthly" className="mt-0 space-y-3">
-            <Card className="overflow-hidden">
+          {/* TAB 1 (DEFAULT): Viewport-fit Outlook-style Monthly Calendar (no vertical page scroll on desktop) */}
+          <TabsContent
+            value="monthly"
+            className="mt-0 flex flex-col gap-2 md:h-[calc(100dvh-var(--header-height)-10.25rem)] md:min-h-[480px]"
+          >
+            <Card className="flex flex-1 flex-col overflow-hidden min-h-0">
               {/* Symmetrical Bar: Centered ‹ Month Year › with Today button balanced on end */}
-              <div className="grid grid-cols-3 items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5">
+              <div className="grid shrink-0 grid-cols-3 items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5 sm:px-5">
                 <div className="flex items-center justify-start" aria-hidden="true" />
 
                 <div className="flex items-center justify-center gap-2 sm:gap-3">
@@ -847,12 +848,12 @@ export function MaintenancePage() {
               </div>
 
               {/* Weekday Headers (RTL: Sun on right ... Sat on left) */}
-              <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-secondary/35 text-[length:var(--fs-badge)] font-semibold text-muted-foreground">
+              <div className="grid shrink-0 grid-cols-7 border-b border-[var(--border-subtle)] bg-secondary/35 text-[length:var(--fs-badge)] font-semibold text-muted-foreground">
                 {HEBREW_WEEKDAY_SHORT.map((dayLabel, idx) => (
                   <div
                     key={dayLabel}
                     className={cn(
-                      'py-2.5 text-center',
+                      'py-2 text-center',
                       idx > 0 && 'border-s border-[var(--border-subtle)]',
                     )}
                   >
@@ -861,165 +862,106 @@ export function MaintenancePage() {
                 ))}
               </div>
 
-              {/* Weeks Grid (Desktop: airy pills + Sun–Thu purple vendor bars | Mobile: dot calendar) */}
-              <div className="w-full">
-                {monthlyWeeks.map((week, wi) => {
-                  const weekVendors = weekVendorSchedulesMap.get(wi) ?? [];
-                  return (
-                    <div key={week[0]?.dateIso ?? wi}>
-                      {/* Continuous weekly bar for external vendor schedules (desktop/tablet) */}
-                      {weekVendors.length > 0 ? (
-                        <div className="hidden grid-cols-7 gap-1 border-t border-[var(--border-subtle)] bg-card px-1.5 py-1 md:grid">
-                          {weekVendors.map((vendorSched) => (
-                            <button
-                              key={`bar-${wi}-${vendorSched.schedId}`}
-                              type="button"
-                              onClick={() => setDetailScheduleId(vendorSched.schedId)}
-                              title={`${vendorSched.eqName} — ${vendorSched.title}`}
-                              className="col-span-5 flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-tooltip)] border border-[var(--freq-vendor-border)] bg-[var(--freq-vendor-bg)] px-2 py-0.5 text-start text-[length:var(--fs-badge)] font-medium text-[var(--freq-vendor-fg)] transition-opacity hover:opacity-85"
-                            >
-                              <Building2
-                                className="h-3.5 w-3.5 shrink-0 text-[var(--freq-vendor)]"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">{vendorSched.eqName}</span>
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
+              {/* Weeks Grid — stretches evenly to fill remaining card height without scrolling */}
+              <div className="grid flex-1 min-h-0 w-full auto-rows-fr">
+                {monthlyWeeks.map((week, wi) => (
+                  <div key={week[0]?.dateIso ?? wi} className="grid grid-cols-7 min-h-0">
+                    {week.map((cell, di) => {
+                      const allDayItems = cell.inCurrentMonth
+                        ? (monthlyOccurrencesByDate.get(cell.dateIso) ?? [])
+                        : [];
+                      const isShabbat = cell.weekdayIndex === 6;
+                      const isToday = cell.dateIso === todayIso;
+                      const isSelected = cell.dateIso === selectedDayIso;
 
-                      {/* 7 Day Cells */}
-                      <div className="grid grid-cols-7">
-                        {week.map((cell, di) => {
-                          const allDayItems = cell.inCurrentMonth
-                            ? (monthlyOccurrencesByDate.get(cell.dateIso) ?? [])
-                            : [];
-                          const internalOrDirectDesktopItems = allDayItems.filter(
-                            (s) => !s.isExternalVendor,
+                      // Collect up to 3 distinct dot colors for mobile dot calendar
+                      const mobileDots: string[] = [];
+                      const seenDots = new Set<string>();
+                      for (const sched of allDayItems) {
+                        const key = sched.isExternalVendor ? 'vendor' : sched.frequency;
+                        if (!seenDots.has(key)) {
+                          seenDots.add(key);
+                          mobileDots.push(
+                            sched.isExternalVendor
+                              ? 'bg-[var(--freq-vendor)]'
+                              : FREQUENCY_DOT_CLASS[sched.frequency],
                           );
-                          const holiday = cell.inCurrentMonth
-                            ? getIsraeliCalendarDay(cell.dateIso)
-                            : null;
-                          const isBlockedHoliday = Boolean(holiday?.isBlocked);
-                          const isShabbat = cell.weekdayIndex === 6;
-                          const isToday = cell.dateIso === todayIso;
-                          const isSelected = cell.dateIso === selectedDayIso;
+                        }
+                      }
 
-                          // Collect up to 3 distinct dot colors for mobile dot calendar
-                          const mobileDots: string[] = [];
-                          const seenDots = new Set<string>();
-                          for (const sched of allDayItems) {
-                            const key = sched.isExternalVendor ? 'vendor' : sched.frequency;
-                            if (!seenDots.has(key)) {
-                              seenDots.add(key);
-                              mobileDots.push(
-                                sched.isExternalVendor
-                                  ? 'bg-[var(--freq-vendor)]'
-                                  : FREQUENCY_DOT_CLASS[sched.frequency],
-                              );
-                            }
-                          }
-                          if (
-                            weekVendors.length > 0 &&
-                            cell.weekdayIndex >= 0 &&
-                            cell.weekdayIndex <= 4 &&
-                            !seenDots.has('vendor')
-                          ) {
-                            seenDots.add('vendor');
-                            mobileDots.push('bg-[var(--freq-vendor)]');
-                          }
-                          if (isBlockedHoliday && !seenDots.has('holiday')) {
-                            seenDots.add('holiday');
-                            mobileDots.push('bg-[var(--status-error)]');
-                          }
-
-                          return (
-                            <button
-                              key={cell.dateIso}
-                              type="button"
-                              onClick={() => setSelectedDayIso(cell.dateIso)}
-                              aria-label={`${cell.dayOfMonth} ב${HEBREW_MONTH_NAMES[Number(cell.dateIso.slice(5, 7)) - 1] ?? HEBREW_MONTH_NAMES[selectedMonth]}${
-                                isBlockedHoliday && holiday ? `, ${holiday.name}` : ''
-                              }${allDayItems.length > 0 ? `, ${allDayItems.length} טיפולים` : ''}`}
+                      return (
+                        <button
+                          key={cell.dateIso}
+                          type="button"
+                          onClick={() => setSelectedDayIso(cell.dateIso)}
+                          aria-label={`${cell.dayOfMonth} ב${HEBREW_MONTH_NAMES[Number(cell.dateIso.slice(5, 7)) - 1] ?? HEBREW_MONTH_NAMES[selectedMonth]}${
+                            allDayItems.length > 0 ? `, ${allDayItems.length} טיפולים` : ''
+                          }`}
+                          className={cn(
+                            'flex min-h-[56px] min-w-0 cursor-pointer flex-col overflow-hidden border-t border-[var(--border-subtle)] text-start transition-colors hover:bg-secondary/30 md:min-h-0',
+                            di > 0 && 'border-s border-[var(--border-subtle)]',
+                            'items-center justify-start px-0.5 py-2 md:items-stretch md:p-2',
+                            !cell.inCurrentMonth && 'bg-secondary/20 opacity-40',
+                            cell.inCurrentMonth && isShabbat && 'bg-secondary/25',
+                            isSelected && 'md:ring-1 md:ring-inset md:ring-ring',
+                          )}
+                        >
+                          {/* Number row */}
+                          <div className="flex w-full shrink-0 items-center justify-center md:mb-1 md:justify-start">
+                            <span
                               className={cn(
-                                'flex min-w-0 cursor-pointer flex-col border-t border-[var(--border-subtle)] text-start transition-colors hover:bg-secondary/30',
-                                di > 0 && 'border-s border-[var(--border-subtle)]',
-                                'min-h-[60px] items-center justify-start px-0.5 py-2 md:min-h-[118px] md:items-stretch md:p-2.5 lg:min-h-[128px]',
-                                !cell.inCurrentMonth && 'bg-secondary/20 opacity-40',
-                                cell.inCurrentMonth && isShabbat && 'bg-secondary/25',
-                                cell.inCurrentMonth && isBlockedHoliday && 'bg-[var(--status-error-bg)]/60',
-                                isSelected && 'md:ring-1 md:ring-inset md:ring-ring',
+                                'mech-code inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[length:var(--fs-secondary)] font-semibold md:h-7 md:w-7',
+                                isToday || isSelected
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'text-foreground',
                               )}
                             >
-                              {/* Number row */}
-                              <div className="flex w-full items-center justify-center md:mb-1.5 md:justify-between md:gap-1">
-                                <span
-                                  className={cn(
-                                    'mech-code inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[length:var(--fs-secondary)] font-semibold',
-                                    isToday || isSelected
-                                      ? 'bg-primary text-primary-foreground'
-                                      : 'text-foreground',
-                                  )}
-                                >
-                                  {cell.dayOfMonth}
-                                </span>
-                                {isBlockedHoliday && holiday ? (
-                                  <span className="hidden max-w-[96px] truncate text-[length:var(--fs-badge)] text-[var(--status-error-fg)] md:inline">
-                                    {holiday.name}
-                                  </span>
-                                ) : null}
-                              </div>
+                              {cell.dayOfMonth}
+                            </span>
+                          </div>
 
-                              {/* Mobile: crisp centered dots only */}
-                              <div className="mt-1 flex min-h-[8px] items-center justify-center gap-1 md:hidden">
-                                {mobileDots.slice(0, 3).map((dotClass, idx) => (
-                                  <span
-                                    key={`${cell.dateIso}-dot-${idx}`}
-                                    className={cn('h-1.5 w-1.5 rounded-full', dotClass)}
-                                    aria-hidden="true"
-                                  />
-                                ))}
-                              </div>
+                          {/* Mobile: crisp centered dots only */}
+                          <div className="mt-1 flex min-h-[8px] items-center justify-center gap-1 md:hidden">
+                            {mobileDots.slice(0, 3).map((dotClass, idx) => (
+                              <span
+                                key={`${cell.dateIso}-dot-${idx}`}
+                                className={cn('h-1.5 w-1.5 rounded-full', dotClass)}
+                                aria-hidden="true"
+                              />
+                            ))}
+                          </div>
 
-                              {/* Desktop: quiet tinted pills (max 2 + overflow counter) */}
-                              <div className="hidden w-full flex-col gap-1 md:flex">
-                                {internalOrDirectDesktopItems.slice(0, 2).map((sched) => (
-                                  <span
-                                    key={`${cell.dateIso}-${sched.schedId}`}
-                                    className={cn(
-                                      'flex w-full min-w-0 items-center gap-1.5 truncate rounded-[var(--radius-tooltip)] border px-1.5 py-0.5 text-[length:var(--fs-badge)] font-medium',
-                                      FREQUENCY_CELL_CLASS[sched.frequency],
-                                    )}
-                                  >
-                                    <span
-                                      className={cn(
-                                        'h-1.5 w-1.5 shrink-0 rounded-full',
-                                        FREQUENCY_DOT_CLASS[sched.frequency],
-                                      )}
-                                      aria-hidden="true"
-                                    />
-                                    <span className="truncate">{sched.eqName}</span>
-                                  </span>
-                                ))}
-                                {internalOrDirectDesktopItems.length > 2 ? (
-                                  <span className="px-1 text-[length:var(--fs-badge)] font-medium text-muted-foreground">
-                                    +{internalOrDirectDesktopItems.length - 2}
-                                  </span>
-                                ) : null}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
+                          {/* Desktop: clean solid-tinted text pills (NO dots inside cells) */}
+                          <div className="hidden w-full min-h-0 flex-col gap-1 overflow-hidden md:flex">
+                            {allDayItems.slice(0, 2).map((sched) => (
+                              <span
+                                key={`${cell.dateIso}-${sched.schedId}`}
+                                className={cn(
+                                  'block w-full min-w-0 truncate rounded-[var(--radius-tooltip)] border px-2 py-0.5 text-[length:var(--fs-badge)] font-medium',
+                                  sched.isExternalVendor
+                                    ? 'border-[var(--freq-vendor-border)] bg-[var(--freq-vendor-bg)] text-[var(--freq-vendor-fg)]'
+                                    : FREQUENCY_CELL_CLASS[sched.frequency],
+                                )}
+                              >
+                                {sched.eqName}
+                              </span>
+                            ))}
+                            {allDayItems.length > 2 ? (
+                              <span className="px-1 text-[length:var(--fs-badge)] font-medium text-muted-foreground">
+                                +{allDayItems.length - 2}
+                              </span>
+                            ) : null}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             </Card>
 
-            {/* Minimal 4-color dot legend */}
-            <div className="flex flex-wrap items-center justify-center gap-5 text-[length:var(--fs-badge)] font-medium text-muted-foreground">
+            {/* Minimal 4-color legend — always visible inside the viewport */}
+            <div className="flex shrink-0 flex-wrap items-center justify-center gap-5 py-0.5 text-[length:var(--fs-badge)] font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--freq-monthly)]" aria-hidden="true" />
                 <span>חודשי</span>

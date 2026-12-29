@@ -26,7 +26,7 @@ export interface DemoUser {
   readonly unit: string;
   readonly email: string;
   readonly phone: string;
-  readonly isDemoAccount: true;
+  readonly isDemoAccount: boolean;
 }
 
 export interface EquipmentLocation {

@@ -46,6 +46,7 @@ import {AuditService} from '../services/auditService';
 import {AuthService} from '../services/authService';
 import {CategoryService} from '../services/categoryService';
 import {CorrectiveActionService} from '../services/correctiveActionService';
+import {importEquipment} from '../services/equipmentImport';
 import {EquipmentService} from '../services/equipmentService';
 import {InspectionService} from '../services/inspectionService';
 import {LocationService} from '../services/locationService';
@@ -234,6 +235,12 @@ v1Routes.get('/equipment/:id', requirePermission('view_portal'), async (c) => {
   const item = await service.getById(principal, paramParsed.data.id, unitId);
 
   return jsonSuccess(c, item);
+});
+
+v1Routes.post('/equipment/import', requirePermission('manage_users_and_base_data'), async (c) => {
+  const principal = getRequiredPrincipal(c);
+  const result = await importEquipment(createDatabase(c.env.DB), principal, c.get('requestId'), await readJsonBody(c));
+  return jsonSuccess(c, result, 201);
 });
 
 v1Routes.post('/equipment', requirePermission('manage_users_and_base_data'), async (c) => {

@@ -213,3 +213,9 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 | פעולות מתקנות והחזרה לשירות | **Batch 5A (מומש)** | `GET/POST /corrective-actions`, `PATCH /corrective-actions/:id`, `POST /corrective-actions/:id/close`, `GET/POST /return-to-service` | פתיחה/עדכון: `report_corrective_action`; סגירה: `approve_corrective_closure`; RTS מ־`maintenance`: `return_from_maintenance`; RTS מ־`down`: `return_from_down` | סגירה מעדכנת `status='closed'`, היסטוריה, `is_resolved=true` + `audit_logs`; RTS מעדכן `equipment.status='active'`, `return_to_service_logs` + `audit_logs` |
 | התראות ומשימות | **Batch 5A (מומש)** | `GET /alerts`, `POST /alerts/:id/read`, `POST /alerts/read-all`, `GET /tasks?range=...` | `view_portal` | קריאת התראה כותבת ל־`alert_reads` בלבד; `tasks` נגזר מ־`corrective_actions` פתוחות + `maintenance_schedules` |
 | מאגר ידע, ספקים/אישורים, מסמכים/R2, הגדרות התראה, ייבוא מבוקר | Batch 5B (נדחה — `501 NOT_IMPLEMENTED` ב־`ApiMechanixService`) | יתווספו ב־Batch 5B | לפי מטריצת `role_permissions` | לפי מפרט שלמות עסקית קיים |
+
+## ניהול קטלוג בפיילוט
+
+במצב API מסכי הציוד וההגדרות קוראים את הזהות וההרשאות ממושב MECHANIX המאומת. בחירת משתמש מקומי וגיבוי הדגמה זמינים במצב דמו בלבד.
+
+הגדרות ← ייבוא נתונים מבוקר מאפשר ייבוא CSV של עד 50 רשומות ציוד באישור מפורש. הנתיב `POST /api/v1/equipment/import` דורש הרשאת `manage_users_and_base_data` ובדיקת CSRF. השרת קובע את היחידה מהמושב, בודק מזהים ומונע דריסה. קטגוריות ומיקומים חסרים, ציוד ללא תזמון ורישום ביקורת נשמרים יחד באצווה אחת ב־D1. במקרה של תקלת תקשורת יש לרענן את הרשימה לפני ניסיון חוזר. תזמונים, ספקים ומסמכים אינם נכללים בייבוא זה.

@@ -1,13 +1,32 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import type {TaskTimeRange} from '@shared/types/domain';
-import {getMechanixDataService} from '@/services/providerFactory';
+import {useMemo} from 'react';
+import {useAppAuth} from '@/app/providers/AuthProvider';
+import type {DemoUser, TaskTimeRange} from '@shared/types/domain';
+import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
 
-export function useDemoUsers() {
+export function useDemoUsers(enabled = true) {
   return useQuery({
-    queryKey: ['demo-users'],
+    queryKey: ['demo-users'],\n    enabled,
     queryFn: () => getMechanixDataService().getDemoUsers(),
     staleTime: Infinity,
   });
+}
+
+/** Never use a stored demo selection as the identity for a server write. */
+export function useCatalogActor(activeUserId: string | null | undefined) {
+  const {mode, principal, status} = useAppAuth();
+  const remote = resolveDataProviderMode() === 'api';
+  const demo = !remote && mode === 'demo';
+  const {data: users} = useDemoUsers(demo);
+  const currentUser = useMemo<DemoUser | undefined>(() => {
+    if (demo) return users?.find((u) => u.userId === activeUserId) ?? users?.[0];
+    if (!remote || mode !== 'clerk' || status !== 'authenticated' || !principal) return;
+    const {userId, fullName, username, role, unitName, email, phone} = principal;
+    return {userId, fullName, username, role, unit: unitName, email: email ?? '',
+      phone: phone ?? '', isDemoAccount: false};
+  }, [activeUserId, demo, mode, principal, remote, status, users]);
+  const canManage = demo || Boolean(principal?.permissions.includes('manage_users_and_base_data'));
+  return {currentUser, canManage, remote};
 }
 
 export function useEquipmentList() {

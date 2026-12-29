@@ -3,7 +3,7 @@ import {useNavigate} from '@tanstack/react-router';
 import {Camera, CameraOff, Cpu, QrCode, RefreshCw, Search} from 'lucide-react';
 import {extractEquipmentCodeFromScan} from '@shared/domain/qrPayload';
 import type {EquipmentRecord} from '@shared/types/domain';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {
   createQrFrameDecoder,
   isCameraApiSupported,
@@ -112,7 +112,7 @@ export function QrScannerDialog({open, onOpenChange}: QrScannerDialogProps) {
       const cleaned = extractEquipmentCodeFromScan(rawInput);
       if (!cleaned) return;
       setSearchedCode(cleaned);
-      const found = await mechanixService.findEquipmentByQrCode(cleaned);
+      const found = await getMechanixDataService().findEquipmentByQrCode(cleaned);
       if (found.length === 1) {
         resetDialog();
         onOpenChange(false);

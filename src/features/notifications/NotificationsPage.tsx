@@ -10,7 +10,7 @@ import {
   useOperationalAlerts,
   useVendorCertificates,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {PageSection} from '@/components/common/PageSection';
@@ -43,13 +43,13 @@ export function NotificationsPage() {
   const unreadAlertsCount = alerts.filter((a) => a.unread).length;
 
   const handleMarkRead = async (alertId: string) => {
-    await mechanixService.markAlertRead(alertId);
+    await getMechanixDataService().markAlertRead(alertId);
     invalidateDemoData();
     toast.info('ההתראה סומנה כנקראה. התראת הליקוי נשארת פעילה עד לאישור סגירה מורשה.');
   };
 
   const handleMarkAllRead = async () => {
-    await mechanixService.markAllAlertsRead();
+    await getMechanixDataService().markAllAlertsRead();
     invalidateDemoData();
     toast.info('כל ההתראות סומנו כנקראו. ליקויים פתוחים נשארים פעילים עד לאישור סגירה.');
   };

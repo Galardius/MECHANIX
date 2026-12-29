@@ -48,7 +48,7 @@ import {
   useSignedInspections,
   useTechnicalDocuments,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {DialogLayout} from '@/components/common/DialogLayout';
@@ -155,7 +155,7 @@ export function EquipmentDetailPage() {
   const handleConfirmRts = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
-    const result = await mechanixService.authorizeReturnToService(
+    const result = await getMechanixDataService().authorizeReturnToService(
       currentUser,
       equipment.eqId,
       rtsRationale,
@@ -174,8 +174,8 @@ export function EquipmentDetailPage() {
     if (!currentUser) return;
     const result =
       equipment.status === 'archived'
-        ? await mechanixService.restoreEquipment(currentUser, equipment.eqId)
-        : await mechanixService.archiveEquipment(currentUser, equipment.eqId);
+        ? await getMechanixDataService().restoreEquipment(currentUser, equipment.eqId)
+        : await getMechanixDataService().archiveEquipment(currentUser, equipment.eqId);
     if (!result.ok) {
       toast.error(result.error);
       return;

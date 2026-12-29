@@ -47,7 +47,7 @@ import {
   useInvalidateDemoOperationalData,
   useMaintenanceSchedules,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {PageToolbar} from '@/components/common/PageToolbar';
@@ -352,7 +352,7 @@ export function MaintenancePage() {
     async (sched: MaintenanceScheduleRecord) => {
       if (!currentUser) return;
       const nextArchived = !sched.isArchived;
-      const result = await mechanixService.setMaintenanceScheduleArchived(
+      const result = await getMechanixDataService().setMaintenanceScheduleArchived(
         currentUser,
         sched.schedId,
         nextArchived,

@@ -7,7 +7,7 @@ import {
   type InspectionTemplateFormValues,
 } from '@shared/schemas/batch2';
 import type {DemoUser, InspectionTemplate} from '@shared/types/domain';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {DialogLayout} from '@/components/common/DialogLayout';
 import {FormField} from '@/components/forms/FormLayout';
 import {Input} from '@/components/ui/input';
@@ -80,8 +80,8 @@ function InspectionTemplateDialogBody({
 
   const handleSubmit = form.handleSubmit(async (values) => {
     const res = editingTemplate
-      ? await mechanixService.updateInspectionTemplate(actor, editingTemplate.templateId, values)
-      : await mechanixService.createInspectionTemplate(actor, values);
+      ? await getMechanixDataService().updateInspectionTemplate(actor, editingTemplate.templateId, values)
+      : await getMechanixDataService().createInspectionTemplate(actor, values);
 
     if (!res.ok) {
       toast.error(res.error);

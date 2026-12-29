@@ -52,7 +52,7 @@ import {
   demoInspectionDraftRepository,
   type InspectionDraftSnapshot,
 } from '@/services/demoInspectionDraftRepository';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {ActionBar} from '@/components/common/ActionBar';
@@ -769,7 +769,7 @@ export function InspectionPreviewPage() {
       };
     });
 
-    const submitResult = await mechanixService.submitSignedInspection({
+    const submitResult = await getMechanixDataService().submitSignedInspection({
       eqId: eq.eqId,
       eqName: eq.name,
       locationLabel: [eq.location.building, eq.location.department].filter(Boolean).join(' · '),
@@ -865,7 +865,7 @@ export function InspectionPreviewPage() {
 
   const handleToggleTemplateArchive = async (tpl: InspectionTemplate) => {
     if (!currentUser) return;
-    const res = await mechanixService.setInspectionTemplateArchived(
+    const res = await getMechanixDataService().setInspectionTemplateArchived(
       currentUser,
       tpl.templateId,
       !tpl.isArchived,

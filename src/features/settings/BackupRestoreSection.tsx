@@ -31,7 +31,7 @@ import {
   useTechnicalDocuments,
   useVendorCertificates,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {TechCode} from '@/components/common/StatusIndicators';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
@@ -144,7 +144,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
     setIsBusy(true);
     setFeedback(null);
     try {
-      const res = await mechanixService.exportDemoBackup(currentUser);
+      const res = await getMechanixDataService().exportDemoBackup(currentUser);
       if (!res.ok) {
         setFeedback({tone: 'error', text: res.error});
         return;
@@ -171,7 +171,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
     const text = await file.text();
     setRawBackupJson(text);
 
-    const previewRes = await mechanixService.previewDemoBackupRestore(currentUser, text);
+    const previewRes = await getMechanixDataService().previewDemoBackupRestore(currentUser, text);
     if (!previewRes.ok) {
       setRestorePreview(null);
       setFeedback({tone: 'error', text: previewRes.error});
@@ -185,7 +185,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
     setIsBusy(true);
     setFeedback(null);
     try {
-      const res = await mechanixService.restoreDemoBackupAtomic(currentUser, rawBackupJson);
+      const res = await getMechanixDataService().restoreDemoBackupAtomic(currentUser, rawBackupJson);
       if (!res.ok) {
         setFeedback({tone: 'error', text: res.error});
         return;
@@ -213,7 +213,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
     setIsBusy(true);
     setFeedback(null);
     try {
-      const res = await mechanixService.resetDemoDataAuthorized(currentUser);
+      const res = await getMechanixDataService().resetDemoDataAuthorized(currentUser);
       if (!res.ok) {
         setFeedback({tone: 'error', text: res.error});
         return;

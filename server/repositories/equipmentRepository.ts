@@ -1,9 +1,14 @@
-import {and, asc, count, eq, or, type SQL} from 'drizzle-orm';
-import type {EquipmentOperationalStatus} from '../../shared/types/domain';
+import type {BatchItem} from 'drizzle-orm/batch';
+import {and, asc, count, eq, isNull, or, type SQL} from 'drizzle-orm';
+import {lookupCode} from '../../shared/domain/equipmentCatalog';
+import type {EquipmentOperationalStatus, EquipmentRecord} from '../../shared/types/domain';
 import type {MechanixDatabase} from '../db/client';
-import {equipment, equipmentCategories, locations} from '../db/schema';
+import {auditLogs, equipment, equipmentCategories, locations} from '../db/schema';
+import {buildAuditLogInsertValues} from './auditRepository';
+import {executeBatch, normalizeOptionalText} from './normalize';
 import {likeContains} from './search';
 import type {
+  AuditLogInput,
   EquipmentDto,
   EquipmentListFilters,
   EquipmentRepository,
@@ -66,8 +71,105 @@ function mapRow(row: {
   };
 }
 
+function dtoToLookupRecord(dto: EquipmentDto): EquipmentRecord {
+  return {
+    eqId: dto.eqId,
+    name: dto.name,
+    family: dto.family,
+    category: dto.categoryName,
+    recordKind: dto.recordKind,
+    quantity: dto.quantity,
+    manufacturer: dto.manufacturer ?? undefined,
+    model: dto.model ?? undefined,
+    serialNumber: dto.serialNumber ?? undefined,
+    assetNumber: dto.assetNumber ?? undefined,
+    qrCode: dto.qrCode ?? undefined,
+    status: dto.status,
+    isUnscheduled: dto.isUnscheduled,
+    unscheduledReason: dto.unscheduledReason ?? undefined,
+    location: {
+      building: dto.location.building,
+      floor: dto.location.floor ?? undefined,
+      department: dto.location.department,
+      room: dto.location.room ?? undefined,
+    },
+  };
+}
+
+export interface EquipmentWriteData {
+  readonly unitId: string;
+  readonly eqId: string;
+  readonly categoryId: string;
+  readonly createCategory?: {readonly name: string; readonly defaultFamily: string | null};
+  readonly locationId: string;
+  readonly createLocation?: {
+    readonly building: string;
+    readonly department: string;
+    readonly floor: string | null;
+    readonly room: string | null;
+  };
+  readonly name: string;
+  readonly family: string;
+  readonly recordKind: 'individual' | 'group';
+  readonly quantity: number;
+  readonly manufacturer: string | null;
+  readonly model: string | null;
+  readonly serialNumber: string | null;
+  readonly assetNumber: string | null;
+  readonly qrCode: string | null;
+  readonly status: EquipmentOperationalStatus;
+  readonly isUnscheduled: boolean;
+  readonly unscheduledReason: string | null;
+  readonly nowIso: string;
+}
+
 export class D1EquipmentRepository implements EquipmentRepository {
   constructor(private readonly db: MechanixDatabase) {}
+
+  private baseSelect() {
+    return this.db
+      .select({
+        eqId: equipment.eqId,
+        unitId: equipment.unitId,
+        categoryId: equipment.categoryId,
+        categoryName: equipmentCategories.name,
+        locationId: equipment.locationId,
+        name: equipment.name,
+        family: equipment.family,
+        recordKind: equipment.recordKind,
+        quantity: equipment.quantity,
+        manufacturer: equipment.manufacturer,
+        model: equipment.model,
+        serialNumber: equipment.serialNumber,
+        assetNumber: equipment.assetNumber,
+        qrCode: equipment.qrCode,
+        status: equipment.status,
+        isUnscheduled: equipment.isUnscheduled,
+        unscheduledReason: equipment.unscheduledReason,
+        isActive: equipment.isActive,
+        building: locations.building,
+        floor: locations.floor,
+        department: locations.department,
+        room: locations.room,
+        createdAt: equipment.createdAt,
+        updatedAt: equipment.updatedAt,
+      })
+      .from(equipment)
+      .innerJoin(
+        equipmentCategories,
+        and(
+          eq(equipment.categoryId, equipmentCategories.categoryId),
+          eq(equipment.unitId, equipmentCategories.unitId),
+        ),
+      )
+      .innerJoin(
+        locations,
+        and(
+          eq(equipment.locationId, locations.locationId),
+          eq(equipment.unitId, locations.unitId),
+        ),
+      );
+  }
 
   async list(filters: EquipmentListFilters): Promise<PaginatedResult<EquipmentDto>> {
     const conditions: SQL[] = [eq(equipment.unitId, filters.unitId)];
@@ -119,48 +221,7 @@ export class D1EquipmentRepository implements EquipmentRepository {
       .where(whereClause);
 
     const offset = (filters.page - 1) * filters.pageSize;
-    const rows = await this.db
-      .select({
-        eqId: equipment.eqId,
-        unitId: equipment.unitId,
-        categoryId: equipment.categoryId,
-        categoryName: equipmentCategories.name,
-        locationId: equipment.locationId,
-        name: equipment.name,
-        family: equipment.family,
-        recordKind: equipment.recordKind,
-        quantity: equipment.quantity,
-        manufacturer: equipment.manufacturer,
-        model: equipment.model,
-        serialNumber: equipment.serialNumber,
-        assetNumber: equipment.assetNumber,
-        qrCode: equipment.qrCode,
-        status: equipment.status,
-        isUnscheduled: equipment.isUnscheduled,
-        unscheduledReason: equipment.unscheduledReason,
-        isActive: equipment.isActive,
-        building: locations.building,
-        floor: locations.floor,
-        department: locations.department,
-        room: locations.room,
-        createdAt: equipment.createdAt,
-        updatedAt: equipment.updatedAt,
-      })
-      .from(equipment)
-      .innerJoin(
-        equipmentCategories,
-        and(
-          eq(equipment.categoryId, equipmentCategories.categoryId),
-          eq(equipment.unitId, equipmentCategories.unitId),
-        ),
-      )
-      .innerJoin(
-        locations,
-        and(
-          eq(equipment.locationId, locations.locationId),
-          eq(equipment.unitId, locations.unitId),
-        ),
-      )
+    const rows = await this.baseSelect()
       .where(whereClause)
       .orderBy(asc(equipment.eqId))
       .limit(filters.pageSize)
@@ -177,51 +238,267 @@ export class D1EquipmentRepository implements EquipmentRepository {
   }
 
   async findById(unitId: string, eqId: string): Promise<EquipmentDto | null> {
-    const rows = await this.db
-      .select({
-        eqId: equipment.eqId,
-        unitId: equipment.unitId,
-        categoryId: equipment.categoryId,
-        categoryName: equipmentCategories.name,
-        locationId: equipment.locationId,
-        name: equipment.name,
-        family: equipment.family,
-        recordKind: equipment.recordKind,
-        quantity: equipment.quantity,
-        manufacturer: equipment.manufacturer,
-        model: equipment.model,
-        serialNumber: equipment.serialNumber,
-        assetNumber: equipment.assetNumber,
-        qrCode: equipment.qrCode,
-        status: equipment.status,
-        isUnscheduled: equipment.isUnscheduled,
-        unscheduledReason: equipment.unscheduledReason,
-        isActive: equipment.isActive,
-        building: locations.building,
-        floor: locations.floor,
-        department: locations.department,
-        room: locations.room,
-        createdAt: equipment.createdAt,
-        updatedAt: equipment.updatedAt,
-      })
-      .from(equipment)
-      .innerJoin(
-        equipmentCategories,
-        and(
-          eq(equipment.categoryId, equipmentCategories.categoryId),
-          eq(equipment.unitId, equipmentCategories.unitId),
-        ),
-      )
-      .innerJoin(
-        locations,
-        and(
-          eq(equipment.locationId, locations.locationId),
-          eq(equipment.unitId, locations.unitId),
-        ),
-      )
+    const rows = await this.baseSelect()
       .where(and(eq(equipment.unitId, unitId), eq(equipment.eqId, eqId)))
       .limit(1);
 
     return rows[0] ? mapRow(rows[0]) : null;
+  }
+
+  /**
+   * Server-side exact/partial QR lookup using shared lookupCode().
+   * Exact matches take precedence over partial matches; zero matches return [].
+   */
+  async findByQrCode(unitId: string, code: string): Promise<readonly EquipmentDto[]> {
+    const trimmed = code.trim();
+    if (!trimmed) return [];
+
+    const searchExpr = or(
+      likeContains(equipment.eqId, trimmed),
+      likeContains(equipment.qrCode, trimmed),
+      likeContains(equipment.serialNumber, trimmed),
+      likeContains(equipment.assetNumber, trimmed),
+    );
+    if (!searchExpr) return [];
+
+    const rows = await this.baseSelect()
+      .where(and(eq(equipment.unitId, unitId), eq(equipment.isActive, true), searchExpr))
+      .orderBy(asc(equipment.eqId));
+
+    const dtos = rows.map(mapRow);
+    const matchedIds = new Set(lookupCode(dtos.map(dtoToLookupRecord), trimmed).map((r) => r.eqId));
+    return dtos.filter((dto) => matchedIds.has(dto.eqId));
+  }
+
+  async findIdentifierConflicts(
+    unitId: string,
+    identifiers: {
+      readonly qrCode: string | null;
+      readonly serialNumber: string | null;
+      readonly assetNumber: string | null;
+    },
+    excludeEqId?: string,
+  ): Promise<'qrCode' | 'serialNumber' | 'assetNumber' | null> {
+    const checks: Array<['qrCode' | 'serialNumber' | 'assetNumber', SQL]> = [];
+    if (identifiers.qrCode) {
+      checks.push(['qrCode', eq(equipment.qrCode, identifiers.qrCode)]);
+    }
+    if (identifiers.serialNumber) {
+      checks.push(['serialNumber', eq(equipment.serialNumber, identifiers.serialNumber)]);
+    }
+    if (identifiers.assetNumber) {
+      checks.push(['assetNumber', eq(equipment.assetNumber, identifiers.assetNumber)]);
+    }
+    for (const [field, condition] of checks) {
+      const rows = await this.db
+        .select({eqId: equipment.eqId})
+        .from(equipment)
+        .where(and(eq(equipment.unitId, unitId), condition))
+        .limit(2);
+      if (rows.some((r) => r.eqId !== excludeEqId)) {
+        return field;
+      }
+    }
+    return null;
+  }
+
+  async resolveCategoryIdByName(unitId: string, name: string): Promise<string | null> {
+    const rows = await this.db
+      .select({categoryId: equipmentCategories.categoryId})
+      .from(equipmentCategories)
+      .where(and(eq(equipmentCategories.unitId, unitId), eq(equipmentCategories.name, name.trim())))
+      .limit(1);
+    return rows[0]?.categoryId ?? null;
+  }
+
+  async findCategoryById(unitId: string, categoryId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({categoryId: equipmentCategories.categoryId})
+      .from(equipmentCategories)
+      .where(
+        and(eq(equipmentCategories.unitId, unitId), eq(equipmentCategories.categoryId, categoryId)),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  async resolveLocationIdBySignature(
+    unitId: string,
+    building: string,
+    department: string,
+    floor: string | null,
+    room: string | null,
+  ): Promise<string | null> {
+    const rows = await this.db
+      .select({locationId: locations.locationId})
+      .from(locations)
+      .where(
+        and(
+          eq(locations.unitId, unitId),
+          eq(locations.building, building.trim()),
+          eq(locations.department, department.trim()),
+          floor === null ? isNull(locations.floor) : eq(locations.floor, floor),
+          room === null ? isNull(locations.room) : eq(locations.room, room),
+        ),
+      )
+      .limit(1);
+    return rows[0]?.locationId ?? null;
+  }
+
+  async findLocationById(unitId: string, locationId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({locationId: locations.locationId})
+      .from(locations)
+      .where(and(eq(locations.unitId, unitId), eq(locations.locationId, locationId)))
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  async createWithAudit(data: EquipmentWriteData, audit: AuditLogInput): Promise<EquipmentDto> {
+    const batchOps: BatchItem<'sqlite'>[] = [];
+    if (data.createCategory) {
+      batchOps.push(
+        this.db.insert(equipmentCategories).values({
+          categoryId: data.categoryId,
+          unitId: data.unitId,
+          name: data.createCategory.name.trim(),
+          description: normalizeOptionalText(data.createCategory.defaultFamily),
+          isActive: true,
+          createdAt: data.nowIso,
+          updatedAt: data.nowIso,
+        }),
+      );
+    }
+    if (data.createLocation) {
+      batchOps.push(
+        this.db.insert(locations).values({
+          locationId: data.locationId,
+          unitId: data.unitId,
+          building: data.createLocation.building.trim(),
+          department: data.createLocation.department.trim(),
+          floor: normalizeOptionalText(data.createLocation.floor),
+          room: normalizeOptionalText(data.createLocation.room),
+          isActive: true,
+          createdAt: data.nowIso,
+          updatedAt: data.nowIso,
+        }),
+      );
+    }
+    batchOps.push(
+      this.db.insert(equipment).values({
+        eqId: data.eqId,
+        unitId: data.unitId,
+        categoryId: data.categoryId,
+        locationId: data.locationId,
+        name: data.name.trim(),
+        family: data.family.trim(),
+        recordKind: data.recordKind,
+        quantity: data.quantity,
+        manufacturer: data.manufacturer,
+        model: data.model,
+        serialNumber: data.serialNumber,
+        assetNumber: data.assetNumber,
+        qrCode: data.qrCode,
+        status: data.status,
+        isUnscheduled: data.isUnscheduled,
+        unscheduledReason: data.unscheduledReason,
+        isActive: data.status !== 'archived',
+        createdAt: data.nowIso,
+        updatedAt: data.nowIso,
+      }),
+      this.db.insert(auditLogs).values(buildAuditLogInsertValues(audit)),
+    );
+    await executeBatch(this.db, batchOps);
+    const created = await this.findById(data.unitId, data.eqId);
+    if (!created) {
+      throw new Error('Failed to load created equipment record');
+    }
+    return created;
+  }
+
+  async updateWithAudit(
+    targetEqId: string,
+    data: EquipmentWriteData,
+    audit: AuditLogInput,
+  ): Promise<EquipmentDto | null> {
+    const batchOps: BatchItem<'sqlite'>[] = [];
+    if (data.createCategory) {
+      batchOps.push(
+        this.db.insert(equipmentCategories).values({
+          categoryId: data.categoryId,
+          unitId: data.unitId,
+          name: data.createCategory.name.trim(),
+          description: normalizeOptionalText(data.createCategory.defaultFamily),
+          isActive: true,
+          createdAt: data.nowIso,
+          updatedAt: data.nowIso,
+        }),
+      );
+    }
+    if (data.createLocation) {
+      batchOps.push(
+        this.db.insert(locations).values({
+          locationId: data.locationId,
+          unitId: data.unitId,
+          building: data.createLocation.building.trim(),
+          department: data.createLocation.department.trim(),
+          floor: normalizeOptionalText(data.createLocation.floor),
+          room: normalizeOptionalText(data.createLocation.room),
+          isActive: true,
+          createdAt: data.nowIso,
+          updatedAt: data.nowIso,
+        }),
+      );
+    }
+    batchOps.push(
+      this.db
+        .update(equipment)
+        .set({
+          categoryId: data.categoryId,
+          locationId: data.locationId,
+          name: data.name.trim(),
+          family: data.family.trim(),
+          recordKind: data.recordKind,
+          quantity: data.quantity,
+          manufacturer: data.manufacturer,
+          model: data.model,
+          serialNumber: data.serialNumber,
+          assetNumber: data.assetNumber,
+          qrCode: data.qrCode,
+          status: data.status,
+          isUnscheduled: data.isUnscheduled,
+          unscheduledReason: data.unscheduledReason,
+          isActive: data.status !== 'archived',
+          updatedAt: data.nowIso,
+        })
+        .where(and(eq(equipment.unitId, data.unitId), eq(equipment.eqId, targetEqId))),
+      this.db.insert(auditLogs).values(buildAuditLogInsertValues(audit)),
+    );
+    await executeBatch(this.db, batchOps);
+    return this.findById(data.unitId, targetEqId);
+  }
+
+  async setArchivedWithAudit(
+    input: {
+      readonly unitId: string;
+      readonly eqId: string;
+      readonly status: EquipmentOperationalStatus;
+      readonly isActive: boolean;
+      readonly nowIso: string;
+    },
+    audit: AuditLogInput,
+  ): Promise<EquipmentDto | null> {
+    await this.db.batch([
+      this.db
+        .update(equipment)
+        .set({
+          status: input.status,
+          isActive: input.isActive,
+          updatedAt: input.nowIso,
+        })
+        .where(and(eq(equipment.unitId, input.unitId), eq(equipment.eqId, input.eqId))),
+      this.db.insert(auditLogs).values(buildAuditLogInsertValues(audit)),
+    ]);
+    return this.findById(input.unitId, input.eqId);
   }
 }

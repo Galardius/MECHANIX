@@ -155,63 +155,61 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 - **CI מקומי/PR:** `.github/workflows/ci.yml` לקריאה בלבד (`permissions: contents: read`) עבור PR ל־`main`, ללא פריסה או סודות.
 
 ### מאומת בבדיקות אוטומטיות מקומיות
-- `tests/unit/backendFoundation.test.ts`, `tests/unit/backendHardening.test.ts`, `tests/unit/authFoundation.test.ts`, `tests/unit/clerkIntegration.test.ts`, `tests/unit/frontendAuth.test.ts`, `tests/components/authFlow.test.tsx` ו־`tests/e2e/loginVisualAndA11y.spec.ts`.
-- תרגול שחזור SQLite מקומי מבודד דרך `bun run check:recovery` (`node scripts/check-local-recovery.mjs`, מאמת כעת את `0000`, `0001` ו־`0002`).
+- `tests/unit/backendFoundation.test.ts`, `tests/unit/backendHardening.test.ts`, `tests/unit/authFoundation.test.ts`, `tests/unit/clerkIntegration.test.ts`, `tests/unit/frontendAuth.test.ts`, `tests/unit/batch5aCoreBackend.test.ts`, `tests/components/authFlow.test.tsx` ו־`tests/e2e/loginVisualAndA11y.spec.ts`.
+- תרגול שחזור SQLite מקומי מבודד דרך `bun run check:recovery` (`node scripts/check-local-recovery.mjs`, מאמת כעת את `0000`, `0001`, `0002` ו־`0003`).
 
-### ניתוח מפתח זר מורכב ב־`sessions` מול `users` (החלטה פתוחה)
+### ניתוח מפתח זר מורכב ב־`sessions` מול `users` (מאושר)
 בסכמה הנוכחית (`server/db/schema.ts`), הטבלה `sessions` מחזיקה שני מפתחות זרים נפרדים: `user_id → users.user_id` (`ON DELETE CASCADE`) ו־`unit_id → units.unit_id` (`ON DELETE RESTRICT`), לצד בדיקת זמן ריצה מחמירה ואימות אטומי ב־`D1SessionResolver`. בהעברת משתמש (`reassignUserUnit`), כל המושבים הפעילים מבוטלים אטומית ב־`db.batch` בעוד שורות `sessions.unit_id` ההיסטוריות נשמרות שלמות.
 
-**מצב:** הסכמה הקיימת נשמרת; נדרש אישור בעל המוצר שמדיניות ביטול־אטומי־בשירות היא הפתרון הקבוע.
+**מצב:** הסכמה הקיימת נשמרת ללא שינוי (מדיניות ביטול אטומי ב־`db.batch` מאושרת).
 
 ### תרגול שחזור מקומי
-הריצו `bun run check:recovery` עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה (`0000`, `0001`, `0002`) ומשחזר לקובץ זמני נפרד, כולל אימות אילוצי הייחודיות והמפתחות הזרים ב־`user_identities`. התרגול אינו מתחבר ל־Cloudflare ואינו בודק שחזור D1 מרוחק או R2.
+הריצו `bun run check:recovery` עם Node לפי `.node-version`. התרגול יוצר מסד SQLite סינתטי בזיכרון, מגבה אחרי כל מיגרציה (`0000`, `0001`, `0002`, `0003`) ומשחזר לקובץ זמני נפרד, כולל אימות אילוצי הייחודיות והמפתחות הזרים ב־`user_identities`, `equipment` ו־8 טבלאות ליבת הפיילוט (כולל `CASCADE` על `corrective_action_history` ו־`alert_reads`). התרגול אינו מתחבר ל־Cloudflare ואינו בודק שחזור D1 מרוחק או R2.
 
 ### דרישות להמשך שלב 3 (ממתין לבעל המוצר ולתשתית מרוחקת)
 - **הקשחת Clerk Development instance ואימות חי:** מעבר `sign_up_mode` מ־`public` ל־`invite_only` ב־Clerk Dashboard, הכנסת משתני `.env.local` ו־`.dev.vars`, וביצוע אימות חי מקצה לקצה מול משתמש סינתטי ממופה.
 - **Webhooks & Rate Limiting:** חשיפת נתיב webhook מאומת Svix (`verifyWebhook`) והגבלת קצב לפני חיבור API לייצור.
 - **תשתית staging/production:** הקמת סביבת בדיקות/D1/R2 מאושרות, סודות מנוהלים מחוץ למאגר, מיגרציות מרוחקות, תרגול גיבוי ושחזור מבודד עם מדידת זמן ובדיקת הרשאות לאחר שחזור.
-- **החלטות בעל מוצר:** אישור מדיניות ביטול מושבים בהעברת יחידה, משך תפוגת מושב מוחלטת/חוסר פעילות לייצור, החלטה עסקית על MFA בתשלום ב־Production, אימות `wrangler.jsonc` (`"name": "electrocore"`), סגירת פער נתוני המקור (החלטה 6 / `ELV-MAIN`), ואישור חזותי של מסכים מלאים (`visual-review/approved/`).
-- **שלבים מתקדמים:** ייבוא נתוני מקור מותאמים (שלב 4) ומצב offline מבוקר לקריאה בלבד (שלב 6).
+- **החלטות בעל מוצר:** משך תפוגת מושב מוחלטת/חוסר פעילות לייצור, החלטה עסקית על MFA בתשלום ב־Production, אימות `wrangler.jsonc` (`"name": "electrocore"`), סגירת פער נתוני המקור (החלטה 6 / `ELV-MAIN`), ואישור חזותי של מסכים מלאים (`visual-review/approved/`).
+- **שלבים מתקדמים:** השלמת מודולי Batch 5B (ספר תקלות, ספקים/אישורים, מסמכים/R2, הגדרות התראה וייבוא CSV בצד השרת), ייבוא נתוני מקור מותאמים (שלב 4) ומצב offline מבוקר לקריאה בלבד (שלב 6).
 
 ---
 
-## 8. מוכנות לאינטגרציית Backend מלאה (מפרט יעד ל־D1, API, טרנזקציות ו־R2)
+## 8. מימוש Backend לליבת הפיילוט (Batch 5A — מומש מקומית) ומפרט Batch 5B
 
-סעיף זה ממפה את כל המודולים הפונקציונליים שהושלמו ב־Batch 1–3 מול תשתית `Cloudflare Workers + Hono + Drizzle D1 + Cloudflare R2 + Clerk` הקיימת במאגר הרשמי, **מבלי ליישם עדיין מיגרציות ייצור (`0003`) ב־Batch זה**.
+סעיף זה מסכם את תשתית **Batch 5A** שמומשה מקומית (מיגרציה `0003` + נתיבי `/api/v1/*` + חיבור `ApiMechanixService` ו־`providerFactory`) ומסמן את המודולים המשלימים שנדחו ל־**Batch 5B**.
 
-### 8.1 ניתוק שכבת ה־UI ממחסן ההדגמה
-- כל המסכים התפעוליים (`Dashboard`, `Equipment`, `EquipmentDetail`, `Maintenance`, `Inspections`, `Tasks`, `Knowledge`, `Documents`, `Contacts`, `Reports`, `Notifications`, `Settings`, `GlobalSearch`, `QrScannerDialog`) צורכים נתונים אך ורק דרך `MechanixDataService` (`src/services/types.ts`).
-- החלפה מדמו לייצור מתבצעת בנקודה מרכזית אחת (`createMechanixDataService('api', client)`) לאחר מימוש המסלולים ב־`ApiMechanixService` (`src/services/apiRepository.ts`) והחלפת `DemoDocumentStorageAdapter` ב־`R2DocumentStorageAdapter`.
+### 8.1 ניתוק שכבת ה־UI ממחסן ההדגמה (`providerFactory.ts`)
+- כל ה־hooks ורכיבי ה־UI (`src/hooks/useDemoData.ts`, `QrScannerDialog.tsx` וכל `src/features/**`) פונים אך ורק אל `getMechanixDataService()` מתוך `src/services/providerFactory.ts` (אפס ייבואים ישירים של `demoRepository.ts` בשכבת ה־UI).
+- `resolveDataProviderMode()` קורא את `VITE_DATA_MODE` (`demo` כברירת מחדל, `api` בהגדרה מפורשת; ערך לא תקין נכשל סגור).
+- במצב `api`, `MechanixApiClient` שולח אוטומטית `credentials: 'include'` ו־`x-csrf-token` (מתוך עוגיית `mechanix_csrf`) בכל `POST`/`PATCH`, **ואינו נופל חזרה לדמו בשום שגיאה**.
 
-### 8.2 טבלאות D1 נדרשות (הרחבה עתידית במיגרציה `0003` — כולן מבודדות `unit_id`)
+### 8.2 טבלאות D1 — Batch 5A (מיגרציה תוספתית `0003`) ו־Batch 5B (עתידי)
 
-| ישות / טבלה ב־D1 | עמודות מפתח וקשרים (Foreign Keys) | אילוצי שלמות עסקית |
-| --- | --- | --- |
-| `maintenance_schedules` | `sched_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `title`, `frequency`, `policy ('fixed_calendar'\|'floating')`, `is_external_vendor`, `anchor_iso`, `next_due_iso`, `last_completed_iso`, `template_note`, `is_archived`, `created_at`, `updated_at` | ריבוי תזמונים לציוד יחיד; אינדקס `(unit_id, eq_id, is_archived)` ו־`(unit_id, next_due_iso)` |
-| `inspection_templates` | `template_id (PK)`, `unit_id → units`, `title`, `model`, `equipment_family`, `version`, `items_json`, `is_archived`, `created_at`, `updated_at` | שמירת `version` עולה בלבד; אין עריכה של צילומי ביקורת היסטוריים |
-| `signed_inspections` | `inspection_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `template_id → inspection_templates (RESTRICT)`, `sched_id → maintenance_schedules (SET NULL)`, `template_title_snapshot`, `template_version`, `inspection_date`, `technician_user_id → users`, `signature_name`, `result ('passed'\|'passed_with_issues')`, `signature_status ('signed_and_filed')`, `failed_items_count`, `items_snapshot_json`, `general_notes`, `corrective_action_id`, `signed_at` | **Append-only** (ללא `UPDATE`/`DELETE` לתוכן חתום); אימות שה־`sched_id` (אם קיים) פעיל ומשויך לאותו `eq_id` |
-| `corrective_actions` | `action_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `source_inspection_id → signed_inspections`, `title`, `description`, `severity`, `status ('open'\|'in_progress'\|'pending_approval'\|'closed')`, `due_iso`, `reported_by_user_id`, `assignee_name`, `resolution_notes`, `closed_by_user_id`, `closed_at`, `linked_alert_id` | נפרדת מביקורת ומסטטוס ציוד; סגירה רק ב־`approve_corrective_closure` |
-| `corrective_action_history` | `history_id (PK)`, `action_id → corrective_actions (CASCADE)`, `actor_user_id → users`, `actor_role`, `action_label`, `note`, `created_at` | Append-only audit trail לטיפול בליקוי |
-| `return_to_service_logs` | `rts_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `previous_status ('maintenance'\|'down')`, `new_status ('active')`, `authorized_by_user_id → users`, `authorized_role`, `reason`, `created_at` | חובה נימוק לא ריק; `down → active` רק ל־`manager`/`admin` |
-| `operational_alerts` | `alert_id (PK)`, `unit_id → units`, `severity`, `title`, `detail`, `target_route`, `eq_id → equipment`, `source_action_id`, `is_resolved`, `created_at` + טבלת `alert_reads (alert_id, user_id, read_at)` | קריאת התראה מסמנת ב־`alert_reads` ואינה סוגרת `is_resolved` |
-| `knowledge_entries` | `doc_id (PK)`, `unit_id → units`, `code`, `error_code`, `title`, `category`, `related_model`, `summary`, `symptoms`, `possible_causes`, `diagnostic_steps_json`, `resolution_instructions`, `parts`, `document_references_json`, `is_archived`, `updated_at` + `knowledge_equipment_links (doc_id, eq_id)` | ארכוב/שחזור בלבד (ללא מחיקה לצמיתות); שמירת שדה `parts` |
-| `contacts_and_vendors` | `contact_id (PK)`, `unit_id → units`, `name`, `role_title`, `department_or_vendor`, `phone`, `email`, `kind ('department'\|'service_provider'\|'vendor')`, `service_agreement_start_iso`, `service_agreement_end_iso`, `notes`, `is_archived`, `updated_at` + `contact_equipment_links (contact_id, eq_id)` | בידוד `unit_id`, ללא חשיפת אנשי קשר בין יחידות |
-| `vendor_certificates` | `cert_id (PK)`, `unit_id → units`, `vendor_name`, `contact_id → contacts_and_vendors`, `certificate_type`, `certificate_number`, `issued_iso`, `expires_iso`, `verification_status ('unverified'\|'verified')`, `verified_by_user_id`, `verified_at`, `notes`, `is_archived` + `certificate_equipment_links (cert_id, eq_id)` | נוצר תמיד כ־`unverified`; אימות מפורש רק ב־`verify_vendor_certificate` |
-| `technical_documents` | `doc_id (PK)`, `unit_id → units`, `title`, `category`, `reference_code`, `version`, `document_date_iso`, `description`, `linked_contact_id → contacts_and_vendors`, `supplier_name`, `external_url`, `storage_provider ('none'\|'r2')`, `storage_object_key`, `file_name`, `mime_type`, `file_size_bytes`, `sha256_hex`, `is_archived`, `archived_at`, `created_at`, `updated_at` + `document_equipment_links (doc_id, eq_id)` | קבצים בינאריים נשמרים אך ורק ב־R2 תחת `units/{unitId}/documents/{docId}/{fileName}` |
-| `unit_notification_settings` | `unit_id (PK → units)`, `certificate_alert_days (1..365, default 45)`, `overdue_maintenance_alerts`, `inspection_deficiency_alerts`, `certificate_expiry_alerts`, `return_to_service_notifications`, `updated_by_user_id`, `updated_at` | אכיפת טווח `CHECK (certificate_alert_days BETWEEN 1 AND 365)` |
-
-### 8.3 מסלולי REST API נדרשים (`/api/v1/*`), טרנזקציות אטומיות ו־RBAC
-
-כל המסלולים מחייבים מושב מאומת (Clerk → `sessions` ב־D1), אכיפת `unit_id` של המושב, הגנת CSRF לכל `POST`/`PUT`/`PATCH`/`DELETE`, ותיעוד ב־`audit_logs`:
-
-| תחום | מסלולי API עיקריים | הרשאת RBAC (`role_permissions`) | דרישות טרנזקציה (`db.batch` אטומי) |
+| ישות / טבלה ב־D1 | מצב | עמודות מפתח וקשרים (Foreign Keys) | אילוצי שלמות עסקית |
 | --- | --- | --- | --- |
-| ציוד, מיקומים וקטגוריות | `GET/POST/PATCH /equipment`, `POST /equipment/:id/archive\|restore`, `GET/POST/PATCH /locations`, `GET/POST/PATCH /categories` | קריאה: `view_portal`; כתיבה/ארכוב: `manage_users_and_base_data` (`admin`) | עדכון מיקום/קטגוריה מסנכרן ציוד מקושר + `audit_logs` בטרנזקציה אחת; אכיפת ייחודיות `eq_id`, `qr_code`, `serial_number`, `asset_number` |
-| תחזוקה מונעת | `GET/POST/PATCH /schedules`, `POST /schedules/:id/archive\|restore` | קריאה: `view_portal`; כתיבה: `manage_users_and_base_data` (`admin`) | אימות ש־`eq_id` קיים, פעיל ובאותה `unit_id`; ללא השלמת ביקורת ממסלול זה |
-| ביקורות ותבניות | `GET/POST/PATCH /inspection-templates`, `GET/POST /inspections` | תבניות: `manage_users_and_base_data` (`admin`); חתימה: `execute_inspection` (`technician`+) | **טרנזקציה אטומית אחת:** אימות ציוד/תבנית/תזמון + הכנסת `signed_inspections` + עדכון `last_completed_iso` (אם יש `sched_id`) + ב־`passed_with_issues` פתיחת `corrective_actions` + `operational_alerts` + `audit_logs`. **לעולם לא משנה `equipment.status` ל־`active`.** |
-| פעולות מתקנות והחזרה לשירות | `GET/POST/PATCH /corrective-actions`, `POST /corrective-actions/:id/close`, `GET/POST /return-to-service` | פתיחה/עדכון: `report_corrective_action` (`technician`+); סגירה: `approve_corrective_closure` (`manager`/`admin`); RTS מ־`maintenance`: `return_from_maintenance` (`technician`+); RTS מ־`down`: `return_from_down` (`manager`/`admin`) | סגירת פעולה מתקנת מעדכנת `status='closed'`, היסטוריה, וסוגרת את ההתראה המקושרת אטומית; RTS מעדכן `equipment.status='active'`, מוסיף `return_to_service_logs` + `audit_logs` אטומית |
-| מאגר ידע וספקים/אישורים | `GET/POST/PATCH /knowledge`, `GET/POST/PATCH /contacts`, `GET/POST /certificates`, `POST /certificates/:id/verify` | ידע: `report_corrective_action` (`technician`+), ארכוב `manager`/`admin`; אנשי קשר: `admin`; אימות אישור: `verify_vendor_certificate` (`manager`/`admin`) | אימות שיוכי `eq_id` ב־`unit_id` הפעילה; כתיבת `audit_logs` באימות אישור |
-| מסמכים טכניים ו־R2 | `GET/POST/PATCH /documents`, `POST /documents/:id/archive\|restore`, `POST /documents/:id/upload-url`, `GET /documents/:id/download-url` | קריאה/הורדה: `view_portal`; יצירה/העלאה: `report_corrective_action` (`technician`+); ארכוב/מחיקת אובייקט: `approve_corrective_closure` (`manager`/`admin`) | בקשת העלאה בודקת MIME מותר וגודל (`≤ 25MB`), מנפיקה signed upload ל־R2 ורושמת מטא־דאטה רק לאחר אישור ETag/SHA-256; הורדה באמצעות signed URL קצר־מועד |
-| דוחות והגדרות | `GET /reports/summary` (או חישוב מ־queries מסוננים ב־`unit_id`), `GET/PATCH /settings/notifications` | דוחות: `view_portal`; הגדרות התראה וחלון אישורים: `approve_corrective_closure` (`manager`/`admin`) | שליפות קריאה בלבד מבודדות `unit_id`; סניטיזציית CWE-1236 נשארת פעילה גם בצד לקוח וגם בצד שרת אם יתווסף ייצוא שרת |
-| ייבוא מבוקר | `POST /admin/import/validate`, `POST /admin/import/commit` | `manage_users_and_base_data` (`admin` בלבד) | `commit` רץ ב־`db.batch` אטומי אחד עם rollback מלא בכל כשל/כפילות/קשר חסר, ללא דריסה שקטה וללא תזמון אוטומטי, בתוספת רשומת `audit_logs` |
-| גיבוי ייצור (נפרד מגיבוי דמו) | גיבוי ייצור מנוהל דרך `Cloudflare D1 Time Travel` + `wrangler d1 export` מאובטח מחוץ לדפדפן | תפעול תשתית בלבד (לא `localStorage`) | כפתור הגיבוי ב־`/settings` מוגבל ומוצג במפורש כגיבוי הדגמה מקומי ויוסתר/יוחלף בסטטוס גיבוי שרת במצב `api` |
+| `equipment` (אינדקסים תוספתיים) | **Batch 5A (`0003`)** | `equipment_unit_serial_unique (unit_id, serial_number)`, `equipment_unit_asset_unique (unit_id, asset_number)` | נרמול `"" → NULL` בשרת; מניעת כפילויות ללא התנגשות על `NULL` |
+| `maintenance_schedules` | **Batch 5A (`0003`)** | `sched_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `title`, `frequency`, `policy`, `is_external_vendor`, `anchor_iso`, `next_due_iso`, `last_completed_iso`, `template_note`, `is_archived`, `created_at`, `updated_at` | ריבוי תזמונים לציוד יחיד; אינדקסים `(unit_id, eq_id, is_archived)` ו־`(unit_id, next_due_iso)` |
+| `inspection_templates` | **Batch 5A (`0003`)** | `template_id (PK)`, `unit_id → units`, `title`, `model`, `equipment_family`, `version`, `items_json`, `is_archived`, `created_at`, `updated_at` | שמירת `version` עולה בלבד; אין עריכה של צילומי ביקורת היסטוריים |
+| `signed_inspections` | **Batch 5A (`0003`)** | `inspection_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `template_id → inspection_templates (RESTRICT)`, `sched_id → maintenance_schedules (SET NULL)`, `template_title_snapshot`, `template_version`, `inspection_date`, `technician_user_id → users`, `signature_name`, `result`, `signature_status`, `failed_items_count`, `items_snapshot_json`, `general_notes`, `signed_at` | **Append-only**, ללא עמודת `corrective_action_id` מעגלית; קישור חד־כיווני דרך `corrective_actions.source_inspection_id` |
+| `corrective_actions` | **Batch 5A (`0003`)** | `action_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `source_inspection_id → signed_inspections (SET NULL)`, `title`, `description`, `severity`, `status`, `due_iso`, `reported_by_user_id → users`, `assignee_name`, `resolution_notes`, `closed_by_user_id → users`, `closed_at`, `linked_alert_id`, `created_at`, `updated_at` | נפרדת מביקורת ומסטטוס ציוד; סגירה רק ב־`approve_corrective_closure` |
+| `corrective_action_history` | **Batch 5A (`0003`)** | `history_id (PK)`, `action_id → corrective_actions (CASCADE)`, `actor_user_id → users`, `actor_role`, `action_label`, `note`, `created_at` | Append-only audit trail לטיפול בליקוי |
+| `return_to_service_logs` | **Batch 5A (`0003`)** | `rts_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `previous_status`, `new_status ('active')`, `authorized_by_user_id → users`, `authorized_role`, `reason`, `created_at` | Append-only; `down → active` רק ל־`manager`/`admin` עם נימוק |
+| `operational_alerts` | **Batch 5A (`0003`)** | `alert_id (PK)`, `unit_id → units`, `severity`, `title`, `detail`, `target_route`, `eq_id → equipment (SET NULL)`, `source_action_id → corrective_actions (SET NULL)`, `is_resolved`, `created_at` | נסגרת רק בסגירת הפעולה המתקנת המקושרת |
+| `alert_reads` | **Batch 5A (`0003`)** | `(alert_id → operational_alerts CASCADE, user_id → users CASCADE) PK`, `read_at` | קריאת התראה מסמנת ב־`alert_reads` בלבד ואינה סוגרת `is_resolved` |
+| `knowledge_entries` | Batch 5B (נדחה) | `doc_id`, `parts`, קישורי ציוד | ארכוב/שחזור בלבד; שמירת שדה `parts` |
+| `contacts_and_vendors` | Batch 5B (נדחה) | `contact_id`, `unit_id`, קישורי ציוד | בידוד `unit_id` |
+| `vendor_certificates` | Batch 5B (נדחה) | `cert_id`, `verification_status` | אימות מפורש רק ב־`verify_vendor_certificate` |
+| `technical_documents` | Batch 5B (נדחה) | `doc_id`, `storage_provider ('none'\|'r2')`, `storage_object_key` | קבצים בינאריים ב־Cloudflare R2 בלבד |
+| `unit_notification_settings` | Batch 5B (נדחה) | `unit_id (PK)`, `certificate_alert_days (1..365)` | טווח 1–365 |
+
+### 8.3 מסלולי REST API (`/api/v1/*`) — מצב מימוש
+
+| תחום | מצב | מסלולי API | הרשאת RBAC (`role_permissions`) | טרנזקציה אטומית (`db.batch`) |
+| --- | --- | --- | --- | --- |
+| ציוד, מיקומים וקטגוריות | **Batch 5A (מומש)** | `GET /equipment`, `GET /equipment/by-qr/:code`, `GET /equipment/:id`, `POST /equipment`, `PATCH /equipment/:id`, `POST /equipment/:id/archive\|restore`, `GET/POST /locations`, `PATCH /locations/:id`, `POST /locations/:id/archive`, `GET/POST /categories`, `PATCH /categories/:id`, `POST /categories/:id/archive` | קריאה/QR: `view_portal`; כתיבה/ארכוב: `manage_users_and_base_data` | נרמול `"" → NULL`, בדיקת כפילויות `409`, כתיבה + `audit_logs` אטומית |
+| תחזוקה מונעת | **Batch 5A (מומש)** | `GET/POST /schedules`, `PATCH /schedules/:id`, `POST /schedules/:id/archive` | קריאה: `view_portal`; כתיבה/ארכוב: `manage_users_and_base_data` | אימות `eq_id` ביחידה, סנכרון `is_unscheduled` + `audit_logs` אטומית |
+| ביקורות ותבניות | **Batch 5A (מומש)** | `GET/POST /inspection-templates`, `PATCH /inspection-templates/:id`, `POST /inspection-templates/:id/archive`, `GET/POST /inspections` | תבניות: `manage_users_and_base_data`; חתימה: `execute_inspection` | הרצת `evaluateInspectionCompletion` בשרת + `signed_inspections` + עדכון תזמון + ב־`passed_with_issues` פתיחת `corrective_actions` + `corrective_action_history` + `operational_alerts` + `audit_logs`. **לעולם לא משנה `equipment.status`.** |
+| פעולות מתקנות והחזרה לשירות | **Batch 5A (מומש)** | `GET/POST /corrective-actions`, `PATCH /corrective-actions/:id`, `POST /corrective-actions/:id/close`, `GET/POST /return-to-service` | פתיחה/עדכון: `report_corrective_action`; סגירה: `approve_corrective_closure`; RTS מ־`maintenance`: `return_from_maintenance`; RTS מ־`down`: `return_from_down` | סגירה מעדכנת `status='closed'`, היסטוריה, `is_resolved=true` + `audit_logs`; RTS מעדכן `equipment.status='active'`, `return_to_service_logs` + `audit_logs` |
+| התראות ומשימות | **Batch 5A (מומש)** | `GET /alerts`, `POST /alerts/:id/read`, `POST /alerts/read-all`, `GET /tasks?range=...` | `view_portal` | קריאת התראה כותבת ל־`alert_reads` בלבד; `tasks` נגזר מ־`corrective_actions` פתוחות + `maintenance_schedules` |
+| מאגר ידע, ספקים/אישורים, מסמכים/R2, הגדרות התראה, ייבוא מבוקר | Batch 5B (נדחה — `501 NOT_IMPLEMENTED` ב־`ApiMechanixService`) | יתווספו ב־Batch 5B | לפי מטריצת `role_permissions` | לפי מפרט שלמות עסקית קיים |

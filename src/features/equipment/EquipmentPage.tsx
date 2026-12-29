@@ -31,7 +31,7 @@ import {
   useManagedCategories,
   useManagedLocations,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {useTheme, type InterfaceDensity} from '@/app/providers/ThemeProvider';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
@@ -245,8 +245,8 @@ export function EquipmentPage() {
       if (!currentUser) return;
       const result =
         record.status === 'archived'
-          ? await mechanixService.restoreEquipment(currentUser, record.eqId)
-          : await mechanixService.archiveEquipment(currentUser, record.eqId);
+          ? await getMechanixDataService().restoreEquipment(currentUser, record.eqId)
+          : await getMechanixDataService().archiveEquipment(currentUser, record.eqId);
       if (!result.ok) {
         toast.error(result.error);
         return;
@@ -290,8 +290,8 @@ export function EquipmentPage() {
       room: locRoom,
     };
     const result = editingLocation
-      ? await mechanixService.updateLocation(currentUser, editingLocation.locationId, payload)
-      : await mechanixService.createLocation(currentUser, payload);
+      ? await getMechanixDataService().updateLocation(currentUser, editingLocation.locationId, payload)
+      : await getMechanixDataService().createLocation(currentUser, payload);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -303,7 +303,7 @@ export function EquipmentPage() {
 
   const handleToggleLocationArchive = async (loc: ManagedLocationRecord) => {
     if (!currentUser) return;
-    const result = await mechanixService.setLocationArchived(
+    const result = await getMechanixDataService().setLocationArchived(
       currentUser,
       loc.locationId,
       !loc.isArchived,
@@ -336,8 +336,8 @@ export function EquipmentPage() {
     if (!currentUser) return;
     const payload = {name: catName, defaultFamily: catDefaultFamily};
     const result = editingCategory
-      ? await mechanixService.updateCategory(currentUser, editingCategory.categoryId, payload)
-      : await mechanixService.createCategory(currentUser, payload);
+      ? await getMechanixDataService().updateCategory(currentUser, editingCategory.categoryId, payload)
+      : await getMechanixDataService().createCategory(currentUser, payload);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -349,7 +349,7 @@ export function EquipmentPage() {
 
   const handleToggleCategoryArchive = async (cat: ManagedCategoryRecord) => {
     if (!currentUser) return;
-    const result = await mechanixService.setCategoryArchived(
+    const result = await getMechanixDataService().setCategoryArchived(
       currentUser,
       cat.categoryId,
       !cat.isArchived,

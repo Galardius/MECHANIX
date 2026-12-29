@@ -25,7 +25,7 @@ import {
   useInvalidateDemoOperationalData,
   useKnowledgeEntries,
 } from '@/hooks/useDemoData';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {PageToolbar} from '@/components/common/PageToolbar';
@@ -225,8 +225,8 @@ export function KnowledgePage() {
     };
 
     const result = editingEntry
-      ? await mechanixService.updateKnowledgeEntry(currentUser, editingEntry.docId, payload)
-      : await mechanixService.addKnowledgeEntry(currentUser, payload);
+      ? await getMechanixDataService().updateKnowledgeEntry(currentUser, editingEntry.docId, payload)
+      : await getMechanixDataService().addKnowledgeEntry(currentUser, payload);
 
     if (!result.ok) {
       toast.error(result.error);
@@ -246,7 +246,7 @@ export function KnowledgePage() {
 
   const handleToggleArchive = async (entry: KnowledgeEntry) => {
     if (!currentUser) return;
-    const res = await mechanixService.setKnowledgeEntryArchived(
+    const res = await getMechanixDataService().setKnowledgeEntryArchived(
       currentUser,
       entry.docId,
       !entry.isArchived,

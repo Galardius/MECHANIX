@@ -15,7 +15,7 @@ import type {
   MaintenanceScheduleRecord,
   SchedulingPolicy,
 } from '@shared/types/domain';
-import {mechanixService} from '@/services/demoRepository';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {DialogLayout} from '@/components/common/DialogLayout';
 import {FormField} from '@/components/forms/FormLayout';
 import {Alert} from '@/components/ui/alert';
@@ -155,8 +155,8 @@ function ScheduleFormBody({
     setSubmitError(null);
     const result =
       mode === 'create'
-        ? await mechanixService.createMaintenanceSchedule(actor, values)
-        : await mechanixService.updateMaintenanceSchedule(
+        ? await getMechanixDataService().createMaintenanceSchedule(actor, values)
+        : await getMechanixDataService().updateMaintenanceSchedule(
             actor,
             initialSchedule?.schedId ?? '',
             values,

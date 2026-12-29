@@ -1,8 +1,11 @@
-import {and, asc, count, eq, or, type SQL} from 'drizzle-orm';
+import {and, asc, count, eq, isNull, or, type SQL} from 'drizzle-orm';
 import type {MechanixDatabase} from '../db/client';
-import {locations} from '../db/schema';
+import {auditLogs, locations} from '../db/schema';
+import {buildAuditLogInsertValues} from './auditRepository';
+import {normalizeOptionalText} from './normalize';
 import {likeContains} from './search';
 import type {
+  AuditLogInput,
   LocationDto,
   LocationListFilters,
   LocationRepository,
@@ -66,5 +69,116 @@ export class D1LocationRepository implements LocationRepository {
       pageSize: filters.pageSize,
       totalPages: Math.max(1, Math.ceil(totalNum / filters.pageSize)),
     };
+  }
+
+  async findById(unitId: string, locationId: string): Promise<LocationDto | null> {
+    const rows = await this.db
+      .select()
+      .from(locations)
+      .where(and(eq(locations.unitId, unitId), eq(locations.locationId, locationId)))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findBySignature(
+    unitId: string,
+    building: string,
+    department: string,
+    floor: string | null,
+    room: string | null,
+  ): Promise<LocationDto | null> {
+    const rows = await this.db
+      .select()
+      .from(locations)
+      .where(
+        and(
+          eq(locations.unitId, unitId),
+          eq(locations.building, building.trim()),
+          eq(locations.department, department.trim()),
+          floor === null ? isNull(locations.floor) : eq(locations.floor, floor),
+          room === null ? isNull(locations.room) : eq(locations.room, room),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async createWithAudit(
+    input: {
+      readonly locationId: string;
+      readonly unitId: string;
+      readonly building: string;
+      readonly department: string;
+      readonly floor?: string;
+      readonly room?: string;
+      readonly nowIso: string;
+    },
+    audit: AuditLogInput,
+  ): Promise<LocationDto> {
+    const values = {
+      locationId: input.locationId,
+      unitId: input.unitId,
+      building: input.building.trim(),
+      department: input.department.trim(),
+      floor: normalizeOptionalText(input.floor),
+      room: normalizeOptionalText(input.room),
+      isActive: true,
+      createdAt: input.nowIso,
+      updatedAt: input.nowIso,
+    };
+    await this.db.batch([
+      this.db.insert(locations).values(values),
+      this.db.insert(auditLogs).values(buildAuditLogInsertValues(audit)),
+    ]);
+    return values;
+  }
+
+  async updateWithAudit(
+    input: {
+      readonly unitId: string;
+      readonly locationId: string;
+      readonly building: string;
+      readonly department: string;
+      readonly floor?: string;
+      readonly room?: string;
+      readonly nowIso: string;
+    },
+    audit: AuditLogInput,
+  ): Promise<LocationDto | null> {
+    const [updated] = await this.db.batch([
+      this.db
+        .update(locations)
+        .set({
+          building: input.building.trim(),
+          department: input.department.trim(),
+          floor: normalizeOptionalText(input.floor),
+          room: normalizeOptionalText(input.room),
+          updatedAt: input.nowIso,
+        })
+        .where(and(eq(locations.unitId, input.unitId), eq(locations.locationId, input.locationId)))
+        .returning(),
+      this.db.insert(auditLogs).values(buildAuditLogInsertValues(audit)),
+    ]);
+    return updated[0] ?? null;
+  }
+
+  async setArchivedWithAudit(
+    input: {
+      readonly unitId: string;
+      readonly locationId: string;
+      readonly isArchived: boolean;
+      readonly nowIso: string;
+    },
+    audit: AuditLogInput,
+  ): Promise<LocationDto | null> {
+    const [updated] = await this.db.batch([
+      this.db
+        .update(locations)
+        .set({isActive: !input.isArchived, updatedAt: input.nowIso})
+        .where(and(eq(locations.unitId, input.unitId), eq(locations.locationId, input.locationId)))
+        .returning(),
+      this.db.insert(auditLogs).values(buildAuditLogInsertValues(audit)),
+    ]);
+    return updated[0] ?? null;
   }
 }

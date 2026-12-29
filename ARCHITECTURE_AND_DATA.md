@@ -197,11 +197,12 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 | `return_to_service_logs` | **Batch 5A (`0003`)** | `rts_id (PK)`, `unit_id → units`, `eq_id → equipment (RESTRICT)`, `previous_status`, `new_status ('active')`, `authorized_by_user_id → users`, `authorized_role`, `reason`, `created_at` | Append-only; `down → active` רק ל־`manager`/`admin` עם נימוק |
 | `operational_alerts` | **Batch 5A (`0003`)** | `alert_id (PK)`, `unit_id → units`, `severity`, `title`, `detail`, `target_route`, `eq_id → equipment (SET NULL)`, `source_action_id → corrective_actions (SET NULL)`, `is_resolved`, `created_at` | נסגרת רק בסגירת הפעולה המתקנת המקושרת |
 | `alert_reads` | **Batch 5A (`0003`)** | `(alert_id → operational_alerts CASCADE, user_id → users CASCADE) PK`, `read_at` | קריאת התראה מסמנת ב־`alert_reads` בלבד ואינה סוגרת `is_resolved` |
-| `knowledge_entries` | Batch 5B (נדחה) | `doc_id`, `parts`, קישורי ציוד | ארכוב/שחזור בלבד; שמירת שדה `parts` |
-| `contacts_and_vendors` | Batch 5B (נדחה) | `contact_id`, `unit_id`, קישורי ציוד | בידוד `unit_id` |
-| `vendor_certificates` | Batch 5B (נדחה) | `cert_id`, `verification_status` | אימות מפורש רק ב־`verify_vendor_certificate` |
-| `technical_documents` | Batch 5B (נדחה) | `doc_id`, `storage_provider ('none'\|'r2')`, `storage_object_key` | קבצים בינאריים ב־Cloudflare R2 בלבד |
-| `unit_notification_settings` | Batch 5B (נדחה) | `unit_id (PK)`, `certificate_alert_days (1..365)` | טווח 1–365 |
+| `equipment_metadata` | **Batch 5B (`0004`)** | `eq_id (PK → equipment CASCADE)`, `unit_id → units`, `service_vendor`, `technical_spec`, `coverage_status`, `form_code`, `maintenance_policy`, `notes`, `updated_at` | שדות מטא־דאטה אופציונליים ללא שינוי עמודות קיימות בטבלת `equipment` |
+| `knowledge_entries` | **Batch 5B (`0004`)** | `doc_id (PK)`, `unit_id → units`, `code`, `kind`, `title`, `error_code`, `equipment_family`, `related_model`, `linked_equipment_ids_json`, `summary`, `symptoms_json`, `resolution_instructions_json`, `parts`, `is_archived` | ארכוב/שחזור בלבד; ייחודיות `(unit_id, code)`; שמירת שדה `parts` |
+| `contacts` | **Batch 5B (`0004`)** | `contact_id (PK)`, `unit_id → units`, `name`, `role_title`, `department_or_vendor`, `kind`, `phone`, `email`, `linked_equipment_ids_json`, `notes`, `is_archived` | בידוד `unit_id`; תמיכה במספרי טלפון מרובים או ריקים |
+| `vendor_certificates` | **Batch 5B (`0004`)** | `cert_id (PK)`, `unit_id → units`, `contact_id → contacts (SET NULL)`, `verification_status`, `verified_by_user_id → users (SET NULL)`, `issued_iso`, `expires_iso`, `is_archived` | נוצר תמיד כ־`pending_verification`; אימות מפורש רק ב־`verify_vendor_certificate` |
+| `unit_certificate_settings` | **Batch 5B (`0004`)** | `unit_id (PK → units CASCADE)`, `alert_window_days (1..365)`, `updated_at` | ברירת מחדל `45` ימים; טווח `1–365` |
+| `technical_documents` | Batch 5C (עתידי) | `doc_id`, `storage_provider ('none'\|'r2')`, `storage_object_key` | קבצים בינאריים ב־Cloudflare R2 בלבד |
 
 ### 8.3 מסלולי REST API (`/api/v1/*`) — מצב מימוש
 
@@ -212,7 +213,8 @@ shared/*                     (דומיין טהור ללא תלות ב-React/DOM
 | ביקורות ותבניות | **Batch 5A (מומש)** | `GET/POST /inspection-templates`, `PATCH /inspection-templates/:id`, `POST /inspection-templates/:id/archive`, `GET/POST /inspections` | תבניות: `manage_users_and_base_data`; חתימה: `execute_inspection` | הרצת `evaluateInspectionCompletion` בשרת + `signed_inspections` + עדכון תזמון + ב־`passed_with_issues` פתיחת `corrective_actions` + `corrective_action_history` + `operational_alerts` + `audit_logs`. **לעולם לא משנה `equipment.status`.** |
 | פעולות מתקנות והחזרה לשירות | **Batch 5A (מומש)** | `GET/POST /corrective-actions`, `PATCH /corrective-actions/:id`, `POST /corrective-actions/:id/close`, `GET/POST /return-to-service` | פתיחה/עדכון: `report_corrective_action`; סגירה: `approve_corrective_closure`; RTS מ־`maintenance`: `return_from_maintenance`; RTS מ־`down`: `return_from_down` | סגירה מעדכנת `status='closed'`, היסטוריה, `is_resolved=true` + `audit_logs`; RTS מעדכן `equipment.status='active'`, `return_to_service_logs` + `audit_logs` |
 | התראות ומשימות | **Batch 5A (מומש)** | `GET /alerts`, `POST /alerts/:id/read`, `POST /alerts/read-all`, `GET /tasks?range=...` | `view_portal` | קריאת התראה כותבת ל־`alert_reads` בלבד; `tasks` נגזר מ־`corrective_actions` פתוחות + `maintenance_schedules` |
-| מאגר ידע, ספקים/אישורים, מסמכים/R2, הגדרות התראה, ייבוא מבוקר | Batch 5B (נדחה — `501 NOT_IMPLEMENTED` ב־`ApiMechanixService`) | יתווספו ב־Batch 5B | לפי מטריצת `role_permissions` | לפי מפרט שלמות עסקית קיים |
+| אנשי קשר, מאגר ידע ואישורי ספקים | **Batch 5B (מומש)** | `GET/POST /contacts`, `PATCH /contacts/:id`, `POST /contacts/:id/archive`, `GET/POST /knowledge`, `PATCH /knowledge/:id`, `POST /knowledge/:id/archive`, `GET/POST /vendor-certificates`, `PUT /vendor-certificates/alert-window`, `PATCH /vendor-certificates/:id`, `POST /vendor-certificates/:id/archive\|verify` | קריאה: `view_portal`; כתיבת ידע/אישורים: `report_corrective_action`; אנשי קשר/ארכוב/חלון התראה: `manage_users_and_base_data`; אימות אישור: `verify_vendor_certificate` | כתיבה + `audit_logs` אטומית; חיפוש גלובלי מאוחד (`equipment` + `knowledge` + `contacts`) |
+| מסמכים/R2 והעדפות התראה | Batch 5C (נדחה — `501 NOT_IMPLEMENTED` ב־`ApiMechanixService`) | יתווספו לאחר הקמת R2 | לפי מטריצת `role_permissions` | לפי מפרט שלמות עסקית קיים |
 
 ## ניהול קטלוג בפיילוט
 

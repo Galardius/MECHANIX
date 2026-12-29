@@ -19,7 +19,7 @@ import {hasPermission} from '@shared/domain/permissions';
 import type {KnowledgeEntry} from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
-  useDemoUsers,
+  useCatalogActor,
   useEquipmentFamilies,
   useEquipmentList,
   useInvalidateDemoOperationalData,
@@ -58,7 +58,7 @@ function splitLines(text: string): string[] {
 export function KnowledgePage() {
   const search = useSearch({strict: false}) as {docId?: string; eqId?: string};
   const {activeUserId} = useTheme();
-  const {data: users = []} = useDemoUsers();
+  const {currentUser} = useCatalogActor(activeUserId);
   const {data: equipmentList = []} = useEquipmentList();
   const {data: families = []} = useEquipmentFamilies();
   const [showArchived, setShowArchived] = React.useState(false);
@@ -71,7 +71,6 @@ export function KnowledgePage() {
   } = useKnowledgeEntries({includeArchived: showArchived});
   const invalidateDemoData = useInvalidateDemoOperationalData();
 
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
   const canWrite = currentUser ? hasPermission(currentUser.role, 'report_corrective_action') : false;
   const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
 

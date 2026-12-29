@@ -68,6 +68,12 @@ interface ApiEquipmentRecord {
   readonly status: EquipmentRecord['status'];
   readonly isUnscheduled: boolean;
   readonly unscheduledReason: string | null;
+  readonly serviceVendor?: string | null;
+  readonly technicalSpec?: string | null;
+  readonly coverageStatus?: string | null;
+  readonly formCode?: string | null;
+  readonly maintenancePolicy?: string | null;
+  readonly notes?: string | null;
   readonly location: {
     readonly building: string;
     readonly floor: string | null;
@@ -104,6 +110,12 @@ function toEquipmentRecord(dto: ApiEquipmentRecord): EquipmentRecord {
     status: dto.status,
     isUnscheduled: dto.isUnscheduled,
     unscheduledReason: dto.unscheduledReason ?? undefined,
+    serviceVendor: dto.serviceVendor ?? undefined,
+    technicalSpec: dto.technicalSpec ?? undefined,
+    coverageStatus: dto.coverageStatus ?? undefined,
+    formCode: dto.formCode ?? undefined,
+    maintenancePolicy: dto.maintenancePolicy ?? undefined,
+    notes: dto.notes ?? undefined,
     location: {
       building: dto.location.building,
       floor: dto.location.floor ?? undefined,
@@ -356,11 +368,15 @@ export class ApiMechanixService implements MechanixDataService {
     if (!trimmed) {
       return {equipment: [], knowledge: [], contacts: []};
     }
-    const equipment = await this.fetchAllEquipmentPages(trimmed);
+    const [equipment, knowledgeRes, contactsRes] = await Promise.all([
+      this.fetchAllEquipmentPages(trimmed),
+      this.client.get<readonly KnowledgeEntry[]>('/knowledge', {q: trimmed, includeArchived: false}),
+      this.client.get<readonly ContactPreview[]>('/contacts', {q: trimmed, includeArchived: false}),
+    ]);
     return {
       equipment,
-      knowledge: [],
-      contacts: [],
+      knowledge: knowledgeRes.data,
+      contacts: contactsRes.data,
     };
   }
 
@@ -679,24 +695,36 @@ export class ApiMechanixService implements MechanixDataService {
     await this.client.post<{readonly markedAllRead: boolean}>('/alerts/read-all');
   }
 
-  // --- Batch 5B Deferred Modules (Knowledge, Contacts, Certificates, Documents, Prefs, Import, Demo Backup) ---
-  async getKnowledgeEntries(_options?: {
+  // --- Batch 5B Wired Modules (Knowledge, Contacts, Vendor Certificates) ---
+  async getKnowledgeEntries(options?: {
     readonly includeArchived?: boolean;
   }): Promise<readonly KnowledgeEntry[]> {
-    return notImplementedEndpoint('getKnowledgeEntries');
+    const res = await this.client.get<readonly KnowledgeEntry[]>('/knowledge', {
+      includeArchived: Boolean(options?.includeArchived),
+    });
+    return res.data;
   }
 
-  async getContactsPreview(_options?: {
+  async getContactsPreview(options?: {
     readonly includeArchived?: boolean;
   }): Promise<readonly ContactPreview[]> {
-    return notImplementedEndpoint('getContactsPreview');
+    const res = await this.client.get<readonly ContactPreview[]>('/contacts', {
+      includeArchived: Boolean(options?.includeArchived),
+    });
+    return res.data;
   }
 
-  async getVendorCertificates(_options?: {readonly includeArchived?: boolean}): Promise<{
+  async getVendorCertificates(options?: {readonly includeArchived?: boolean}): Promise<{
     readonly alertWindowDays: number;
     readonly items: readonly VendorCertificateRecord[];
   }> {
-    return notImplementedEndpoint('getVendorCertificates');
+    const res = await this.client.get<{
+      readonly alertWindowDays: number;
+      readonly items: readonly VendorCertificateRecord[];
+    }>('/vendor-certificates', {
+      includeArchived: Boolean(options?.includeArchived),
+    });
+    return res.data;
   }
 
   async getTechnicalDocuments(_options?: {
@@ -711,82 +739,138 @@ export class ApiMechanixService implements MechanixDataService {
 
   async addKnowledgeEntry(
     _actor: DemoUser,
-    _input: KnowledgeEntryFormValues,
+    input: KnowledgeEntryFormValues,
   ): Promise<ServiceActionResult<KnowledgeEntry>> {
-    return notImplementedEndpoint('addKnowledgeEntry');
+    return executeAction(async () => {
+      const res = await this.client.post<KnowledgeEntry>('/knowledge', {body: input});
+      return res.data;
+    });
   }
 
   async updateKnowledgeEntry(
     _actor: DemoUser,
-    _docId: string,
-    _input: KnowledgeEntryFormValues,
+    docId: string,
+    input: KnowledgeEntryFormValues,
   ): Promise<ServiceActionResult<KnowledgeEntry>> {
-    return notImplementedEndpoint('updateKnowledgeEntry');
+    return executeAction(async () => {
+      const res = await this.client.patch<KnowledgeEntry>(
+        `/knowledge/${encodeURIComponent(docId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
   }
 
   async setKnowledgeEntryArchived(
     _actor: DemoUser,
-    _docId: string,
-    _isArchived: boolean,
+    docId: string,
+    isArchived: boolean,
   ): Promise<ServiceActionResult<KnowledgeEntry>> {
-    return notImplementedEndpoint('setKnowledgeEntryArchived');
+    return executeAction(async () => {
+      const res = await this.client.post<KnowledgeEntry>(
+        `/knowledge/${encodeURIComponent(docId)}/archive`,
+        {body: {isArchived}},
+      );
+      return res.data;
+    });
   }
 
   async createContact(
     _actor: DemoUser,
-    _input: ContactFormValues,
+    input: ContactFormValues,
   ): Promise<ServiceActionResult<ContactPreview>> {
-    return notImplementedEndpoint('createContact');
+    return executeAction(async () => {
+      const res = await this.client.post<ContactPreview>('/contacts', {body: input});
+      return res.data;
+    });
   }
 
   async updateContact(
     _actor: DemoUser,
-    _contactId: string,
-    _input: ContactFormValues,
+    contactId: string,
+    input: ContactFormValues,
   ): Promise<ServiceActionResult<ContactPreview>> {
-    return notImplementedEndpoint('updateContact');
+    return executeAction(async () => {
+      const res = await this.client.patch<ContactPreview>(
+        `/contacts/${encodeURIComponent(contactId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
   }
 
   async setContactArchived(
     _actor: DemoUser,
-    _contactId: string,
-    _isArchived: boolean,
+    contactId: string,
+    isArchived: boolean,
   ): Promise<ServiceActionResult<ContactPreview>> {
-    return notImplementedEndpoint('setContactArchived');
+    return executeAction(async () => {
+      const res = await this.client.post<ContactPreview>(
+        `/contacts/${encodeURIComponent(contactId)}/archive`,
+        {body: {isArchived}},
+      );
+      return res.data;
+    });
   }
 
-  async setCertificateAlertDays(_days: number): Promise<number> {
-    return notImplementedEndpoint('setCertificateAlertDays');
+  async setCertificateAlertDays(days: number): Promise<number> {
+    const res = await this.client.put<{readonly alertWindowDays: number}>(
+      '/vendor-certificates/alert-window',
+      {body: {alertWindowDays: Math.round(days)}},
+    );
+    return res.data.alertWindowDays;
   }
 
   async addVendorCertificate(
     _actor: DemoUser,
-    _input: VendorCertificateInput,
+    input: VendorCertificateInput,
   ): Promise<ServiceActionResult<VendorCertificateRecord>> {
-    return notImplementedEndpoint('addVendorCertificate');
+    return executeAction(async () => {
+      const res = await this.client.post<VendorCertificateRecord>('/vendor-certificates', {
+        body: input,
+      });
+      return res.data;
+    });
   }
 
   async updateVendorCertificate(
     _actor: DemoUser,
-    _certId: string,
-    _input: VendorCertificateInput,
+    certId: string,
+    input: VendorCertificateInput,
   ): Promise<ServiceActionResult<VendorCertificateRecord>> {
-    return notImplementedEndpoint('updateVendorCertificate');
+    return executeAction(async () => {
+      const res = await this.client.patch<VendorCertificateRecord>(
+        `/vendor-certificates/${encodeURIComponent(certId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
   }
 
   async setVendorCertificateArchived(
     _actor: DemoUser,
-    _certId: string,
-    _isArchived: boolean,
+    certId: string,
+    isArchived: boolean,
   ): Promise<ServiceActionResult<VendorCertificateRecord>> {
-    return notImplementedEndpoint('setVendorCertificateArchived');
+    return executeAction(async () => {
+      const res = await this.client.post<VendorCertificateRecord>(
+        `/vendor-certificates/${encodeURIComponent(certId)}/archive`,
+        {body: {isArchived}},
+      );
+      return res.data;
+    });
   }
 
   async verifyVendorCertificate(
     _actor: DemoUser,
-    _certId: string,
+    certId: string,
   ): Promise<ServiceActionResult<VendorCertificateRecord>> {
-    return notImplementedEndpoint('verifyVendorCertificate');
+    return executeAction(async () => {
+      const res = await this.client.post<VendorCertificateRecord>(
+        `/vendor-certificates/${encodeURIComponent(certId)}/verify`,
+      );
+      return res.data;
+    });
   }
 
   async createTechnicalDocument(

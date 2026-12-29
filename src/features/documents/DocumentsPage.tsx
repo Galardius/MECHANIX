@@ -18,8 +18,8 @@ import {technicalDocumentFormSchema} from '@shared/schemas/documents';
 import type {DocumentCategory, TechnicalDocumentRecord} from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
+  useCatalogActor,
   useContactsPreview,
-  useDemoUsers,
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useTechnicalDocuments,
@@ -94,8 +94,7 @@ function emptyFormState(defaultEqId?: string): DocumentFormState {
 
 export function DocumentsPage() {
   const {activeUserId} = useTheme();
-  const {data: users = []} = useDemoUsers();
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
+  const {currentUser} = useCatalogActor(activeUserId);
 
   const invalidateAll = useInvalidateDemoOperationalData();
   const searchStr = useRouterState({select: (s) => s.location.searchStr});

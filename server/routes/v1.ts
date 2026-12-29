@@ -15,7 +15,13 @@ import {
   updateCorrectiveActionBodySchema,
   type HealthResponse,
 } from '../../shared/schemas/api';
-import {inspectionTemplateFormSchema} from '../../shared/schemas/batch2';
+import {
+  certificateAlertWindowBodySchema,
+  contactFormSchema,
+  inspectionTemplateFormSchema,
+  knowledgeEntryFormSchema,
+  vendorCertificateBodySchema,
+} from '../../shared/schemas/batch2';
 import {managedCategoryFormSchema, managedLocationFormSchema} from '../../shared/schemas/equipment';
 import {maintenanceScheduleFormSchema} from '../../shared/schemas/maintenance';
 import {ClerkIdentityProvider} from '../auth/clerkIdentityProvider';
@@ -35,22 +41,28 @@ import {extractClerkSessionToken} from '../middleware/clerkAuth';
 import {D1AlertRepository} from '../repositories/alertRepository';
 import {D1AuditRepository} from '../repositories/auditRepository';
 import {D1CategoryRepository} from '../repositories/categoryRepository';
+import {D1ContactRepository} from '../repositories/contactRepository';
 import {D1CorrectiveActionRepository} from '../repositories/correctiveActionRepository';
 import {D1EquipmentRepository} from '../repositories/equipmentRepository';
 import {D1InspectionRepository} from '../repositories/inspectionRepository';
+import {D1KnowledgeRepository} from '../repositories/knowledgeRepository';
 import {D1LocationRepository} from '../repositories/locationRepository';
 import {D1MaintenanceRepository} from '../repositories/maintenanceRepository';
 import {D1SessionRepository} from '../repositories/sessionRepository';
+import {D1VendorCertificateRepository} from '../repositories/vendorCertificateRepository';
 import {AlertService, TaskService} from '../services/alertService';
 import {AuditService} from '../services/auditService';
 import {AuthService} from '../services/authService';
 import {CategoryService} from '../services/categoryService';
+import {ContactService} from '../services/contactService';
 import {CorrectiveActionService} from '../services/correctiveActionService';
 import {importEquipment} from '../services/equipmentImport';
 import {EquipmentService} from '../services/equipmentService';
 import {InspectionService} from '../services/inspectionService';
+import {KnowledgeService} from '../services/knowledgeService';
 import {LocationService} from '../services/locationService';
 import {MaintenanceService} from '../services/maintenanceService';
+import {VendorCertificateService} from '../services/vendorCertificateService';
 
 export const v1Routes = new Hono<AppEnv>();
 
@@ -819,3 +831,290 @@ v1Routes.get('/tasks', requirePermission('view_portal'), async (c) => {
   const items = await service.listByRange(principal, parsed.data.range, unitId);
   return jsonSuccess(c, items);
 });
+
+// ---------------------------------------------------------------------------
+// Batch 5B — Contacts, Knowledge Entries & Vendor Certificates
+// ---------------------------------------------------------------------------
+
+v1Routes.get('/contacts', requirePermission('view_portal'), async (c) => {
+  const parsed = includeArchivedQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטרי הסינון אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, parsed.data.unitId);
+  const service = new ContactService(new D1ContactRepository(createDatabase(c.env.DB)));
+  const items = await service.list(principal, {
+    unitId,
+    includeArchived: parsed.data.includeArchived ?? false,
+    q: parsed.data.q,
+  });
+  return jsonSuccess(c, items);
+});
+
+v1Routes.post('/contacts', requirePermission('manage_users_and_base_data'), async (c) => {
+  const raw = await readJsonBody(c);
+  const parsed = contactFormSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני איש הקשר אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const service = new ContactService(new D1ContactRepository(createDatabase(c.env.DB)));
+  const created = await service.create(principal, c.get('requestId'), parsed.data, unitId);
+  return jsonSuccess(c, created, 201);
+});
+
+v1Routes.patch('/contacts/:id', requirePermission('manage_users_and_base_data'), async (c) => {
+  const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+  if (!paramParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה איש הקשר אינו תקין.', paramParsed.error.flatten());
+  }
+  const raw = await readJsonBody(c);
+  const parsed = contactFormSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני איש הקשר אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const service = new ContactService(new D1ContactRepository(createDatabase(c.env.DB)));
+  const updated = await service.update(
+    principal,
+    c.get('requestId'),
+    paramParsed.data.id,
+    parsed.data,
+    unitId,
+  );
+  return jsonSuccess(c, updated);
+});
+
+v1Routes.post('/contacts/:id/archive', requirePermission('manage_users_and_base_data'), async (c) => {
+  const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+  if (!paramParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה איש הקשר אינו תקין.', paramParsed.error.flatten());
+  }
+  const raw = await c.req.json().catch(() => ({}));
+  const bodyParsed = archiveToggleBodySchema.safeParse(raw);
+  if (!bodyParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטר הארכוב אינו תקין.', bodyParsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const service = new ContactService(new D1ContactRepository(createDatabase(c.env.DB)));
+  const updated = await service.setArchived(
+    principal,
+    c.get('requestId'),
+    paramParsed.data.id,
+    bodyParsed.data.isArchived,
+    unitId,
+  );
+  return jsonSuccess(c, updated);
+});
+
+v1Routes.get('/knowledge', requirePermission('view_portal'), async (c) => {
+  const parsed = includeArchivedQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטרי הסינון אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, parsed.data.unitId);
+  const service = new KnowledgeService(new D1KnowledgeRepository(createDatabase(c.env.DB)));
+  const items = await service.list(principal, {
+    unitId,
+    includeArchived: parsed.data.includeArchived ?? false,
+    q: parsed.data.q,
+  });
+  return jsonSuccess(c, items);
+});
+
+v1Routes.post('/knowledge', requirePermission('report_corrective_action'), async (c) => {
+  const raw = await readJsonBody(c);
+  const parsed = knowledgeEntryFormSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני רשומת הידע אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const service = new KnowledgeService(new D1KnowledgeRepository(createDatabase(c.env.DB)));
+  const created = await service.create(principal, c.get('requestId'), parsed.data, unitId);
+  return jsonSuccess(c, created, 201);
+});
+
+v1Routes.patch('/knowledge/:id', requirePermission('report_corrective_action'), async (c) => {
+  const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+  if (!paramParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה רשומת הידע אינו תקין.', paramParsed.error.flatten());
+  }
+  const raw = await readJsonBody(c);
+  const parsed = knowledgeEntryFormSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני רשומת הידע אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const service = new KnowledgeService(new D1KnowledgeRepository(createDatabase(c.env.DB)));
+  const updated = await service.update(
+    principal,
+    c.get('requestId'),
+    paramParsed.data.id,
+    parsed.data,
+    unitId,
+  );
+  return jsonSuccess(c, updated);
+});
+
+v1Routes.post('/knowledge/:id/archive', requirePermission('manage_users_and_base_data'), async (c) => {
+  const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+  if (!paramParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה רשומת הידע אינו תקין.', paramParsed.error.flatten());
+  }
+  const raw = await c.req.json().catch(() => ({}));
+  const bodyParsed = archiveToggleBodySchema.safeParse(raw);
+  if (!bodyParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטר הארכוב אינו תקין.', bodyParsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const service = new KnowledgeService(new D1KnowledgeRepository(createDatabase(c.env.DB)));
+  const updated = await service.setArchived(
+    principal,
+    c.get('requestId'),
+    paramParsed.data.id,
+    bodyParsed.data.isArchived,
+    unitId,
+  );
+  return jsonSuccess(c, updated);
+});
+
+v1Routes.get('/vendor-certificates', requirePermission('view_portal'), async (c) => {
+  const parsed = includeArchivedQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטרי הסינון אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, parsed.data.unitId);
+  const service = new VendorCertificateService(
+    new D1VendorCertificateRepository(createDatabase(c.env.DB)),
+  );
+  const result = await service.list(principal, {
+    unitId,
+    includeArchived: parsed.data.includeArchived ?? false,
+  });
+  return jsonSuccess(c, result);
+});
+
+// Registered BEFORE /vendor-certificates/:id so "alert-window" is never treated as a certId
+v1Routes.put(
+  '/vendor-certificates/alert-window',
+  requirePermission('manage_users_and_base_data'),
+  async (c) => {
+    const raw = await readJsonBody(c);
+    const parsed = certificateAlertWindowBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'חלון ההתראה אינו תקין.', parsed.error.flatten());
+    }
+    const principal = getRequiredPrincipal(c);
+    const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+    const service = new VendorCertificateService(
+      new D1VendorCertificateRepository(createDatabase(c.env.DB)),
+    );
+    const alertWindowDays = await service.setAlertWindowDays(
+      principal,
+      c.get('requestId'),
+      parsed.data.alertWindowDays,
+      unitId,
+    );
+    return jsonSuccess(c, {alertWindowDays});
+  },
+);
+
+v1Routes.post('/vendor-certificates', requirePermission('report_corrective_action'), async (c) => {
+  const raw = await readJsonBody(c);
+  const parsed = vendorCertificateBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני אישור הספק אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const service = new VendorCertificateService(
+    new D1VendorCertificateRepository(createDatabase(c.env.DB)),
+  );
+  const created = await service.create(principal, c.get('requestId'), parsed.data, unitId);
+  return jsonSuccess(c, created, 201);
+});
+
+v1Routes.patch(
+  '/vendor-certificates/:id',
+  requirePermission('report_corrective_action'),
+  async (c) => {
+    const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+    if (!paramParsed.success) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה האישור אינו תקין.', paramParsed.error.flatten());
+    }
+    const raw = await readJsonBody(c);
+    const parsed = vendorCertificateBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני אישור הספק אינם תקינים.', parsed.error.flatten());
+    }
+    const principal = getRequiredPrincipal(c);
+    const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+    const service = new VendorCertificateService(
+      new D1VendorCertificateRepository(createDatabase(c.env.DB)),
+    );
+    const updated = await service.update(
+      principal,
+      c.get('requestId'),
+      paramParsed.data.id,
+      parsed.data,
+      unitId,
+    );
+    return jsonSuccess(c, updated);
+  },
+);
+
+v1Routes.post(
+  '/vendor-certificates/:id/archive',
+  requirePermission('manage_users_and_base_data'),
+  async (c) => {
+    const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+    if (!paramParsed.success) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה האישור אינו תקין.', paramParsed.error.flatten());
+    }
+    const raw = await c.req.json().catch(() => ({}));
+    const bodyParsed = archiveToggleBodySchema.safeParse(raw);
+    if (!bodyParsed.success) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטר הארכוב אינו תקין.', bodyParsed.error.flatten());
+    }
+    const principal = getRequiredPrincipal(c);
+    const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+    const service = new VendorCertificateService(
+      new D1VendorCertificateRepository(createDatabase(c.env.DB)),
+    );
+    const updated = await service.setArchived(
+      principal,
+      c.get('requestId'),
+      paramParsed.data.id,
+      bodyParsed.data.isArchived,
+      unitId,
+    );
+    return jsonSuccess(c, updated);
+  },
+);
+
+v1Routes.post(
+  '/vendor-certificates/:id/verify',
+  requirePermission('verify_vendor_certificate'),
+  async (c) => {
+    const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+    if (!paramParsed.success) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה האישור אינו תקין.', paramParsed.error.flatten());
+    }
+    const principal = getRequiredPrincipal(c);
+    const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+    const service = new VendorCertificateService(
+      new D1VendorCertificateRepository(createDatabase(c.env.DB)),
+    );
+    const verified = await service.verify(principal, c.get('requestId'), paramParsed.data.id, unitId);
+    return jsonSuccess(c, verified);
+  },
+);

@@ -483,3 +483,119 @@ export const alertReads = sqliteTable(
     index('alert_reads_user_idx').on(table.userId),
   ],
 );
+
+/**
+ * Batch 5B — Equipment Metadata & Operational Directory/Knowledge/Certificate Tables
+ * (unit-scoped; additive migration 0004; existing equipment columns left untouched).
+ */
+
+export const equipmentMetadata = sqliteTable(
+  'equipment_metadata',
+  {
+    eqId: text('eq_id')
+      .primaryKey()
+      .references(() => equipment.eqId, {onDelete: 'cascade'}),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    serviceVendor: text('service_vendor'),
+    technicalSpec: text('technical_spec'),
+    coverageStatus: text('coverage_status'),
+    formCode: text('form_code'),
+    maintenancePolicy: text('maintenance_policy'),
+    notes: text('notes'),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('equipment_metadata_unit_idx').on(table.unitId)],
+);
+
+export const contacts = sqliteTable(
+  'contacts',
+  {
+    contactId: text('contact_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    name: text('name').notNull(),
+    roleTitle: text('role_title').notNull(),
+    departmentOrVendor: text('department_or_vendor').notNull(),
+    kind: text('kind').notNull(), // 'department' | 'vendor' | 'service_provider'
+    phone: text('phone').notNull().default(''),
+    email: text('email'),
+    linkedEquipmentIdsJson: text('linked_equipment_ids_json'),
+    serviceAgreementStartIso: text('service_agreement_start_iso'),
+    serviceAgreementEndIso: text('service_agreement_end_iso'),
+    notes: text('notes'),
+    isArchived: integer('is_archived', {mode: 'boolean'}).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('contacts_unit_archived_idx').on(table.unitId, table.isArchived)],
+);
+
+export const knowledgeEntries = sqliteTable(
+  'knowledge_entries',
+  {
+    docId: text('doc_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    code: text('code').notNull(),
+    kind: text('kind').notNull(), // 'fault' | 'guide'
+    title: text('title').notNull(),
+    errorCode: text('error_code'),
+    equipmentFamily: text('equipment_family'),
+    relatedModel: text('related_model'),
+    linkedEquipmentIdsJson: text('linked_equipment_ids_json'),
+    summary: text('summary').notNull(),
+    symptomsJson: text('symptoms_json'),
+    possibleCausesJson: text('possible_causes_json'),
+    diagnosticStepsJson: text('diagnostic_steps_json'),
+    resolutionInstructionsJson: text('resolution_instructions_json'),
+    parts: text('parts'),
+    documentReferencesJson: text('document_references_json'),
+    isArchived: integer('is_archived', {mode: 'boolean'}).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('knowledge_entries_unit_code_unique').on(table.unitId, table.code),
+    index('knowledge_entries_unit_archived_idx').on(table.unitId, table.isArchived),
+  ],
+);
+
+export const vendorCertificates = sqliteTable(
+  'vendor_certificates',
+  {
+    certId: text('cert_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    vendorName: text('vendor_name').notNull(),
+    contactId: text('contact_id').references(() => contacts.contactId, {onDelete: 'set null'}),
+    linkedEquipmentIdsJson: text('linked_equipment_ids_json'),
+    certificateType: text('certificate_type').notNull(),
+    certificateNumber: text('certificate_number').notNull(),
+    issuedIso: text('issued_iso').notNull(),
+    expiresIso: text('expires_iso').notNull(),
+    verificationStatus: text('verification_status').notNull().default('pending_verification'),
+    verifiedByUserId: text('verified_by_user_id').references(() => users.userId, {
+      onDelete: 'set null',
+    }),
+    verifiedRole: text('verified_role'),
+    verifiedAt: text('verified_at'),
+    notes: text('notes'),
+    isArchived: integer('is_archived', {mode: 'boolean'}).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('vendor_certificates_unit_archived_idx').on(table.unitId, table.isArchived)],
+);
+
+export const unitCertificateSettings = sqliteTable('unit_certificate_settings', {
+  unitId: text('unit_id')
+    .primaryKey()
+    .references(() => units.unitId, {onDelete: 'cascade'}),
+  alertWindowDays: integer('alert_window_days').notNull().default(45),
+  updatedAt: text('updated_at').notNull(),
+});

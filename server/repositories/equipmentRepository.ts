@@ -3,7 +3,7 @@ import {and, asc, count, eq, isNull, or, type SQL} from 'drizzle-orm';
 import {lookupCode} from '../../shared/domain/equipmentCatalog';
 import type {EquipmentOperationalStatus, EquipmentRecord} from '../../shared/types/domain';
 import type {MechanixDatabase} from '../db/client';
-import {auditLogs, equipment, equipmentCategories, locations} from '../db/schema';
+import {auditLogs, equipment, equipmentCategories, equipmentMetadata, locations} from '../db/schema';
 import {buildAuditLogInsertValues} from './auditRepository';
 import {executeBatch, normalizeOptionalText} from './normalize';
 import {likeContains} from './search';
@@ -33,6 +33,12 @@ function mapRow(row: {
   status: string;
   isUnscheduled: boolean;
   unscheduledReason: string | null;
+  serviceVendor: string | null;
+  technicalSpec: string | null;
+  coverageStatus: string | null;
+  formCode: string | null;
+  maintenancePolicy: string | null;
+  notes: string | null;
   isActive: boolean;
   building: string;
   floor: string | null;
@@ -59,6 +65,12 @@ function mapRow(row: {
     status: row.status as EquipmentOperationalStatus,
     isUnscheduled: row.isUnscheduled,
     unscheduledReason: row.unscheduledReason,
+    serviceVendor: row.serviceVendor,
+    technicalSpec: row.technicalSpec,
+    coverageStatus: row.coverageStatus,
+    formCode: row.formCode,
+    maintenancePolicy: row.maintenancePolicy,
+    notes: row.notes,
     isActive: row.isActive,
     location: {
       building: row.building,
@@ -87,6 +99,12 @@ function dtoToLookupRecord(dto: EquipmentDto): EquipmentRecord {
     status: dto.status,
     isUnscheduled: dto.isUnscheduled,
     unscheduledReason: dto.unscheduledReason ?? undefined,
+    serviceVendor: dto.serviceVendor ?? undefined,
+    technicalSpec: dto.technicalSpec ?? undefined,
+    coverageStatus: dto.coverageStatus ?? undefined,
+    formCode: dto.formCode ?? undefined,
+    maintenancePolicy: dto.maintenancePolicy ?? undefined,
+    notes: dto.notes ?? undefined,
     location: {
       building: dto.location.building,
       floor: dto.location.floor ?? undefined,
@@ -146,6 +164,12 @@ export class D1EquipmentRepository implements EquipmentRepository {
         status: equipment.status,
         isUnscheduled: equipment.isUnscheduled,
         unscheduledReason: equipment.unscheduledReason,
+        serviceVendor: equipmentMetadata.serviceVendor,
+        technicalSpec: equipmentMetadata.technicalSpec,
+        coverageStatus: equipmentMetadata.coverageStatus,
+        formCode: equipmentMetadata.formCode,
+        maintenancePolicy: equipmentMetadata.maintenancePolicy,
+        notes: equipmentMetadata.notes,
         isActive: equipment.isActive,
         building: locations.building,
         floor: locations.floor,
@@ -167,6 +191,13 @@ export class D1EquipmentRepository implements EquipmentRepository {
         and(
           eq(equipment.locationId, locations.locationId),
           eq(equipment.unitId, locations.unitId),
+        ),
+      )
+      .leftJoin(
+        equipmentMetadata,
+        and(
+          eq(equipment.eqId, equipmentMetadata.eqId),
+          eq(equipment.unitId, equipmentMetadata.unitId),
         ),
       );
   }
@@ -191,9 +222,16 @@ export class D1EquipmentRepository implements EquipmentRepository {
         likeContains(equipment.eqId, filters.q),
         likeContains(equipment.name, filters.q),
         likeContains(equipment.family, filters.q),
+        likeContains(equipment.manufacturer, filters.q),
+        likeContains(equipment.model, filters.q),
         likeContains(equipment.serialNumber, filters.q),
         likeContains(equipment.qrCode, filters.q),
         likeContains(equipment.assetNumber, filters.q),
+        likeContains(equipmentCategories.name, filters.q),
+        likeContains(locations.department, filters.q),
+        likeContains(locations.building, filters.q),
+        likeContains(equipmentMetadata.serviceVendor, filters.q),
+        likeContains(equipmentMetadata.notes, filters.q),
       );
       if (searchExpr) {
         conditions.push(searchExpr);
@@ -216,6 +254,13 @@ export class D1EquipmentRepository implements EquipmentRepository {
         and(
           eq(equipment.locationId, locations.locationId),
           eq(equipment.unitId, locations.unitId),
+        ),
+      )
+      .leftJoin(
+        equipmentMetadata,
+        and(
+          eq(equipment.eqId, equipmentMetadata.eqId),
+          eq(equipment.unitId, equipmentMetadata.unitId),
         ),
       )
       .where(whereClause);

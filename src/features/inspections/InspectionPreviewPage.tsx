@@ -40,8 +40,8 @@ import type {
 } from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
+  useCatalogActor,
   useDemoInspectionTemplates,
-  useDemoUsers,
   useEquipmentFamilies,
   useEquipmentList,
   useInvalidateDemoOperationalData,
@@ -125,7 +125,7 @@ export function InspectionPreviewPage() {
     inspectionId?: string;
   };
   const {activeUserId} = useTheme();
-  const {data: users = []} = useDemoUsers();
+  const {currentUser} = useCatalogActor(activeUserId);
   const {
     data: equipmentList = [],
     isSuccess: equipmentLoaded,
@@ -144,7 +144,6 @@ export function InspectionPreviewPage() {
   const {data: signedInspections = []} = useSignedInspections();
 
   const invalidateDemoData = useInvalidateDemoOperationalData();
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
   const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
 
   const [activeTab, setActiveTab] = React.useState<'execute' | 'history' | 'templates'>(() => {

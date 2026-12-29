@@ -37,6 +37,12 @@ export interface EquipmentDto {
   readonly status: EquipmentOperationalStatus;
   readonly isUnscheduled: boolean;
   readonly unscheduledReason: string | null;
+  readonly serviceVendor?: string | null;
+  readonly technicalSpec?: string | null;
+  readonly coverageStatus?: string | null;
+  readonly formCode?: string | null;
+  readonly maintenancePolicy?: string | null;
+  readonly notes?: string | null;
   readonly isActive: boolean;
   readonly location: {
     readonly building: string;

@@ -60,6 +60,12 @@ export interface EquipmentRecord {
   readonly isUnscheduled: boolean;
   readonly unscheduledReason?: string;
   readonly templateNote?: string;
+  readonly serviceVendor?: string;
+  readonly technicalSpec?: string;
+  readonly coverageStatus?: string;
+  readonly formCode?: string;
+  readonly maintenancePolicy?: string;
+  readonly notes?: string;
   readonly isSyntheticDemo?: boolean;
   readonly previousStatusBeforeArchive?: Exclude<EquipmentOperationalStatus, 'archived'>;
   readonly archivedAtIso?: string;

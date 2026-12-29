@@ -102,7 +102,7 @@ export function GlobalSearch({
         id: `cnt-${c.contactId}`,
         group: 'contacts',
         label: c.name,
-        sublabel: `${c.departmentOrVendor} · ${c.phone}`,
+        sublabel: c.phone ? `${c.departmentOrVendor} · ${c.phone}` : c.departmentOrVendor,
         to: '/contacts',
         search: {
           contactId: c.contactId,

@@ -83,8 +83,8 @@ export const contactFormSchema = z
     phone: z
       .string()
       .trim()
-      .min(5, 'יש להזין מספר טלפון תקין.')
-      .max(40, 'מספר הטלפון ארוך מדי.'),
+      .max(60, 'מספר הטלפון ארוך מדי.')
+      .refine((val) => val === '' || val.length >= 5, 'יש להזין מספר טלפון תקין (לפחות 5 תווים) או להשאיר ריק.'),
     email: z
       .string()
       .trim()
@@ -110,6 +110,40 @@ export const contactFormSchema = z
   );
 
 export type ContactFormValues = z.infer<typeof contactFormSchema>;
+
+export const vendorCertificateBodySchema = z
+  .object({
+    vendorName: z.string().trim().min(2, 'יש להזין שם ספק (לפחות 2 תווים).').max(140),
+    contactId: z.string().trim().max(120).optional(),
+    linkedEquipmentIds: z.array(z.string().trim()).optional(),
+    certificateType: z.string().trim().min(2, 'יש להזין סוג אישור.').max(140),
+    certificateNumber: z.string().trim().min(2, 'יש להזין מספר אישור.').max(100),
+    issuedIso: z
+      .string()
+      .trim()
+      .refine((val) => isValidIsoDate(val), 'יש להזין תאריך הנפקה תקין בפורמט YYYY-MM-DD.'),
+    expiresIso: z
+      .string()
+      .trim()
+      .refine((val) => isValidIsoDate(val), 'יש להזין תאריך תפוגה תקין בפורמט YYYY-MM-DD.'),
+    notes: optionalTrimmed,
+  })
+  .refine((data) => data.expiresIso >= data.issuedIso, {
+    message: 'תאריך התפוגה אינו יכול להיות מוקדם מתאריך ההנפקה.',
+    path: ['expiresIso'],
+  });
+
+export type VendorCertificateBodyValues = z.infer<typeof vendorCertificateBodySchema>;
+
+export const certificateAlertWindowBodySchema = z.object({
+  alertWindowDays: z
+    .number({message: 'יש להזין מספר ימים תקין.'})
+    .int('חלון ההתראה חייב להיות מספר שלם.')
+    .min(1, 'חלון ההתראה חייב להיות לפחות יום אחד.')
+    .max(365, 'חלון ההתראה מוגבל ל־365 ימים.'),
+});
+
+export type CertificateAlertWindowBodyValues = z.infer<typeof certificateAlertWindowBodySchema>;
 
 export const correctiveActionUpdateSchema = z.object({
   title: z

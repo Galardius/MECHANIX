@@ -43,6 +43,7 @@ export const qrCodeParamSchema = z.object({
 
 export const includeArchivedQuerySchema = z.object({
   unitId: z.string().trim().max(80).optional(),
+  q: z.string().trim().max(120).optional(),
   includeArchived: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')

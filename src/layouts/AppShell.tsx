@@ -19,15 +19,15 @@ export function AppShell({children}: AppShellProps) {
   }, []);
 
   return (
-    <div className="flex min-h-dvh w-full bg-background text-foreground">
+    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <AppSidebar />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader onOpenQrScanner={() => setQrOpen(true)} />
 
         <main
           id="main-content"
-          className="flex-1 min-w-0 pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
+          className="flex-1 min-w-0 overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
         >
           {children}
         </main>

@@ -52,6 +52,12 @@
   *::after {
     box-sizing: border-box;
     border-color: var(--border);
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
   }
 
   html {

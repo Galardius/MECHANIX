@@ -24,7 +24,6 @@ export interface BranchedMenuProps {
   readonly color?: string;
   readonly accentColor?: string;
   readonly lineColor?: string;
-  readonly width?: number;
   readonly rowHeight?: number;
   readonly indent?: number;
   readonly trunk?: number;
@@ -38,14 +37,8 @@ export interface BranchedMenuProps {
 }
 
 /**
- * Exact RTL-aware implementation of React Bits `BranchedMenu` with zero extra dependencies.
- * Matches the documented geometry and defaults:
- *   trunk=14, indent=40, radius=10, lineWidth=1.5, rowHeight=36,
- *   headerHeight=44 (rowHeight+8), fontSize=14, drawDuration=250ms, foldDuration=200ms.
- *
- * Uses a solid rail/trunk/branch SVG layer (`lineColor`) so joints never darken,
- * plus an animated `stroke-dashoffset` accent path (`accentColor`) tracing from the
- * trunk down and around the curved elbow to the active item.
+ * Native RTL React Bits–style BranchedMenu with pixel-aligned curved SVG trunk & elbow lines
+ * and animated accent trace to the active sub-route.
  */
 export function BranchedMenu({
   items,
@@ -56,37 +49,42 @@ export function BranchedMenu({
   color = 'var(--sidebar-foreground)',
   accentColor = 'var(--sidebar-active-indicator)',
   lineColor = 'var(--sidebar-border)',
-  rowHeight = 36,
-  indent = 40,
-  trunk = 14,
-  radius = 10,
+  rowHeight = 32,
+  indent = 38,
+  trunk = 16,
+  radius = 9,
   lineWidth = 1.5,
-  fontSize = 14,
-  drawDuration = 250,
-  foldDuration = 200,
+  fontSize = 13.5,
+  drawDuration = 240,
+  foldDuration = 190,
   className,
   ariaLabel = 'ניווט ראשי',
 }: BranchedMenuProps) {
-  const headerHeight = rowHeight + 8;
+  const headerHeight = rowHeight + 6;
   const openSet = React.useMemo(() => new Set(openValues), [openValues]);
 
-  // Compute the vertical elbow geometry for a section's branch SVG.
+  // Native RTL SVG coordinates anchored at `start-0` (right edge in RTL):
+  // x=indent is the right edge; trunkX sits centered under the parent icon;
+  // curved elbows bend smoothly leftward toward the child label at x=endX.
+  const trunkX = indent - trunk;
+  const endX = 6;
+
   const buildBranchPath = React.useCallback(
     (childIndex: number): {d: string; length: number} => {
       const targetY = childIndex * rowHeight + rowHeight / 2;
-      const endX = indent - 8;
-      const r = Math.min(radius, (endX - trunk) / 2, targetY);
-      const d = `M ${trunk} 0 L ${trunk} ${targetY - r} Q ${trunk} ${targetY} ${trunk + r} ${targetY} L ${endX} ${targetY}`;
+      const r = Math.min(radius, (trunkX - endX) / 2, targetY);
+      const d = `M ${trunkX} 0 L ${trunkX} ${targetY - r} Q ${trunkX} ${targetY} ${trunkX - r} ${targetY} L ${endX} ${targetY}`;
       const verticalLen = Math.max(0, targetY - r);
       const arcLen = Math.PI * r * 0.5;
-      const horizLen = Math.max(0, endX - (trunk + r));
+      const horizLen = Math.max(0, trunkX - r - endX);
       return {d, length: verticalLen + arcLen + horizLen + 2};
     },
-    [indent, radius, rowHeight, trunk],
+    [endX, radius, rowHeight, trunkX],
   );
 
   return (
     <nav
+      dir="rtl"
       aria-label={ariaLabel}
       className={cn('relative w-full select-none', className)}
       style={{
@@ -97,7 +95,7 @@ export function BranchedMenu({
         ['--bm-fold' as string]: `${foldDuration}ms`,
       }}
     >
-      <ul className="relative space-y-1">
+      <ul className="relative space-y-0.5">
         {items.map((item) => {
           const hasChildren = Boolean(item.children && item.children.length > 0);
           const isOpen = hasChildren && openSet.has(item.value);
@@ -138,15 +136,15 @@ export function BranchedMenu({
                 )}
                 style={{
                   minHeight: headerHeight,
-                  paddingInlineStart: trunk - 8,
+                  paddingInlineStart: Math.max(6, trunk - 10),
                   fontSize,
                 }}
               >
-                {/* Short active ink marker on the trunk rail beside the current leaf */}
+                {/* Short active ink marker on the start rail beside the active leaf */}
                 {isSelfActive && !hasChildren ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute start-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[var(--bm-accent)] transition-all duration-200"
+                    className="pointer-events-none absolute start-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[var(--bm-accent)] transition-all duration-200"
                   />
                 ) : null}
 
@@ -182,6 +180,7 @@ export function BranchedMenu({
               {/* Collapsible SVG-branched children */}
               {hasChildren && item.children ? (
                 <div
+                  aria-hidden={!isOpen}
                   className={cn(
                     'grid transition-[grid-template-rows,opacity] ease-out',
                     isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
@@ -191,18 +190,18 @@ export function BranchedMenu({
                   }}
                 >
                   <div className="relative overflow-hidden">
-                    {/* Solid trunk & branch SVG layer (mirrored for RTL via -scale-x-100) */}
+                    {/* Native RTL trunk & curved elbow SVG layer (zero transform hacks) */}
                     <svg
                       aria-hidden="true"
                       width={indent}
                       height={branchHeight}
                       viewBox={`0 0 ${indent} ${branchHeight}`}
                       fill="none"
-                      className="pointer-events-none absolute start-0 top-0 -scale-x-100"
+                      className="pointer-events-none absolute start-0 top-0"
                     >
                       {/* Solid vertical trunk line */}
                       <path
-                        d={`M ${trunk} 0 L ${trunk} ${maxTrunkEndY}`}
+                        d={`M ${trunkX} 0 L ${trunkX} ${maxTrunkEndY}`}
                         stroke="var(--bm-line)"
                         strokeWidth={lineWidth}
                         strokeLinecap="round"
@@ -232,7 +231,7 @@ export function BranchedMenu({
                                 key={`active-${item.children[activeChildIndex].value}`}
                                 d={d}
                                 stroke="var(--bm-accent)"
-                                strokeWidth={lineWidth}
+                                strokeWidth={lineWidth + 0.25}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                                 style={{
@@ -247,7 +246,7 @@ export function BranchedMenu({
                         : null}
                     </svg>
 
-                    {/* Child button rows aligned cleanly past the branch endpoints so hover/active pills never cover the SVG lines */}
+                    {/* Child button rows aligned past the branch endpoints */}
                     <ul className="relative">
                       {item.children.map((child) => {
                         const isChildActive = child.value === activeValue;
@@ -259,15 +258,16 @@ export function BranchedMenu({
                           >
                             <button
                               type="button"
+                              tabIndex={isOpen ? 0 : -1}
                               onClick={() => onSelect?.(child.value, child)}
                               aria-current={isChildActive ? 'page' : undefined}
                               className={cn(
                                 'flex h-[calc(100%-4px)] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-nav)] px-2.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring',
                                 isChildActive
                                   ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--bm-accent)]'
-                                  : 'font-normal text-[var(--bm-ink)] opacity-70 hover:bg-[var(--sidebar-hover-bg)] hover:opacity-100',
+                                  : 'font-normal text-[var(--bm-ink)] opacity-75 hover:bg-[var(--sidebar-hover-bg)] hover:opacity-100',
                               )}
-                              style={{fontSize}}
+                              style={{fontSize: fontSize - 0.5}}
                             >
                               {child.icon ? (
                                 <span

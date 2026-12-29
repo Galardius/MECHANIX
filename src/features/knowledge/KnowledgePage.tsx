@@ -239,7 +239,7 @@ export function KnowledgePage() {
     toast.success(
       editingEntry
         ? `רשומת הידע ${result.data.code} עודכנה.`
-        : `נוספה רשומה ${result.data.code} למאגר הידע (הדגמה).`,
+        : `נוספה רשומה ${result.data.code} למאגר הידע.`,
     );
   };
 

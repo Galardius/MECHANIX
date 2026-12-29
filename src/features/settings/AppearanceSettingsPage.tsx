@@ -64,7 +64,7 @@ export function AppearanceSettingsPage() {
                     השבתה
                   </Button>
                 </div>
-                <Input placeholder="שדה קלט שקוע לדוגמה..." aria-label="שדה הדגמה" />
+                <Input placeholder="שדה קלט לתצוגה מקדימה..." aria-label="שדה קלט לתצוגה מקדימה" />
               </div>
 
               <div className="space-y-2 rounded-[var(--radius-dropdown)] border border-border bg-secondary/35 p-3">

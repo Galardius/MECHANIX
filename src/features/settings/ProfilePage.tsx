@@ -9,7 +9,6 @@ import {PageHeader} from '@/components/common/PageHeader';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
 import {Badge} from '@/components/ui/badge';
-import {Alert} from '@/components/ui/alert';
 import {TechCode} from '@/components/common/StatusIndicators';
 import {cn} from '@/lib/utils';
 
@@ -112,16 +111,13 @@ export function ProfilePage() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-[var(--interactive-fg)]" strokeWidth={1.75} />
-              <CardTitle>החלפת פרופיל הדגמה (הפרדת העדפות לפי משתמש)</CardTitle>
+              <CardTitle>החלפת פרופיל</CardTitle>
             </div>
             <CardDescription>
-              מאפשר לבדוק שמירת העדפות תצוגה נפרדות לכל פרופיל הדגמה.
+              בחירת משתמש פעיל והפרדת העדפות תצוגה.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Alert variant="info" title="מצב הדגמה בלבד">
-              בחירת פרופיל מקומית אינה אימות זהות. אימות אמיתי יוטמע בשלב שרת הייצור.
-            </Alert>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {users.map((user) => {
                 const selected = user.userId === activeUserId;

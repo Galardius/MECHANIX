@@ -16,16 +16,16 @@ function AppShellInner({children}: AppShellProps) {
   const pathname = useRouterState({select: (s) => s.location.pathname});
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-      <AppSidebar />
+    <div dir="rtl" className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+      <AppSidebar onOpenQrScanner={() => openQrScanner({autoStartCamera: false})} />
 
-      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-        <AppHeader onOpenQrScanner={() => openQrScanner({autoStartCamera: false})} />
+      <div className="mech-canvas-grid flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <AppHeader />
         <OfflineBanner />
 
         <main
           id="main-content"
-          className="mech-canvas-grid flex-1 min-w-0 overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
+          className="flex-1 min-w-0 overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
         >
           <div key={pathname} className="mech-animate-page">
             {children}

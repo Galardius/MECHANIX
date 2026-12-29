@@ -125,11 +125,11 @@
 @media (max-width: 1023.98px) {
   :root,
   :root[data-density] {
-    --control-h-xs: 2rem;       /* 32px */
-    --control-h-sm: 2.25rem;    /* 36px */
-    --control-h-md: 2.75rem;    /* 44px */
-    --control-h-lg: 3rem;       /* 48px */
-    --control-h-xl: 3.25rem;    /* 52px */
+    --control-h-xs: 1.75rem;    /* 28px */
+    --control-h-sm: 2rem;       /* 32px */
+    --control-h-md: 2.25rem;    /* 36px */
+    --control-h-lg: 2.5rem;     /* 40px */
+    --control-h-xl: 2.75rem;    /* 44px */
 
     --header-height: 3.5rem;    /* 56px mobile */
     --avatar-size: 2rem;        /* 32px mobile */

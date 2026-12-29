@@ -394,7 +394,7 @@ export function SettingsPage() {
               <div>
                 <CardTitle>ייבוא נתונים וגיבוי מקומי — הרשאת מנהל מערכת נדרשת</CardTitle>
                 <CardDescription>
-                  ייבוא CSV מבוקר, ייצוא ושחזור גיבויים ואיפוס נתוני הדגמה זמינים לתפקיד מנהל מערכת (Admin) בלבד.
+                  ייבוא CSV מבוקר וגיבוי ושחזור נתונים זמינים למנהל מערכת בלבד.
                 </CardDescription>
               </div>
             </div>

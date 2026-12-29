@@ -23,11 +23,18 @@
 
 @media (max-width: 1023.98px) {
   :root {
-    --fs-wordmark: 1.25rem;                                 /* 20px */
-    --fs-page-title: calc(1.25rem * var(--text-scale));     /* 20px */
-    --fs-section-title: calc(1.125rem * var(--text-scale)); /* 18px */
-    --fs-input: max(1rem, calc(1rem * var(--text-scale)));  /* >=16px prevents iOS zoom even on small text */
-    --fs-metric: calc(1.5rem * var(--text-scale));          /* 24px */
+    --fs-wordmark: 1.0625rem;                               /* 17px */
+    --fs-page-title: calc(1.125rem * var(--text-scale));    /* 18px */
+    --fs-section-title: calc(0.9375rem * var(--text-scale));/* 15px */
+    --fs-card-title: calc(0.875rem * var(--text-scale));    /* 14px */
+    --fs-body: calc(0.8125rem * var(--text-scale));         /* 13px */
+    --fs-nav: calc(0.8125rem * var(--text-scale));          /* 13px */
+    --fs-button: calc(0.8125rem * var(--text-scale));       /* 13px */
+    --fs-table: calc(0.8125rem * var(--text-scale));        /* 13px */
+    --fs-input: calc(0.8125rem * var(--text-scale));        /* 13px */
+    --fs-secondary: calc(0.75rem * var(--text-scale));      /* 12px */
+    --fs-badge: calc(0.6875rem * var(--text-scale));        /* 11px */
+    --fs-metric: calc(1.25rem * var(--text-scale));         /* 20px */
   }
 }
 

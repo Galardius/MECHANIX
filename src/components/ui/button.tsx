@@ -19,11 +19,11 @@ const buttonVariants = cva(
         link: 'text-[var(--interactive-fg)] underline-offset-4 hover:underline',
       },
       size: {
-        xs: 'min-h-[var(--control-h-xs)] px-2.5 rounded-[var(--radius-btn-sm)] text-[length:var(--fs-secondary)]',
-        sm: 'min-h-[var(--control-h-sm)] px-3 rounded-[var(--radius-btn-sm)]',
-        default: 'min-h-[var(--control-h-md)] px-4 rounded-[var(--radius-btn)]',
-        lg: 'min-h-[var(--control-h-lg)] px-5 rounded-[var(--radius-btn)]',
-        xl: 'min-h-[var(--control-h-xl)] px-6 rounded-[var(--radius-btn)]',
+        xs: 'min-h-[var(--control-h-xs)] px-2 rounded-[var(--radius-btn-sm)] text-[length:var(--fs-secondary)] lg:px-2.5',
+        sm: 'min-h-[var(--control-h-sm)] px-2.5 rounded-[var(--radius-btn-sm)] lg:px-3',
+        default: 'min-h-[var(--control-h-md)] px-3 rounded-[var(--radius-btn)] lg:px-4',
+        lg: 'min-h-[var(--control-h-lg)] px-4 rounded-[var(--radius-btn)] lg:px-5',
+        xl: 'min-h-[var(--control-h-xl)] px-5 rounded-[var(--radius-btn)] lg:px-6',
         icon: 'min-h-[var(--control-h-md)] min-w-[var(--control-h-md)] p-0 rounded-[var(--radius-btn)]',
         'icon-sm': 'min-h-[var(--control-h-sm)] min-w-[var(--control-h-sm)] p-0 rounded-[var(--radius-btn-sm)]',
         'icon-xs': 'min-h-[var(--control-h-xs)] min-w-[var(--control-h-xs)] p-0 rounded-[var(--radius-btn-sm)]',
@@ -56,7 +56,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {loading ? (
           <>
-            <Loader2 className="h-[18px] w-[18px] animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
             <span>{children}</span>
           </>
         ) : (

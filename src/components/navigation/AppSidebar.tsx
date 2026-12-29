@@ -1,15 +1,49 @@
 import * as React from 'react';
 import {Link, useNavigate, useRouterState} from '@tanstack/react-router';
-import {Layers, PanelRightClose, PanelRightOpen} from 'lucide-react';
-import {APP_BRAND_NAME} from '@shared/constants/labels';
+import {
+  ChevronsUpDown,
+  Layers,
+  LogOut,
+  Moon,
+  Palette,
+  PanelRightClose,
+  PanelRightOpen,
+  ScanLine,
+  Settings,
+  Sun,
+  User,
+} from 'lucide-react';
+import {APP_BRAND_NAME, ROLE_LABELS} from '@shared/constants/labels';
 import {SIDEBAR_NAV_ITEMS, type NavItemConfig} from '@shared/constants/navigation';
 import {cn} from '@/lib/utils';
 import {useTheme} from '@/app/providers/ThemeProvider';
+import {useAppAuth} from '@/app/providers/AuthProvider';
+import {useDemoUsers} from '@/hooks/useDemoData';
 import {Button} from '@/components/ui/button';
 import {Separator} from '@/components/ui/separator';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {BranchedMenu, type BranchedMenuItem} from './BranchedMenu';
 import {ICON_STROKE_WIDTH, NAV_ICON_MAP} from './navIcons';
+
+export interface AppSidebarProps {
+  readonly onOpenQrScanner: () => void;
+}
+
+function getInitials(fullName: string | undefined): string {
+  if (!fullName) return 'טד';
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'טד';
+  if (parts.length === 1) return parts[0].slice(0, 2);
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`;
+}
 
 function isRouteActive(currentPath: string, itemPath: string): boolean {
   if (itemPath === '/') {
@@ -25,7 +59,6 @@ function buildActiveValue(
 ): string {
   for (const item of items) {
     if (item.children) {
-      // Exact search match first
       for (const child of item.children) {
         if (pathname === child.to && child.search) {
           const allMatch = Object.entries(child.search).every(
@@ -34,7 +67,6 @@ function buildActiveValue(
           if (allMatch) return child.id;
         }
       }
-      // Fallback to child without search
       for (const child of item.children) {
         if (pathname === child.to && !child.search && Object.keys(search).length === 0) {
           return child.id;
@@ -111,15 +143,41 @@ function CollapsedNavItem({
   );
 }
 
-export function AppSidebar() {
+export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
   const navigate = useNavigate();
-  const {preferences, toggleSidebarCollapsed} = useTheme();
+  const {activeUserId, preferences, resolvedDark, toggleLightDark, toggleSidebarCollapsed} =
+    useTheme();
+  const auth = useAppAuth();
   const collapsed = preferences.sidebarCollapsed;
   const pathname = useRouterState({select: (s) => s.location.pathname});
   const search = useRouterState({
     select: (s) => (s.location.search ?? {}) as Record<string, unknown>,
   });
   const allNavItems = SIDEBAR_NAV_ITEMS;
+
+  const isAuthenticatedClerk = auth.mode === 'clerk' && auth.principal !== null;
+  const {data: users} = useDemoUsers(!isAuthenticatedClerk && auth.mode === 'demo');
+
+  const activeUser = React.useMemo(
+    () =>
+      isAuthenticatedClerk
+        ? undefined
+        : users?.find((u) => u.userId === activeUserId) ?? users?.[0],
+    [isAuthenticatedClerk, users, activeUserId],
+  );
+
+  const displayUserName = isAuthenticatedClerk
+    ? auth.principal.fullName
+    : activeUser?.fullName ?? 'משתמש מערכת';
+  const displayRoleLabel = isAuthenticatedClerk
+    ? ROLE_LABELS[auth.principal.role]
+    : activeUser
+      ? ROLE_LABELS[activeUser.role]
+      : 'צוות תחזוקה';
+  const userInitials = React.useMemo(
+    () => getInitials(isAuthenticatedClerk ? auth.principal.fullName : activeUser?.fullName),
+    [isAuthenticatedClerk, auth.principal, activeUser],
+  );
 
   const group1 = React.useMemo(() => allNavItems.filter((i) => i.group === 1), [allNavItems]);
   const group2 = React.useMemo(() => allNavItems.filter((i) => i.group === 2), [allNavItems]);
@@ -148,7 +206,6 @@ export function AppSidebar() {
     return activeParent ? [activeParent.id] : [];
   }, [allNavItems, pathname]);
 
-  // Accordion override scoped to current pathname; resets automatically on navigation
   const [openOverride, setOpenOverride] = React.useState<{
     readonly pathname: string;
     readonly values: string[];
@@ -168,7 +225,6 @@ export function AppSidebar() {
     (value: string) => {
       const target = targetMap.get(value);
       if (!target) return;
-      // Close any unrelated expanded branch when jumping to a leaf item
       const isParentWithChildren = allNavItems.some((i) => i.id === value && i.children?.length);
       const parentOfChild = allNavItems.find((i) => i.children?.some((c) => c.id === value));
       if (!isParentWithChildren && !parentOfChild) {
@@ -225,6 +281,7 @@ export function AppSidebar() {
 
   return (
     <aside
+      dir="rtl"
       aria-label="ניווט ראשי"
       data-collapsed={collapsed ? 'true' : 'false'}
       className={cn(
@@ -271,10 +328,10 @@ export function AppSidebar() {
         </Tooltip>
       </div>
 
-      {/* Navigation Hierarchy using exact React Bits BranchedMenu geometry */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-2">
+      {/* Navigation Hierarchy */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-1.5">
         {collapsed ? (
-          <div className="space-y-2.5 [@media(min-height:800px)]:space-y-3.5">
+          <div className="space-y-2">
             <ul className="space-y-0.5">
               {group1.map((item) => (
                 <li key={item.id}>
@@ -306,9 +363,9 @@ export function AppSidebar() {
             ) : null}
           </div>
         ) : (
-          <div className="space-y-2.5 [@media(min-height:800px)]:space-y-3.5">
+          <div className="space-y-2">
             <div>
-              <div className="mb-1.5 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground [@media(min-height:800px)]:mb-2">
+              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground/80">
                 תפעול
               </div>
               <BranchedMenu
@@ -321,10 +378,10 @@ export function AppSidebar() {
               />
             </div>
 
-            <Separator className="bg-sidebar-border/75" />
+            <Separator className="bg-sidebar-border/70" />
 
             <div>
-              <div className="mb-1.5 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground [@media(min-height:800px)]:mb-2">
+              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground/80">
                 מידע מקצועי
               </div>
               <BranchedMenu
@@ -337,10 +394,10 @@ export function AppSidebar() {
               />
             </div>
 
-            <Separator className="bg-sidebar-border/75" />
+            <Separator className="bg-sidebar-border/70" />
 
             <div>
-              <div className="mb-1.5 px-3 text-[length:var(--fs-secondary)] font-semibold text-muted-foreground [@media(min-height:800px)]:mb-2">
+              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground/80">
                 ניהול
               </div>
               <BranchedMenu
@@ -355,12 +412,164 @@ export function AppSidebar() {
 
             {devLinkNode ? (
               <>
-                <Separator className="bg-sidebar-border/75" />
+                <Separator className="bg-sidebar-border/70" />
                 {devLinkNode}
               </>
             ) : null}
           </div>
         )}
+      </div>
+
+      {/* Compact Bottom-Anchored Sidebar Footer: User Profile + Inline QR & Theme Controls */}
+      <div
+        className={cn(
+          'mt-auto border-t border-sidebar-border/80 px-2 py-2',
+          collapsed ? 'flex flex-col items-center gap-1.5' : 'flex items-center gap-1',
+        )}
+      >
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`פרופיל משתמש ${userInitials}`}
+                  className={cn(
+                    'group flex items-center rounded-[var(--radius-nav)] transition-colors hover:bg-[var(--sidebar-hover-bg)] focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
+                    collapsed ? 'justify-center p-0.5' : 'min-w-0 flex-1 gap-2 px-1.5 py-1 text-start',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-accent text-[11.5px] font-semibold text-accent-foreground transition-colors group-hover:border-input"
+                  >
+                    {userInitials}
+                  </span>
+                  {!collapsed ? (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12.5px] font-semibold leading-tight text-foreground">
+                          {displayUserName}
+                        </span>
+                        <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+                          {displayRoleLabel}
+                        </span>
+                      </span>
+                      <ChevronsUpDown
+                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground/65 transition-colors group-hover:text-foreground"
+                        strokeWidth={ICON_STROKE_WIDTH}
+                        aria-hidden="true"
+                      />
+                    </>
+                  ) : null}
+                </button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            {collapsed ? (
+              <TooltipContent side="left" sideOffset={10}>
+                {displayUserName}
+              </TooltipContent>
+            ) : null}
+          </Tooltip>
+          <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-56">
+            <DropdownMenuLabel>
+              <div className="truncate">{displayUserName}</div>
+              <div className="text-[length:var(--fs-badge)] font-normal text-muted-foreground">
+                {displayRoleLabel}
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/profile">
+                <User className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                <span>פרופיל אישי</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/settings/appearance">
+                <Palette className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                <span>מראה ותצוגה</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                toggleLightDark();
+              }}
+            >
+              {resolvedDark ? (
+                <Sun className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+              ) : (
+                <Moon className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+              )}
+              <span>{resolvedDark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/settings">
+                <Settings className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                <span>הגדרות</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {isAuthenticatedClerk ? (
+              <DropdownMenuItem
+                disabled={auth.isLoggingOut}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  void auth.logout();
+                }}
+              >
+                <LogOut className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                <span>יציאה מהמערכת</span>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem asChild>
+                <Link to="/login">
+                  <LogOut className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
+                  <span>מעבר למסך התחברות</span>
+                </Link>
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <div className={cn('flex items-center gap-0.5', collapsed && 'flex-col')}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={onOpenQrScanner}
+                aria-label="סריקת קוד QR"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-nav)] text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              >
+                <ScanLine className="h-4 w-4" strokeWidth={ICON_STROKE_WIDTH} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left" sideOffset={10}>
+              סריקת ציוד (QR)
+            </TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={toggleLightDark}
+                aria-label={resolvedDark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-nav)] text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              >
+                {resolvedDark ? (
+                  <Sun className="h-4 w-4" strokeWidth={ICON_STROKE_WIDTH} />
+                ) : (
+                  <Moon className="h-4 w-4" strokeWidth={ICON_STROKE_WIDTH} />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left" sideOffset={10}>
+              {resolvedDark ? 'מצב בהיר' : 'מצב כהה'}
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </div>
     </aside>
   );

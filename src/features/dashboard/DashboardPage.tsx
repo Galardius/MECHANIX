@@ -1,4 +1,3 @@
-import {resolveDataProviderMode} from '@/services/providerFactory';
 import * as React from 'react';
 import {Link, useNavigate} from '@tanstack/react-router';
 import {
@@ -151,10 +150,10 @@ export function DashboardPage() {
                   onClick={action.onClick}
                   onPointerMove={handleSpotlightPointerMove}
                   style={{'--stagger-index': index} as React.CSSProperties}
-                  className="mech-card mech-spotlight-card mech-stagger-item group flex min-h-[56px] cursor-pointer items-center gap-2.5 px-3 py-2.5 text-start transition-all duration-[var(--duration-fast)] hover:border-input focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99] sm:min-h-[68px] sm:gap-3 sm:px-4 sm:py-3"
+                  className="mech-card mech-spotlight-card mech-stagger-item group flex min-h-[48px] cursor-pointer items-center gap-2 px-2.5 py-2 text-start transition-all duration-[var(--duration-fast)] hover:border-input focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99] sm:min-h-[68px] sm:gap-3 sm:px-4 sm:py-3"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-border bg-secondary/75 text-[var(--interactive-fg)] transition-colors duration-[var(--duration-fast)] group-hover:border-primary/40 group-hover:bg-accent group-hover:text-accent-foreground sm:h-10 sm:w-10">
-                    <Icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.75} aria-hidden="true" />
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-border bg-secondary/75 text-[var(--interactive-fg)] transition-colors duration-[var(--duration-fast)] group-hover:border-primary/40 group-hover:bg-accent group-hover:text-accent-foreground sm:h-10 sm:w-10">
+                    <Icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
                     <div className="text-[length:var(--fs-table)] font-semibold leading-tight text-foreground sm:text-[length:var(--fs-body)]">
@@ -182,7 +181,7 @@ export function DashboardPage() {
                   onPointerMove={handleSpotlightPointerMove}
                   style={{'--stagger-index': metric.stagger} as React.CSSProperties}
                   className={cn(
-                    'mech-card mech-spotlight-card mech-stagger-item flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-all duration-[var(--duration-fast)] hover:border-input active:scale-[0.99] sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
+                    'mech-card mech-spotlight-card mech-stagger-item flex min-h-[56px] min-w-0 cursor-pointer flex-col items-center justify-center px-1.5 py-2 text-center transition-all duration-[var(--duration-fast)] hover:border-input active:scale-[0.99] sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
                     isSelected && 'mech-card-luminous border-primary/70 bg-accent/25 ring-1 ring-primary/25',
                   )}
                 >
@@ -201,7 +200,7 @@ export function DashboardPage() {
               to="/equipment"
               onPointerMove={handleSpotlightPointerMove}
               style={{'--stagger-index': 7} as React.CSSProperties}
-              className="mech-card mech-spotlight-card mech-card-luminous mech-stagger-item flex min-h-[68px] min-w-0 flex-col items-center justify-center px-2 py-2.5 text-center transition-all duration-[var(--duration-fast)] hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
+              className="mech-card mech-spotlight-card mech-card-luminous mech-stagger-item flex min-h-[56px] min-w-0 flex-col items-center justify-center px-1.5 py-2 text-center transition-all duration-[var(--duration-fast)] hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
             >
               <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">ציוד</div>
               <div className="mt-0.5 flex items-baseline justify-center gap-2 sm:mt-1 sm:justify-start">
@@ -445,14 +444,6 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Subtle Demo Scope Note */}
-      {resolveDataProviderMode() === 'demo' && (
-        <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>סביבת הדגמה מקומית — השינויים נשמרים בדפדפן בלבד.</span>
-        </div>
-      )}
     </PageContainer>
   );
 }

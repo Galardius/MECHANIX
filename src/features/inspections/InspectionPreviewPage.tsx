@@ -212,7 +212,7 @@ export function InspectionPreviewPage() {
     defaultValues: {
       eqId: defaultEqId,
       inspectionDate: getTodayIso(),
-      technicianName: currentUser?.fullName ?? 'טכנאי הדגמה',
+      technicianName: currentUser?.fullName ?? 'טכנאי',
       items: (activeTemplate?.items ?? []).map((item) => ({
         index: item.index,
         value: '',
@@ -265,7 +265,7 @@ export function InspectionPreviewPage() {
     );
     const hasGeneralNotes = (values.generalNotes ?? '').trim().length > 0;
     const hasSignature = (values.signatureName ?? '').trim().length > 0;
-    const defaultTechName = currentUser?.fullName ?? 'טכנאי הדגמה';
+    const defaultTechName = currentUser?.fullName ?? 'טכנאי';
     const defaultDate = getTodayIso();
     const hasTechnicianChange =
       (values.technicianName ?? '').trim() !== defaultTechName.trim();
@@ -392,7 +392,7 @@ export function InspectionPreviewPage() {
       form.reset({
         eqId: nextEqId,
         inspectionDate: getTodayIso(),
-        technicianName: currentUser?.fullName ?? 'טכנאי הדגמה',
+        technicianName: currentUser?.fullName ?? 'טכנאי',
         items: (targetTemplate?.items ?? []).map((item) => ({
           index: item.index,
           value: '',
@@ -537,7 +537,7 @@ export function InspectionPreviewPage() {
         } else {
           lastSyncedUrlEqIdRef.current = draft.eqId;
         }
-        toast.success('טיוטת ההדגמה שוחזרה. החתימה נשארת לא חתומה עד לאישור מפורש.');
+        toast.success('הטיוטה שוחזרה. נדרשת חתימה מפורשת להשלמה.');
       }
     },
     [
@@ -651,7 +651,7 @@ export function InspectionPreviewPage() {
     setDraftSavedAt(saveResult.draft.savedAtIso);
     setLastSavedSnapshot(buildContentSnapshot(values, activeTemplate.templateId));
     refreshDrafts();
-    toast.success('טיוטת הדגמה נשמרה במאגר הטיוטות המבודד (ללא כתיבה לאחסון הייצור).');
+    toast.success('הטיוטה נשמרה.');
     return saveResult;
   }, [activeTemplate, activeUserId, form, refreshDrafts, buildContentSnapshot]);
 
@@ -704,7 +704,7 @@ export function InspectionPreviewPage() {
       draft.eqId,
     );
     if (!removed) {
-      toast.error('לא ניתן למחוק את טיוטת ההדגמה.');
+      toast.error('לא ניתן למחוק את הטיוטה.');
       return;
     }
     refreshDrafts();
@@ -713,7 +713,7 @@ export function InspectionPreviewPage() {
       setLastSavedSnapshot(null);
       setDraftSavedAt(null);
     }
-    toast.info('טיוטת ההדגמה הוסרה.');
+    toast.info('הטיוטה הוסרה.');
   };
 
   const handleCompleteSubmit = form.handleSubmit(async (values) => {
@@ -819,7 +819,7 @@ export function InspectionPreviewPage() {
       signedEntry: submitResult.data,
     });
 
-    toast.success('תצוגת השלמת ביקורת נחתמה והושלמה (מצב הדגמה בלבד).');
+    toast.success('הביקורת נחתמה והושלמה.');
   });
 
   // Invalidate prior signature whenever checklist items or general notes change
@@ -926,9 +926,9 @@ export function InspectionPreviewPage() {
               const active = tpl.templateId === activeTemplate?.templateId;
               const label =
                 tpl.templateId === 'demo-tpl-single'
-                  ? 'דגם ציוד יחיד (הדגמה)'
+                  ? 'דגם ציוד יחיד'
                   : tpl.templateId === 'demo-tpl-fleet'
-                    ? 'דגם סבב קבוצה (הדגמה)'
+                    ? 'דגם סבב קבוצה'
                     : tpl.title;
               return (
                 <Button
@@ -1103,7 +1103,7 @@ export function InspectionPreviewPage() {
         {/* Section 1: Equipment Identification & Metadata */}
         <FormSection
           title="זיהוי ציוד ופרטי ביקורת"
-          description="בחרו ציוד מהרשימה. תאריך הביקורת מחושב לפי שעון Asia/Jerusalem."
+          description="בחרו ציוד מהרשימה ומלאו את פרטי הביקורת."
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormField
@@ -1392,8 +1392,8 @@ export function InspectionPreviewPage() {
           </FormSection>
         ) : null}
 
-        {/* Section 3: Notes, Validation & Signature Preview */}
-        <FormSection title="הערות כלליות וחתימת תצוגה מקדימה">
+        {/* Section 3: Notes, Validation & Signature */}
+        <FormSection title="הערות כלליות וחתימה">
           <FormField
             label="הערות כלליות"
             htmlFor="inspection-notes"
@@ -1401,7 +1401,7 @@ export function InspectionPreviewPage() {
           >
             <Textarea
               id="inspection-notes"
-              placeholder="הערות משלימות להדגמת הטופס..."
+              placeholder="הערות משלימות לביקורת..."
               {...form.register('generalNotes')}
             />
           </FormField>
@@ -1418,7 +1418,7 @@ export function InspectionPreviewPage() {
                 </Alert>
               ) : (
                 <Alert variant="success" title={`תוצאה צפויה: ${INSPECTION_RESULT_LABELS.passed}`}>
-                  כל סעיפי החובה מולאו וניתן להציג חתימת הדגמה.
+                  כל סעיפי החובה מולאו וניתן לחתום.
                 </Alert>
               )
             ) : (
@@ -1437,7 +1437,7 @@ export function InspectionPreviewPage() {
               label="שם מלא לחתימת הדגמה"
               htmlFor="inspection-signature"
               required
-              hint="זהות המבצע אינה מהווה חתימה. יש להזין שם ולאשר חתימה מפורשת לתצוגה מקדימה בלבד."
+              hint="זהות המבצע אינה מהווה חתימה. יש להזין שם ולאשר חתימה מפורשת."
               error={form.formState.errors.signatureName?.message}
             >
               <Input
@@ -1455,7 +1455,7 @@ export function InspectionPreviewPage() {
               </div>
               <div className="mt-1 text-muted-foreground" data-testid="signature-preview-status">
                 {completedRecord
-                  ? `חתום (הדגמה): ${completedRecord.signatureName} · ${SIGNATURE_STATUS_LABELS.signed_and_filed}`
+                  ? `חתום: ${completedRecord.signatureName} · ${SIGNATURE_STATUS_LABELS.signed_and_filed}`
                   : watchedSignature.trim()
                     ? `טרם נחתם — ממתין ללחיצה על ״חתימה והשלמת תצוגה״ (${watchedSignature.trim()})`
                     : 'טרם נחתם — הזינו שם חותם ולחצו על ״חתימה והשלמת תצוגה״'}
@@ -1475,7 +1475,7 @@ export function InspectionPreviewPage() {
               )}
               <span>
                 {evaluation?.canComplete
-                  ? 'מוכן להשלמת תצוגה מקדימה'
+                  ? 'מוכן לחתימה והשלמה'
                   : 'יש להשלים את סעיפי החובה לפני חתימה'}
               </span>
             </span>

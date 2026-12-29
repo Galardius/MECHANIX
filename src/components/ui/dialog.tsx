@@ -46,6 +46,7 @@ export const DialogContent = React.forwardRef<
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      dir="rtl"
       className={cn(
         'mech-animate-dialog fixed left-1/2 top-1/2 z-[var(--z-modal)] grid w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[var(--radius-dialog)] border border-border bg-popover text-popover-foreground shadow-[var(--shadow-dialog)] focus:outline-none',
         dialogSizeClasses[size],
@@ -79,8 +80,12 @@ export function DialogHeader({className, ...props}: React.HTMLAttributes<HTMLDiv
   );
 }
 
-export function DialogBody({className, ...props}: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('max-h-[70dvh] overflow-y-auto px-5 py-4', className)} {...props} />;
+export function DialogBody({className, children, ...props}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn('mech-scroll-region max-h-[70dvh] overflow-y-auto px-5 py-4', className)} {...props}>
+      <div dir="rtl">{children}</div>
+    </div>
+  );
 }
 
 export function DialogFooter({className, ...props}: React.HTMLAttributes<HTMLDivElement>) {

@@ -236,7 +236,7 @@ export function DocumentsPage() {
       // Honest refusal — never display fake upload success and never store binary in localStorage
       setStorageNotice(
         result.error ??
-          'אחסון קבצים בינאריים אינו מחובר במצב הדגמה מקומי. שדה שם הקובץ מולא להפניה טכנית בלבד.',
+          'אחסון קבצים בינאריים אינו מחובר. שם הקובץ נשמר להפניה בלבד.',
       );
       setFormState((prev) => ({
         ...prev,
@@ -288,7 +288,7 @@ export function DocumentsPage() {
           setFormError(res.error ?? 'עדכון המסמך נכשל.');
           return;
         }
-        setStatusMessage(`מטא־דאטת המסמך ״${parsed.data.title}״ עודכנה.`);
+        setStatusMessage(`פרטי המסמך ״${parsed.data.title}״ עודכנו.`);
       } else {
         const res = await getMechanixDataService().createTechnicalDocument(currentUser, parsed.data);
         if (!res.ok) {
@@ -466,7 +466,7 @@ export function DocumentsPage() {
             <EmptyState
               icon={FileText}
               title="לא נמצאו מסמכים טכניים בסינון הנוכחי"
-              description="הוסיפו רשומת מטא־דאטה למדריך יצרן, סכמה חשמלית או נוהל תחזוקה ושייכו אותה לציוד."
+              description="הוסיפו מסמך יצרן, סכמה חשמלית או נוהל תחזוקה ושייכו לציוד."
               action={
                 canCreateOrEdit ? (
                   <Button type="button" size="sm" onClick={openCreateDialog}>
@@ -587,8 +587,7 @@ export function DocumentsPage() {
                       {doc.supplierName ? <div>ספק משויך: {doc.supplierName}</div> : null}
                       {doc.fileName ? (
                         <div>
-                          הפניית קובץ: <TechCode>{doc.fileName}</TechCode>{' '}
-                          <span>(ממתין לחיבור R2)</span>
+                          קובץ: <TechCode>{doc.fileName}</TechCode>
                         </div>
                       ) : null}
                     </div>
@@ -620,7 +619,7 @@ export function DocumentsPage() {
               {editingDoc ? 'עריכת פרטי מסמך טכני' : 'הוספת מסמך טכני חדש'}
             </DialogTitle>
             <DialogDescription>
-              שמירת מטא־דאטה, מהדורה והפניה טכנית. קבצים בינאריים אינם נשמרים באחסון הדפדפן המקומי.
+              שמירת פרטי מסמך, מהדורה וקישור חיצוני.
             </DialogDescription>
           </DialogHeader>
 
@@ -750,7 +749,7 @@ export function DocumentsPage() {
 
               <div className="space-y-1">
                 <label htmlFor="doc-filename" className="text-[length:var(--fs-badge)] font-medium">
-                  שם קובץ להפניה (תואם R2)
+                  שם קובץ להפניה
                 </label>
                 <Input
                   id="doc-filename"
@@ -780,11 +779,11 @@ export function DocumentsPage() {
             <div className="rounded-[var(--radius-nav)] border border-border bg-secondary/35 p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[length:var(--fs-badge)] font-medium text-foreground">
-                  צירוף קובץ בינארי (Cloudflare R2)
+                  צירוף קובץ
                 </span>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-nav)] border border-border bg-background px-2.5 py-1 text-[length:var(--fs-badge)] font-medium hover:bg-secondary">
                   <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>בדיקת זמינות העלאה</span>
+                  <span>בחירת קובץ</span>
                   <input
                     type="file"
                     className="sr-only"
@@ -801,7 +800,7 @@ export function DocumentsPage() {
                 </p>
               ) : (
                 <p className="text-[length:var(--fs-badge)] text-muted-foreground">
-                  קבצים בינאריים אינם נשמרים ב־localStorage. במצב זה נשמרת הפניית מטא־דאטה בלבד.
+                  נשמרת הפניה לשם הקובץ בלבד.
                 </p>
               )}
             </div>

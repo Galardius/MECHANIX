@@ -98,7 +98,7 @@ export function EquipmentFormDialog(props: EquipmentFormDialogProps) {
       title={mode === 'create' ? 'הוספת ציוד חדש' : `עריכת ציוד — ${initialEquipment?.eqId ?? ''}`}
       description={
         mode === 'create'
-          ? 'הוספת רשומת ציוד חדשה למאגר ההדגמה המבודד. ציוד חדש אינו מתוזמן אוטומטית.'
+          ? 'הוספת פריט ציוד חדש לקטלוג. ציוד חדש אינו מתוזמן אוטומטית.'
           : 'עדכון נתוני זיהוי, מיקום וסיווג. שינוי פרטים מסתנכרן אוטומטית עם לוח הטיפולים.'
       }
       footer={

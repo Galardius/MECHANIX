@@ -540,8 +540,7 @@ export function TasksPage() {
 
           {!canApproveClosure ? (
             <Alert variant="info" title="מדיניות אישור סגירת ליקויים">
-              אישור סגירה סופי של פעולה מתקנת שמור לתפקיד מנהל תחום או מנהל מערכת. ניתן להחליף
-              פרופיל הדגמה במסך ההגדרות כדי לבחון הרשאות אישור.
+              אישור סגירה סופי של פעולה מתקנת שמור לתפקיד מנהל תחום או מנהל מערכת.
             </Alert>
           ) : null}
 
@@ -805,7 +804,7 @@ export function TasksPage() {
             {rtsLog.length === 0 ? (
               <Card>
                 <CardContent className="p-4 text-[length:var(--fs-secondary)] text-muted-foreground">
-                  טרם בוצעו פעולות החזרה לשירות בסשן ההדגמה הנוכחי.
+                  טרם בוצעו פעולות החזרה לשירות.
                 </CardContent>
               </Card>
             ) : (

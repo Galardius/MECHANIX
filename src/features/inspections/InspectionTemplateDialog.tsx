@@ -47,7 +47,7 @@ function buildDefaultValues(editing: InspectionTemplate | null): InspectionTempl
     items: [
       {
         section: 'בדיקה חזותית כללית',
-        label: 'סעיף בדיקה כללי (דוגמה סינתטית)',
+        label: 'סעיף בדיקה כללי',
         isMandatory: true,
         isCritical: false,
       },
@@ -102,15 +102,9 @@ function InspectionTemplateDialogBody({
     <form id="inspection-template-form" onSubmit={handleSubmit} className="space-y-4">
       {editingTemplate ? (
         <Alert variant="info" title={`עריכת תבנית · מהדורה הבאה: ${nextVersion}`}>
-          שמירת שינויים תקדם את התבנית למהדורה {nextVersion}. כל דוחות הביקורת שנחתמו בעבר שומרים
-          צילום מצב בלתי ניתן לשינוי של המהדורה שבה בוצעו.
+          שמירה תקדם את התבנית למהדורה {nextVersion} מבלי לשנות דוחות שנחתמו בעבר.
         </Alert>
-      ) : (
-        <Alert variant="info" title="תבנית ביקורת סינתטית להדגמה">
-          הגדירו סעיפי בדיקה מותאמים, סעיפי חובה וסעיפים קריטיים. אין להזין נהלי בטיחות רפואיים
-          בדויים או הוראות יצרן שלא אושרו.
-        </Alert>
-      )}
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField
@@ -122,7 +116,7 @@ function InspectionTemplateDialogBody({
         >
           <Input
             id="tpl-title"
-            placeholder="לדוגמה: תבנית ביקורת תקופתית — מערכות מיזוג (דוגמה)"
+            placeholder="לדוגמה: ביקורת תקופתית — מערכות מיזוג"
             aria-invalid={Boolean(form.formState.errors.title)}
             {...form.register('title')}
           />

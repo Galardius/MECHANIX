@@ -6,7 +6,6 @@ import {
   ClipboardCheck,
   ExternalLink,
   History,
-  Info,
   Layers,
   Pencil,
   QrCode,
@@ -289,13 +288,6 @@ export function EquipmentDetailsDrawer({
               </div>
             ) : null}
           </div>
-
-          {equipment.isSyntheticDemo ? (
-            <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
-              <Info className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-              <span>רשומת הדגמה סינתטית במאגר המבודד.</span>
-            </div>
-          ) : null}
         </SheetBody>
 
         <SheetFooter className="flex-wrap justify-between gap-2">

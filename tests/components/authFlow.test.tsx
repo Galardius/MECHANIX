@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {render, screen, waitFor} from '@testing-library/react';
+import {render, screen, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {RouterProvider, createMemoryHistory, createRouter} from '@tanstack/react-router';
 import type {AuthenticatedPrincipal} from '@shared/schemas/api';
@@ -165,7 +165,8 @@ describe('Login screen and frontend authentication lifecycle', () => {
       authApiClient: api,
     });
 
-    expect(await screen.findByText('טכנאי סינתטי')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: 'פרופיל אישי'})).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText('טכנאי סינתטי')).toBeInTheDocument();
     expect(api.fetchCurrentPrincipal).toHaveBeenCalledTimes(1);
     expect(api.exchangeClerkSession).not.toHaveBeenCalled();
     // Demo profile switcher MUST be hidden in Clerk mode
@@ -250,7 +251,8 @@ describe('Login screen and frontend authentication lifecycle', () => {
       authApiClient: api,
     });
 
-    expect(await screen.findByText('טכנאי סינתטי')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: 'פרופיל אישי'})).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText('טכנאי סינתטי')).toBeInTheDocument();
     expect(queryClient.getQueryData(['user-scoped-secret'])).toEqual({note: 'must-be-cleared'});
 
     await user.click(screen.getByRole('button', {name: 'יציאה מהמערכת'}));
@@ -325,7 +327,8 @@ describe('Login screen and frontend authentication lifecycle', () => {
       authApiClient: api,
     });
 
-    expect(await screen.findByText('טכנאי סינתטי')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: 'פרופיל אישי'})).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText('טכנאי סינתטי')).toBeInTheDocument();
 
     // Simulate provider session expiration / revocation externally
     rerender(

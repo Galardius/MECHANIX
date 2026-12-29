@@ -56,6 +56,7 @@ export const SheetContent = React.forwardRef<
     <SheetOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      dir="rtl"
       className={cn(
         'fixed z-[var(--z-modal)] flex flex-col bg-popover text-popover-foreground shadow-[var(--shadow-dialog)] focus:outline-none',
         sheetSideClasses[side],
@@ -91,7 +92,12 @@ export function SheetHeader({className, ...props}: React.HTMLAttributes<HTMLDivE
 }
 
 export function SheetBody({className, ...props}: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex-1 overflow-y-auto px-5 py-4', className)} {...props} />;
+  return (
+    <div
+      className={cn('mech-scroll-region flex-1 overflow-y-auto px-5 py-4', className)}
+      {...props}
+    />
+  );
 }
 
 export function SheetFooter({className, ...props}: React.HTMLAttributes<HTMLDivElement>) {

@@ -191,10 +191,17 @@ export function GlobalSearch({
       : undefined;
 
   return (
-    <div ref={containerRef} className={cn('relative w-full lg:max-w-[var(--search-max-w)]', className)}>
+    <div
+      ref={containerRef}
+      dir="rtl"
+      className={cn(
+        'relative w-full transition-[max-width] duration-[var(--duration-default)] ease-[var(--ease-out)] lg:max-w-[16rem] lg:focus-within:max-w-[21rem]',
+        className,
+      )}
+    >
       <div className="relative flex items-center">
         <Search
-          className="pointer-events-none absolute start-3 h-[18px] w-[18px] text-muted-foreground"
+          className="pointer-events-none absolute start-3.5 h-3.5 w-3.5 text-muted-foreground/65 transition-colors"
           strokeWidth={1.75}
           aria-hidden="true"
         />
@@ -222,35 +229,31 @@ export function GlobalSearch({
             setIsFocused(false);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="חיפוש ציוד, תקלות, אנשי קשר ומסמכים…"
-          className="mech-field min-h-[44px] w-full ps-10 pe-12 text-[length:var(--fs-input)] placeholder:text-muted-foreground/85 lg:min-h-[40px] lg:pe-[4.5rem] [&::-webkit-search-cancel-button]:hidden"
+          placeholder="חיפוש..."
+          className="h-9 w-full rounded-full border border-border/85 bg-card/75 ps-9 pe-8 text-[13px] text-foreground shadow-[var(--shadow-xs)] backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)] placeholder:text-muted-foreground/60 hover:border-input hover:bg-card/90 focus:border-ring focus:bg-card focus:outline-none focus:shadow-[0_0_0_3px_var(--ring-alpha)] [&::-webkit-search-cancel-button]:hidden"
         />
-        <div className="absolute end-1.5 flex items-center gap-1 lg:end-2.5">
-          {query.length > 0 ? (
+        {query.length > 0 ? (
+          <div className="absolute end-1.5 flex items-center">
             <button
               type="button"
               onClick={handleClear}
               aria-label="ניקוי חיפוש"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-nav)] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer lg:h-7 lg:w-7"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
             >
-              <X className="h-4 w-4 lg:h-3.5 lg:w-3.5" strokeWidth={1.75} />
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} />
             </button>
-          ) : (
-            <kbd className="mech-code hidden lg:inline-flex items-center rounded-[var(--radius-tooltip)] border border-border/80 bg-secondary/75 px-1.5 py-0.5 text-[11px] leading-none font-medium text-muted-foreground">
-              Ctrl+K
-            </kbd>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
 
-      {/* Compact results panel anchored directly below the search input at matching width */}
+      {/* Compact results panel anchored cleanly below the pill */}
       {showPanel ? (
         <div
           id="global-search-results"
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- APG global search listbox with grouped rich items, icons, badges and BiDi codes.
           role="listbox"
           aria-label="תוצאות חיפוש"
-          className="mech-animate-panel absolute inset-x-0 top-[calc(100%+6px)] z-[var(--z-dropdown)] max-h-[26rem] overflow-y-auto rounded-[var(--radius-dropdown)] border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-popover)]"
+          className="mech-animate-panel mech-scroll-region absolute start-0 top-[calc(100%+8px)] z-[var(--z-dropdown)] max-h-[26rem] w-full overflow-y-auto rounded-[var(--radius-card)] border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-popover)] lg:min-w-[23rem]"
         >
           {(isFetching || debouncedQuery !== trimmed) && !data ? (
             <div className="px-3 py-5 text-center text-[length:var(--fs-secondary)] text-muted-foreground">

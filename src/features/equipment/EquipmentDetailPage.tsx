@@ -35,9 +35,9 @@ import {equipmentSearch} from '@shared/schemas/equipment';
 import type {SignedInspectionLogEntry} from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
+  useCatalogActor,
   useContactsPreview,
   useCorrectiveActions,
-  useDemoUsers,
   useEquipmentById,
   useInvalidateDemoOperationalData,
   useKnowledgeEntries,
@@ -48,6 +48,7 @@ import {
   useSignedInspections,
   useTechnicalDocuments,
 } from '@/hooks/useDemoData';
+import {parsePhoneNumbers, toTelHref} from '@/lib/phoneLinks';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
@@ -77,7 +78,7 @@ export function EquipmentDetailPage() {
   const searchParams = equipmentSearch.parse(useSearch({strict: false}));
   const navigate = useNavigate();
   const {activeUserId} = useTheme();
-  const {data: users} = useDemoUsers();
+  const {currentUser} = useCatalogActor(activeUserId);
   const {data: equipment, isLoading, isError, refetch} = useEquipmentById(id ?? '');
   const {data: allSchedules = []} = useMaintenanceSchedules({includeArchived: false});
   const {data: signedInspections = []} = useSignedInspections();
@@ -96,7 +97,6 @@ export function EquipmentDetailPage() {
   const [qrLabelOpen, setQrLabelOpen] = React.useState(false);
   const [reportEntry, setReportEntry] = React.useState<SignedInspectionLogEntry | null>(null);
 
-  const currentUser = users?.find((u) => u.userId === activeUserId) ?? users?.[0];
   const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
 
   if (isLoading) {
@@ -337,6 +337,36 @@ export function EquipmentDetailPage() {
                     .join(' · ')}
                 </dd>
               </div>
+              {equipment.serviceVendor ? (
+                <div>
+                  <dt className="text-[length:var(--fs-badge)] text-muted-foreground">ספק שירות</dt>
+                  <dd className="mt-0.5 font-medium">{equipment.serviceVendor}</dd>
+                </div>
+              ) : null}
+              {equipment.technicalSpec ? (
+                <div>
+                  <dt className="text-[length:var(--fs-badge)] text-muted-foreground">נפח / מפרט טכני</dt>
+                  <dd className="mt-0.5 font-medium">{equipment.technicalSpec}</dd>
+                </div>
+              ) : null}
+              {equipment.coverageStatus ? (
+                <div className="sm:col-span-2">
+                  <dt className="text-[length:var(--fs-badge)] text-muted-foreground">סטטוס כיסוי תחזוקתי</dt>
+                  <dd className="mt-0.5 font-medium">{equipment.coverageStatus}</dd>
+                </div>
+              ) : null}
+              {equipment.maintenancePolicy ? (
+                <div className="sm:col-span-2">
+                  <dt className="text-[length:var(--fs-badge)] text-muted-foreground">מדיניות תחזוקה</dt>
+                  <dd className="mt-0.5 font-medium">{equipment.maintenancePolicy}</dd>
+                </div>
+              ) : null}
+              {equipment.notes ? (
+                <div className="sm:col-span-2">
+                  <dt className="text-[length:var(--fs-badge)] text-muted-foreground">הערות והחרגות</dt>
+                  <dd className="mt-0.5 font-medium">{equipment.notes}</dd>
+                </div>
+              ) : null}
             </dl>
           </CardContent>
         </Card>
@@ -683,13 +713,31 @@ export function EquipmentDetailPage() {
                       {contact.departmentOrVendor} · {contact.roleTitle}
                     </div>
                   </div>
-                  <a
-                    href={`tel:${contact.phone.replace(/[^\d+*#-]/g, '')}`}
-                    className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--interactive-fg)] hover:underline"
-                  >
-                    <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <TechCode>{contact.phone}</TechCode>
-                  </a>
+                  {(() => {
+                    const phones = parsePhoneNumbers(contact.phone);
+                    if (phones.length === 0) {
+                      return (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
+                          <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          <span>לא צוין טלפון</span>
+                        </span>
+                      );
+                    }
+                    return (
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        {phones.map((num) => (
+                          <a
+                            key={num}
+                            href={toTelHref(num)}
+                            className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--interactive-fg)] hover:underline"
+                          >
+                            <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <TechCode>{num}</TechCode>
+                          </a>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               ))
             )}

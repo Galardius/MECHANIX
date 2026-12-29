@@ -9,7 +9,7 @@
     "preview": "vite preview --port=4173 --host=127.0.0.1",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src shared server tests scripts/audit-equipment.ts scripts/check-local-recovery.mjs scripts/map-local-identity.mjs vite.config.ts vitest.config.ts playwright.config.ts drizzle.config.ts",
+    "lint": "oxlint src shared server tests scripts/audit-equipment.ts scripts/check-local-recovery.mjs scripts/map-local-identity.mjs scripts/import-2027-portal.ts vite.config.ts vitest.config.ts playwright.config.ts drizzle.config.ts",
     "lint:css": "stylelint \"src/styles/**/*.css\"",
     "db:generate": "drizzle-kit generate",
     "db:map-identity": "node scripts/map-local-identity.mjs",

@@ -29,6 +29,13 @@
       "when": 1798491397591,
       "tag": "0003_peaceful_rocket_racer",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798519102947,
+      "tag": "0004_rich_goblin_queen",
+      "breakpoints": true
     }
   ]
 }

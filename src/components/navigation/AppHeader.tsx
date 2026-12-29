@@ -107,7 +107,8 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
   const {activeUserId, resolvedDark, toggleLightDark} = useTheme();
   const auth = useAppAuth();
   const pathname = useRouterState({select: (s) => s.location.pathname});
-  const {data: users} = useDemoUsers();
+  const isAuthenticatedClerk = auth.mode === 'clerk' && auth.principal !== null;
+  const {data: users} = useDemoUsers(!isAuthenticatedClerk && auth.mode === 'demo');
   const {data: alerts} = useOperationalAlerts();
 
   const [appearanceOpen, setAppearanceOpen] = React.useState(false);
@@ -125,7 +126,6 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const isAuthenticatedClerk = auth.mode === 'clerk' && auth.principal !== null;
   const activeUser = React.useMemo(
     () => (isAuthenticatedClerk ? undefined : users?.find((u) => u.userId === activeUserId) ?? users?.[0]),
     [isAuthenticatedClerk, users, activeUserId],

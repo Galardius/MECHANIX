@@ -161,6 +161,27 @@ export function EquipmentDetailsDrawer({
               <div className="col-span-2">
                 <DetailField label="מיקום" value={locationString} />
               </div>
+              {equipment.serviceVendor ? (
+                <DetailField label="ספק שירות" value={equipment.serviceVendor} />
+              ) : null}
+              {equipment.technicalSpec ? (
+                <DetailField label="נפח / מפרט טכני" value={equipment.technicalSpec} />
+              ) : null}
+              {equipment.coverageStatus ? (
+                <div className="col-span-2">
+                  <DetailField label="כיסוי תחזוקתי" value={equipment.coverageStatus} />
+                </div>
+              ) : null}
+              {equipment.maintenancePolicy ? (
+                <div className="col-span-2">
+                  <DetailField label="מדיניות תחזוקה" value={equipment.maintenancePolicy} />
+                </div>
+              ) : null}
+              {equipment.notes ? (
+                <div className="col-span-2">
+                  <DetailField label="הערות והחרגות" value={equipment.notes} />
+                </div>
+              ) : null}
             </dl>
           </div>
 

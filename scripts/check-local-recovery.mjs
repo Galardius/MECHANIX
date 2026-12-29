@@ -187,6 +187,61 @@ try {
             restored.exec("DELETE FROM maintenance_schedules WHERE sched_id = 'sch-1'");
             restored.exec("DELETE FROM equipment WHERE eq_id IN ('eq-null-1','eq-null-2','eq-uniq-1')");
           }
+          if (index >= 4) {
+            const t = '2026-01-01T00:00:00.000Z';
+            // equipment_metadata FK + CASCADE
+            restored.exec(
+              `INSERT INTO equipment (eq_id,unit_id,category_id,location_id,name,family,quantity,record_kind,created_at,updated_at)
+               VALUES ('eq-meta-1','a','ca','la','MetaEq','test',1,'individual','${t}','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO equipment_metadata (eq_id,unit_id,service_vendor,coverage_status,updated_at)
+               VALUES ('eq-meta-1','a','Tuttnauer','מכוסה מלא','${t}')`,
+            );
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO equipment_metadata (eq_id,unit_id,updated_at) VALUES ('missing-eq','a','${t}')`,
+                ),
+              /FOREIGN KEY/,
+            );
+            restored.exec("DELETE FROM equipment WHERE eq_id = 'eq-meta-1'");
+            assert.equal(restored.prepare("SELECT COUNT(*) AS c FROM equipment_metadata WHERE eq_id = 'eq-meta-1'").get().c, 0);
+
+            // contacts + vendor_certificates FK & SET NULL on contact delete
+            restored.exec(
+              `INSERT INTO contacts (contact_id,unit_id,name,role_title,department_or_vendor,kind,phone,is_archived,created_at,updated_at)
+               VALUES ('cnt-1','a','Vendor','Service','Domain','vendor','',0,'${t}','${t}')`,
+            );
+            restored.exec(
+              `INSERT INTO vendor_certificates (cert_id,unit_id,vendor_name,contact_id,certificate_type,certificate_number,issued_iso,expires_iso,verification_status,is_archived,created_at,updated_at)
+               VALUES ('cert-1','a','Vendor','cnt-1','Annual','VND-1','2026-01-01','2027-01-01','pending_verification',0,'${t}','${t}')`,
+            );
+            restored.exec("DELETE FROM contacts WHERE contact_id = 'cnt-1'");
+            assert.equal(restored.prepare("SELECT contact_id FROM vendor_certificates WHERE cert_id = 'cert-1'").get().contact_id, null);
+            restored.exec("DELETE FROM vendor_certificates WHERE cert_id = 'cert-1'");
+
+            // knowledge_entries unit+code uniqueness
+            restored.exec(
+              `INSERT INTO knowledge_entries (doc_id,unit_id,code,kind,title,summary,is_archived,created_at,updated_at)
+               VALUES ('kb-1','a','FLT-01','fault','Title','Summary',0,'${t}','${t}')`,
+            );
+            assert.throws(
+              () =>
+                restored.exec(
+                  `INSERT INTO knowledge_entries (doc_id,unit_id,code,kind,title,summary,is_archived,created_at,updated_at)
+                   VALUES ('kb-2','a','FLT-01','fault','Dup','Summary',0,'${t}','${t}')`,
+                ),
+              /UNIQUE/,
+            );
+            restored.exec("DELETE FROM knowledge_entries WHERE doc_id = 'kb-1'");
+
+            // unit_certificate_settings default FK
+            restored.exec(
+              `INSERT INTO unit_certificate_settings (unit_id,alert_window_days,updated_at) VALUES ('a',45,'${t}')`,
+            );
+            restored.exec("DELETE FROM unit_certificate_settings WHERE unit_id = 'a'");
+          }
           if (index + 1 < files.length) {
             migrate(restored, files[index + 1]);
             upgraded = snapshot(restored);

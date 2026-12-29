@@ -38,12 +38,13 @@ import type {
 } from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
+  useCatalogActor,
   useContactsPreview,
-  useDemoUsers,
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useVendorCertificates,
 } from '@/hooks/useDemoData';
+import {parsePhoneNumbers, toTelHref} from '@/lib/phoneLinks';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
@@ -74,15 +75,10 @@ const CERT_BADGE_VARIANT: Record<
   expired: 'error',
 };
 
-function sanitizeTelHref(phone: string): string {
-  const cleaned = phone.replace(/[^\d+*#-]/g, '');
-  return `tel:${cleaned}`;
-}
-
 export function ContactsPage() {
   const search = useSearch({strict: false}) as {tab?: string; contactId?: string};
   const {activeUserId} = useTheme();
-  const {data: users = []} = useDemoUsers();
+  const {currentUser} = useCatalogActor(activeUserId);
   const {data: equipmentList = []} = useEquipmentList();
   const [showArchived, setShowArchived] = React.useState(false);
 
@@ -100,7 +96,6 @@ export function ContactsPage() {
   } = useVendorCertificates({includeArchived: showArchived});
   const invalidateDemoData = useInvalidateDemoOperationalData();
 
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
   const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
   const canAddCert = currentUser
     ? hasPermission(currentUser.role, 'report_corrective_action')
@@ -489,14 +484,32 @@ export function ContactsPage() {
 
           <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5 text-[length:var(--fs-table)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <a
-                href={sanitizeTelHref(contact.phone)}
-                className="inline-flex items-center gap-1.5 font-medium text-[var(--interactive-fg)] hover:underline"
-                aria-label={`חיוג אל ${contact.name} במספר ${contact.phone}`}
-              >
-                <Phone className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <TechCode>{contact.phone}</TechCode>
-              </a>
+              {(() => {
+                const phones = parsePhoneNumbers(contact.phone);
+                if (phones.length === 0) {
+                  return (
+                    <span className="inline-flex items-center gap-1.5 text-[length:var(--fs-badge)] text-muted-foreground">
+                      <Phone className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                      <span>לא צוין טלפון</span>
+                    </span>
+                  );
+                }
+                return (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {phones.map((num) => (
+                      <a
+                        key={num}
+                        href={toTelHref(num)}
+                        className="inline-flex items-center gap-1.5 font-medium text-[var(--interactive-fg)] hover:underline"
+                        aria-label={`חיוג אל ${contact.name} במספר ${num}`}
+                      >
+                        <Phone className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        <TechCode>{num}</TechCode>
+                      </a>
+                    ))}
+                  </div>
+                );
+              })()}
               {isAdmin ? (
                 <div className="flex items-center gap-1">
                   <Button

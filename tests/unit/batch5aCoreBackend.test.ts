@@ -679,11 +679,12 @@ describe('Batch 5A — Core Pilot Backend, D1 Migration 0003 & ApiMechanixServic
     const templates = await service.getDemoInspectionTemplates();
     expect(templates[0].templateId).toBe('tpl-a1');
 
-    // Batch 5B endpoints still explicitly return 501 NOT_IMPLEMENTED
-    await expect(service.getKnowledgeEntries()).rejects.toSatisfy(
+    // Batch 5B endpoints are now wired; Batch 5C endpoints explicitly return 501 NOT_IMPLEMENTED
+    expect(await service.getKnowledgeEntries()).toEqual([]);
+    await expect(service.getTechnicalDocuments()).rejects.toSatisfy(
       (err: unknown) => err instanceof ApiClientError && err.status === 501,
     );
-    await expect(service.getTechnicalDocuments()).rejects.toSatisfy(
+    await expect(service.getNotificationPreferences()).rejects.toSatisfy(
       (err: unknown) => err instanceof ApiClientError && err.status === 501,
     );
   });

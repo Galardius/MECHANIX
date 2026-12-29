@@ -37,8 +37,8 @@ import type {
 } from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
+  useCatalogActor,
   useCorrectiveActions,
-  useDemoUsers,
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useReturnToServiceLog,
@@ -109,7 +109,7 @@ const TIME_RANGE_OPTIONS: readonly {readonly value: 'all' | TaskTimeRange; reado
 export function TasksPage() {
   const search = useSearch({strict: false}) as {eqId?: string; tab?: string};
   const {activeUserId} = useTheme();
-  const {data: users = []} = useDemoUsers();
+  const {currentUser} = useCatalogActor(activeUserId);
   const {
     data: actions = [],
     isLoading: actionsLoading,
@@ -120,7 +120,6 @@ export function TasksPage() {
   const {data: rtsLog = []} = useReturnToServiceLog();
   const invalidateDemoData = useInvalidateDemoOperationalData();
 
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
   const todayIso = getTodayIso();
 
   const [activeTab, setActiveTab] = React.useState<'corrective' | 'rts'>(() =>

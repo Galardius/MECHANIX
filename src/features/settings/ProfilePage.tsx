@@ -16,8 +16,8 @@ import {cn} from '@/lib/utils';
 export function ProfilePage() {
   const {activeUserId, setActiveUserId} = useTheme();
   const auth = useAppAuth();
-  const {data: users = []} = useDemoUsers();
   const isAuthenticatedClerk = auth.mode === 'clerk' && auth.principal !== null;
+  const {data: users = []} = useDemoUsers(!isAuthenticatedClerk && auth.mode === 'demo');
   const activeUser = isAuthenticatedClerk
     ? null
     : users.find((u) => u.userId === activeUserId) ?? users[0];

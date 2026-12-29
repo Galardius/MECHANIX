@@ -42,7 +42,7 @@ import {hasPermission} from '@shared/domain/permissions';
 import type {MaintenanceFrequency, MaintenanceScheduleRecord} from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
-  useDemoUsers,
+  useCatalogActor,
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useMaintenanceSchedules,
@@ -100,7 +100,7 @@ export function MaintenancePage() {
   const navigate = useNavigate();
   const routeSearch = useSearch({strict: false}) as {schedId?: string; eqId?: string; view?: string};
   const {activeUserId} = useTheme();
-  const {data: users = []} = useDemoUsers();
+  const {currentUser} = useCatalogActor(activeUserId);
   const invalidateDemoData = useInvalidateDemoOperationalData();
 
   const [showArchived, setShowArchived] = React.useState(false);
@@ -113,7 +113,6 @@ export function MaintenancePage() {
   const {data: allSchedulesWithArchived = []} = useMaintenanceSchedules({includeArchived: true});
   const {data: equipmentList = []} = useEquipmentList();
 
-  const currentUser = users.find((u) => u.userId === activeUserId) ?? users[0];
   const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
 
   const todayIso = getTodayIso();

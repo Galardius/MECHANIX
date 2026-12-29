@@ -18,12 +18,12 @@ interface FlatSearchOption {
 export function GlobalSearch({
   className,
   onActiveStateChange,
-  autoFocus = false,
+  focusInput = false,
   onRequestClose,
 }: {
   readonly className?: string;
   readonly onActiveStateChange?: (active: boolean) => void;
-  readonly autoFocus?: boolean;
+  readonly focusInput?: boolean;
   readonly onRequestClose?: () => void;
 }) {
   const navigate = useNavigate();
@@ -39,10 +39,7 @@ export function GlobalSearch({
   const trimmed = query.trim();
 
   React.useEffect(() => {
-    if (trimmed.length === 0) {
-      setDebouncedQuery('');
-      return;
-    }
+    if (trimmed.length === 0) return;
     const timer = window.setTimeout(() => {
       setDebouncedQuery(trimmed);
     }, 220);
@@ -50,12 +47,13 @@ export function GlobalSearch({
   }, [trimmed]);
 
   React.useEffect(() => {
-    if (autoFocus) {
+    if (focusInput) {
       inputRef.current?.focus();
     }
-  }, [autoFocus]);
+  }, [focusInput]);
 
-  const {data, isFetching} = useGlobalSearch(debouncedQuery);
+  const effectiveQuery = trimmed.length === 0 ? '' : debouncedQuery;
+  const {data, isFetching} = useGlobalSearch(effectiveQuery);
 
   // Ctrl+K / Cmd+K shortcut
   React.useEffect(() => {

@@ -2,6 +2,7 @@ import * as React from 'react';
 import {AlertCircle, Loader2, LogOut, RefreshCw, ShieldAlert} from 'lucide-react';
 import {APP_BRAND_NAME} from '@shared/constants/labels';
 import {Card, CardContent, CardHeader} from '@/components/ui/card';
+import {SpotlightCard} from '@/components/motion/SpotlightCard';
 import {Button} from '@/components/ui/button';
 import {ICON_STROKE_WIDTH} from '@/components/navigation/navIcons';
 
@@ -12,12 +13,11 @@ export interface AuthCenteredLayoutProps {
 
 /**
  * Refined RTL centered shell shared by the login screen and every auth lifecycle state.
- * Features a subtle semantic radial blue illumination behind a single elevated card.
- * Zero nested cards, zero decorative illustrations, and zero application version numbers.
+ * Features a subtle semantic radial illumination and architectural dot grid behind a single card.
  */
 export function AuthCenteredLayout({children, footerNote}: AuthCenteredLayoutProps) {
   return (
-    <main className="mech-auth-surface flex min-h-dvh flex-col items-center justify-center px-4 py-8 sm:py-10">
+    <main className="mech-auth-surface mech-canvas-grid flex min-h-dvh flex-col items-center justify-center px-4 py-8 sm:py-10">
       <div className="mech-animate-auth-enter w-full max-w-[412px] space-y-4">
         {children}
         {footerNote ? (
@@ -40,7 +40,7 @@ export function AuthCardShell({
   readonly stepKey?: string;
 }) {
   return (
-    <Card className="mech-auth-card">
+    <SpotlightCard luminous className="mech-auth-card">
       <div key={stepKey} className={stepKey ? 'mech-animate-panel' : undefined}>
         <CardHeader className="items-center space-y-2.5 px-6 pt-7 pb-6 text-center sm:px-7 sm:pt-8">
           <div className="mech-auth-wordmark text-foreground">{APP_BRAND_NAME}</div>
@@ -48,7 +48,7 @@ export function AuthCardShell({
         </CardHeader>
         <CardContent className="px-6 pt-0 pb-7 sm:px-7 sm:pb-8">{children}</CardContent>
       </div>
-    </Card>
+    </SpotlightCard>
   );
 }
 

@@ -1246,13 +1246,15 @@ export function InspectionPreviewPage() {
                   </TechCode>
                 </div>
               </div>
-              <div
-                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
-                role="progressbar"
+              <progress
+                className="sr-only"
                 aria-label="התקדמות מילוי סעיפי הביקורת"
-                aria-valuenow={checklistProgress.answered}
-                aria-valuemin={0}
-                aria-valuemax={checklistProgress.total}
+                value={checklistProgress.answered}
+                max={Math.max(checklistProgress.total, 1)}
+              />
+              <div
+                aria-hidden="true"
+                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
               >
                 <div
                   className={cn(

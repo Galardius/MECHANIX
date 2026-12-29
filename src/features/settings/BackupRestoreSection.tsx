@@ -240,7 +240,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
           <div>
             <CardTitle>גיבוי ושחזור מקומי של נתוני הדגמה (Admin בלבד)</CardTitle>
             <CardDescription>
-              ייצוא JSON מאומת עם בדיקת שלמות, תצוגת השוואת רשומות, גיבוי בטיחות אוטומטי לפני החלפה ותאימות לאחור ל־Batch 1 ו־Batch 2.
+              ייצוא ושחזור מאומתים של נתוני ההדגמה עם גיבוי אוטומטי לפני החלפה.
             </CardDescription>
           </div>
           <Badge variant="info">גיבוי הדגמה מקומי בלבד</Badge>
@@ -252,7 +252,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
         <div className="rounded-[var(--radius-nav)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] p-3 text-[length:var(--fs-badge)] text-[var(--status-info-fg)] space-y-1">
           <div className="font-semibold">הבחנה בין גיבוי הדגמה מקומי לגיבוי ייצור:</div>
           <p>
-            פעולות אלה מגבות ומשחזרות את אחסון ההדגמה המקומי בדפדפן בלבד ואינן מחליפות גיבויי מסד נתונים בשרת הייצור (Cloudflare D1 / R2). הקובץ אינו כולל סיסמאות, מפתחות API, אסימוני אימות או סודות.
+            גיבוי ושחזור אלה פועלים על סביבת ההדגמה המקומית בדפדפן בלבד ואינם כוללים סיסמאות או מפתחות גישה.
           </p>
         </div>
 

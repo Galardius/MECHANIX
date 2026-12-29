@@ -150,7 +150,7 @@ export function SettingsPage() {
     },
     {
       title: 'מאגר מסמכים טכניים',
-      description: 'מטא־דאטה, מהדורות ושיוך מסמכים לציוד ולספקים (מוכן ל־R2).',
+      description: 'מהדורות ושיוך מסמכים טכניים לציוד ולספקים.',
       countLabel: `${documents.length} מסמכים פעילים`,
       to: '/documents',
       search: undefined,
@@ -163,7 +163,7 @@ export function SettingsPage() {
     <PageContainer maxWidth="dashboard">
       <PageHeader
         title="הגדרות וניהול מערכת"
-        description="ריכוז העדפות תצוגה, התראות, גישה למסכי ניהול הנתונים, ייבוא מבוקר וגיבוי מקומי בהתאם להרשאות התפקיד."
+        description="ניהול העדפות מערכת, התראות, נתוני בסיס וגיבויים."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <PWAInstallButton variant="secondary" size="sm" />
@@ -338,7 +338,7 @@ export function SettingsPage() {
         <CardHeader className="border-b border-border pb-3">
           <CardTitle>ניהול נתוני בסיס ומודולים תפעוליים</CardTitle>
           <CardDescription>
-            גישה מרוכזת למסכי הניהול הקיימים ללא כפילות ממשקים, בהתאם למדיניות ההרשאות (RBAC).
+            גישה ישירה למסכי ניהול הנתונים בהתאם להרשאות התפקיד.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 pt-4 md:grid-cols-2 lg:grid-cols-3">
@@ -400,7 +400,7 @@ export function SettingsPage() {
             </div>
           </CardHeader>
           <CardContent className="text-[length:var(--fs-secondary)] text-muted-foreground">
-            אימות משתמשים בייצור מנוהל בשכבת Clerk של המאגר הרשמי; במסך זה אין ניהול סיסמאות מתחרה.
+            ניהול זהויות ואימות משתמשים מנוהל במערכת הארגונית.
           </CardContent>
         </Card>
       )}

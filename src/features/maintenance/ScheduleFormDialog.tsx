@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {Controller, useForm} from 'react-hook-form';
+import {Controller, useForm, useWatch} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {toast} from 'sonner';
 import {FREQUENCY_LABELS, SCHEDULING_POLICY_LABELS} from '@shared/constants/labels';
@@ -85,7 +85,7 @@ export function ScheduleFormDialog(props: ScheduleFormDialogProps) {
       onOpenChange={onOpenChange}
       size="lg"
       title={mode === 'create' ? 'הוספת תזמון תחזוקה מונעת' : `עריכת תזמון — ${initialSchedule?.schedId ?? ''}`}
-      description="תזמון מונע מופרד לחלוטין מביצוע ביקורת ומהמצב התפעולי. ניתן להגדיר ריבוי תזמונים לאותו ציוד."
+      description="הגדרת תזמון תחזוקה מונעת קבוע או צף עבור ציוד נבחר."
       footer={
         <>
           <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
@@ -156,6 +156,8 @@ function ScheduleFormBody({
     resolver: zodResolver(maintenanceScheduleFormSchema),
     defaultValues: buildDefaults(initialSchedule, defaultEqId, defaultDateIso),
   });
+  const watchedDue = useWatch({control: form.control, name: 'nextDueIso'});
+  const dueBlockReason = watchedDue ? getSchedulingBlockReason(watchedDue) : null;
 
   const handleSubmit = form.handleSubmit(async (values) => {
     setSubmitError(null);
@@ -313,16 +315,11 @@ function ScheduleFormBody({
           </FormField>
         </div>
 
-        {(() => {
-          const watchedDue = form.watch('nextDueIso');
-          const blockReason = watchedDue ? getSchedulingBlockReason(watchedDue) : null;
-          if (!blockReason) return null;
-          return (
-            <Alert variant="warning" title={`שים לב: התאריך חל ב${blockReason}`}>
-              מומלץ לבחור יום עבודה רגיל (א׳–ה׳) כדי למנוע התנגשות עם חג, צום או סוף שבוע.
-            </Alert>
-          );
-        })()}
+        {dueBlockReason ? (
+          <Alert variant="warning" title={`שים לב: התאריך חל ב${dueBlockReason}`}>
+            מומלץ לבחור יום עבודה רגיל (א׳–ה׳) כדי למנוע התנגשות עם חג, צום או סוף שבוע.
+          </Alert>
+        ) : null}
 
         <div className="flex items-center justify-between gap-3 rounded-[var(--radius-dropdown)] border border-border bg-secondary/30 px-3.5 py-2.5">
           <div className="space-y-0.5">

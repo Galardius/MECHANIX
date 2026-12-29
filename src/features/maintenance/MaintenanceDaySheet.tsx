@@ -182,15 +182,17 @@ export function MaintenanceDaySheet({
   onRequestCreate,
 }: MaintenanceDaySheetProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)', true);
-  const [blockedWarning, setBlockedWarning] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    setBlockedWarning(null);
-  }, [dateIso]);
+  const [blockedWarningState, setBlockedWarningState] = React.useState<{
+    readonly dateIso: string;
+    readonly message: string;
+  } | null>(null);
 
   if (!dateIso) {
     return null;
   }
+
+  const blockedWarning =
+    blockedWarningState?.dateIso === dateIso ? blockedWarningState.message : null;
 
   const holiday = getIsraeliCalendarDay(dateIso);
   const blockReason = getSchedulingBlockReason(dateIso);
@@ -207,7 +209,7 @@ export function MaintenanceDaySheet({
 
   const handleScheduleClick = () => {
     if (blockReason) {
-      setBlockedWarning(blockReason);
+      setBlockedWarningState({dateIso, message: blockReason});
       return;
     }
     onClose();

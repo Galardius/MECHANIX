@@ -133,27 +133,149 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-default) var(--ease-out);
+}
+
+/* Luminous 1px top specular rim for hero / key metric cards */
+.mech-card-luminous {
+  position: relative;
+  overflow: hidden;
+}
+
+.mech-card-luminous::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 10%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--luminous-rim) 50%,
+    transparent 100%
+  );
+  opacity: 0.85;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+/* React Bits–style GPU Spotlight overlay (pointer: fine devices only, 0 React re-renders) */
+.mech-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.mech-spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--spotlight-x, 50%) var(--spotlight-y, 50%),
+    var(--spotlight-color),
+    transparent 70%
+  );
+  transition: opacity var(--duration-default) var(--ease-out);
+  z-index: 0;
+}
+
+.mech-spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mech-spotlight-card:hover {
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .mech-spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Subtle architectural precision dot-grid + ambient top glow */
+.mech-canvas-grid {
+  position: relative;
+}
+
+.mech-canvas-grid::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 220px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 60% 85% at 50% 0%, var(--hero-ambient) 0%, transparent 72%),
+    radial-gradient(circle, var(--grid-dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, transparent 100%);
+  z-index: 0;
+}
+
+.mech-canvas-grid > * {
+  position: relative;
+  z-index: 1;
 }
 
 .mech-btn-primary {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(180deg, var(--primary-top) 0%, var(--primary-bottom) 100%);
   border: 1px solid var(--primary-border);
   color: var(--primary-foreground);
   box-shadow: var(--shadow-button-primary);
   transition:
     background var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-standard);
+}
+
+.mech-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 28%,
+    oklch(1 0 0 / 20%) 50%,
+    transparent 72%
+  );
+  transform: translateX(-115%);
+  transition: transform 380ms var(--ease-out);
 }
 
 .mech-btn-primary:hover:not(:disabled) {
   background: linear-gradient(180deg, var(--primary-hover-top) 0%, var(--primary-hover-bottom) 100%);
+  box-shadow: var(--shadow-button-primary-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mech-btn-primary:hover:not(:disabled)::after {
+    transform: translateX(115%);
+  }
 }
 
 .mech-btn-primary:active:not(:disabled) {
   box-shadow: var(--shadow-button-primary-active);
-  transform: translateY(0.5px);
+  transform: translateY(0.5px) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mech-btn-primary::after {
+    display: none;
+  }
+}
+
+:root[data-reduced-motion='true'] .mech-btn-primary::after {
+  display: none;
 }
 
 .mech-btn-secondary {
@@ -165,7 +287,7 @@
     background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .mech-btn-secondary:hover:not(:disabled) {
@@ -175,7 +297,7 @@
 
 .mech-btn-secondary:active:not(:disabled) {
   box-shadow: var(--shadow-button-secondary-active);
-  transform: translateY(0.5px);
+  transform: translateY(0.5px) scale(0.985);
 }
 
 .mech-btn-destructive {
@@ -186,16 +308,16 @@
   transition:
     filter var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .mech-btn-destructive:hover:not(:disabled) {
-  filter: brightness(1.05);
+  filter: brightness(1.06);
 }
 
 .mech-btn-destructive:active:not(:disabled) {
   box-shadow: var(--shadow-button-primary-active);
-  transform: translateY(0.5px);
+  transform: translateY(0.5px) scale(0.985);
 }
 
 /* Recessed input field treatment */
@@ -229,10 +351,31 @@
   border-color: var(--status-error);
 }
 
-/* Elevated active tab */
-.mech-tab-trigger[data-state='active'] {
+/* Sliding active tab thumb indicator (GPU transform) */
+.mech-tabs-indicator {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+  border-radius: var(--radius-nav);
   background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-tab-active);
+  transition:
+    transform var(--duration-default) var(--ease-out),
+    width var(--duration-default) var(--ease-out),
+    height var(--duration-default) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-standard);
+  z-index: 0;
+}
+
+/* Elevated active tab (fallback when sliding indicator is not active, e.g. SSR/jsdom) */
+.mech-tab-trigger[data-state='active'] {
   color: var(--foreground);
+}
+
+.mech-tabs-list:not([data-indicator-ready='true']) .mech-tab-trigger[data-state='active'] {
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
   border-color: var(--border);
   box-shadow: var(--shadow-tab-active);
 }

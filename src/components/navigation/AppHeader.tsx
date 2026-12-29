@@ -120,14 +120,10 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
 
   const [mobileNotificationsOpen, setMobileNotificationsOpen] = React.useState(false);
   const [mobileProfileOpen, setMobileProfileOpen] = React.useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = React.useState(false);
+  const [mobileSearchPath, setMobileSearchPath] = React.useState<string | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
   const isDemoMode = resolveDataProviderMode() === 'demo';
-
-  // Collapse mobile search drawer automatically when navigating to another route
-  React.useEffect(() => {
-    setMobileSearchOpen(false);
-  }, [pathname]);
+  const mobileSearchOpen = mobileSearchPath === pathname;
 
   // Keep mobile header height stable in flow to avoid scroll-driven layout oscillation
   React.useEffect(() => {
@@ -282,15 +278,15 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
           )}
         >
           <GlobalSearch
-            autoFocus={mobileSearchOpen}
-            onRequestClose={() => setMobileSearchOpen(false)}
+            focusInput={mobileSearchOpen}
+            onRequestClose={() => setMobileSearchPath(null)}
           />
           {mobileSearchOpen ? (
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => setMobileSearchOpen(false)}
+              onClick={() => setMobileSearchPath(null)}
               aria-label="סגירת חיפוש"
               className="inline-flex h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground lg:hidden"
             >
@@ -311,7 +307,7 @@ export function AppHeader({onOpenQrScanner}: AppHeaderProps) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={() => setMobileSearchOpen(true)}
+            onClick={() => setMobileSearchPath(pathname)}
             aria-label="פתיחת חיפוש גלובלי"
             aria-expanded={mobileSearchOpen}
             className="inline-flex h-11 w-11 text-muted-foreground hover:text-foreground lg:hidden"

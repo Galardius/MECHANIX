@@ -90,6 +90,28 @@
   }
 }
 
+@keyframes mech-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mech-stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .mech-animate-fade {
   animation: mech-fade-in var(--duration-fast) var(--ease-out);
 }
@@ -100,6 +122,15 @@
 
 .mech-animate-auth-enter {
   animation: mech-auth-enter var(--duration-default) var(--ease-out);
+}
+
+.mech-animate-page {
+  animation: mech-page-enter var(--duration-default) var(--ease-out) both;
+}
+
+.mech-stagger-item {
+  animation: mech-stagger-in var(--duration-default) var(--ease-out) both;
+  animation-delay: calc(var(--stagger-index, 0) * 42ms);
 }
 
 .mech-animate-dialog {
@@ -132,6 +163,8 @@
   .mech-animate-fade,
   .mech-animate-panel,
   .mech-animate-auth-enter,
+  .mech-animate-page,
+  .mech-stagger-item,
   .mech-animate-dialog,
   .mech-animate-sheet-start,
   .mech-animate-sheet-end,
@@ -150,6 +183,8 @@
 :root[data-reduced-motion='true'] .mech-animate-fade,
 :root[data-reduced-motion='true'] .mech-animate-panel,
 :root[data-reduced-motion='true'] .mech-animate-auth-enter,
+:root[data-reduced-motion='true'] .mech-animate-page,
+:root[data-reduced-motion='true'] .mech-stagger-item,
 :root[data-reduced-motion='true'] .mech-animate-dialog,
 :root[data-reduced-motion='true'] .mech-animate-sheet-start,
 :root[data-reduced-motion='true'] .mech-animate-sheet-end,

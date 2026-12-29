@@ -41,6 +41,8 @@ import {
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
+import {AnimatedNumber} from '@/components/motion/AnimatedNumber';
+import {SpotlightCard} from '@/components/motion/SpotlightCard';
 import {Input} from '@/components/ui/input';
 import {
   Select,
@@ -597,7 +599,7 @@ export function ReportsPage() {
 
       <PageHeader
         title="דוחות תחזוקה, כשירות וליקויים"
-        description={`דוחות הנהלה מבוססי נתוני אמת מהמאגר התפעולי (מצב הדגמה מבודד) נכון לתאריך ${formatDisplayDate(todayIso)}.`}
+        description={`דוחות הנהלה ותפעול עדכניים נכון ל־${formatDisplayDate(todayIso)}.`}
         actions={
           <div className="no-print flex flex-wrap items-center gap-2">
             <Button type="button" variant="secondary" size="sm" onClick={handleExportCsv}>
@@ -823,29 +825,31 @@ export function ReportsPage() {
 
       {/* Executive KPI Summary (Real Counts Only — Never Fabricated Percentages) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
+        <SpotlightCard luminous staggerIndex={0}>
           <CardContent className="p-4">
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">
               רשומות ויחידות פיזיות
             </div>
-            <div className="mt-1 text-[length:var(--fs-metric)] font-bold text-foreground">
-              <TechCode>{report.physicalVsRecords.totalRecords}</TechCode>
+            <div className="mech-metric mt-1 text-foreground">
+              <AnimatedNumber value={report.physicalVsRecords.totalRecords} />
             </div>
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">
               <TechCode>{report.physicalVsRecords.totalPhysicalUnits}</TechCode> יחידות פיזיות ·{' '}
               {report.scopedEquipment.filter((e) => e.isUnscheduled).length} לא מתוזמנים
             </div>
           </CardContent>
-        </Card>
+        </SpotlightCard>
 
-        <Card>
+        <SpotlightCard luminous staggerIndex={1}>
           <CardContent className="p-4">
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">כשירות ציוד</div>
-            <div className="mt-1 text-[length:var(--fs-metric)] font-bold text-[var(--status-success-fg)]">
-              <TechCode>
-                {report.operationalStatusBreakdown.find((s) => s.status === 'active')?.recordCount ??
-                  0}
-              </TechCode>
+            <div className="mech-metric mt-1 text-[var(--status-success-fg)]">
+              <AnimatedNumber
+                value={
+                  report.operationalStatusBreakdown.find((s) => s.status === 'active')?.recordCount ??
+                  0
+                }
+              />
             </div>
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">
               {report.operationalStatusBreakdown.find((s) => s.status === 'maintenance')
@@ -855,38 +859,38 @@ export function ReportsPage() {
               מושבתים
             </div>
           </CardContent>
-        </Card>
+        </SpotlightCard>
 
-        <Card>
+        <SpotlightCard luminous staggerIndex={2}>
           <CardContent className="p-4">
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">
               תחזוקה באיחור / פעולות פתוחות
             </div>
-            <div className="mt-1 text-[length:var(--fs-metric)] font-bold text-foreground">
-              <TechCode>{report.overdueMaintenance.length}</TechCode> /{' '}
-              <TechCode>{report.openCorrectiveActions.length}</TechCode>
+            <div className="mech-metric mt-1 text-foreground">
+              <AnimatedNumber value={report.overdueMaintenance.length} /> /{' '}
+              <AnimatedNumber value={report.openCorrectiveActions.length} />
             </div>
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">
               {report.upcomingMaintenance.length} תחזוקות קרבות · {report.closedCorrectiveActions.length}{' '}
               פעולות שנסגרו
             </div>
           </CardContent>
-        </Card>
+        </SpotlightCard>
 
-        <Card>
+        <SpotlightCard luminous staggerIndex={3}>
           <CardContent className="p-4">
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">
               ביקורות ואישורי ספקים
             </div>
-            <div className="mt-1 text-[length:var(--fs-metric)] font-bold text-foreground">
-              <TechCode>{report.completedInspections.length}</TechCode>
+            <div className="mech-metric mt-1 text-foreground">
+              <AnimatedNumber value={report.completedInspections.length} />
             </div>
             <div className="text-[length:var(--fs-badge)] text-muted-foreground">
               {report.inspectionsWithDeficiencies.length} בוצעו עם ליקויים ·{' '}
               {report.certificatesApproachingOrExpired.length} אישורים לטיפול
             </div>
           </CardContent>
-        </Card>
+        </SpotlightCard>
       </div>
 
       {/* SECTION 1: Inventory & Operational Status (Reports 1, 2, 3, 10) */}

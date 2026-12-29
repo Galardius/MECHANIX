@@ -688,4 +688,41 @@ describe('Batch 5A — Core Pilot Backend, D1 Migration 0003 & ApiMechanixServic
       (err: unknown) => err instanceof ApiClientError && err.status === 501,
     );
   });
+
+  it('serves consolidated /dashboard/summary and /equipment/:id/summary with unit scoping', async () => {
+    const client = new MechanixApiClient({
+      baseUrl: 'http://localhost/api/v1',
+      getCsrfToken: () => CSRF_TOKENS.admin,
+      fetchImpl: async (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set('cookie', `mechanix_session=${TOKENS.admin}; mechanix_csrf=${CSRF_TOKENS.admin}`);
+        return apiApp.request(String(input), {...init, headers}, {DB: d1});
+      },
+    });
+    const service = createMechanixDataService('api', client);
+
+    const dashboardSummary = await service.getDashboardSummary();
+    expect(dashboardSummary.activeEquipmentCount).toBe(3);
+    expect(dashboardSummary.activeUnitsTotal).toBeGreaterThanOrEqual(3);
+    expect(dashboardSummary.upcomingInspections.length).toBe(2);
+    expect(dashboardSummary.upcomingInspections.every((u) => u.eqId.startsWith('EQ-'))).toBe(true);
+    expect(dashboardSummary.todayTasksCount).toBeGreaterThanOrEqual(1);
+    expect(dashboardSummary.weekTasksCount).toBeGreaterThanOrEqual(dashboardSummary.todayTasksCount);
+    expect(dashboardSummary.monthTasksCount).toBeGreaterThanOrEqual(dashboardSummary.weekTasksCount);
+
+    const eqSummary = await service.getEquipmentDetailSummary('EQ-ACT-1');
+    expect(eqSummary).not.toBeNull();
+    expect(eqSummary?.equipment.eqId).toBe('EQ-ACT-1');
+    expect(eqSummary?.schedules.every((s) => s.eqId === 'EQ-ACT-1')).toBe(true);
+    expect(eqSummary?.schedules.length).toBe(1);
+
+    // Missing or cross-unit equipment returns 404 over HTTP and null via ApiMechanixService
+    const missingHttp = await apiApp.request(
+      'http://localhost/api/v1/equipment/EQ-DOES-NOT-EXIST/summary',
+      {method: 'GET', headers: authHeaders('viewer')},
+      {DB: d1},
+    );
+    expect(missingHttp.status).toBe(404);
+    expect(await service.getEquipmentDetailSummary('EQ-DOES-NOT-EXIST')).toBeNull();
+  });
 });

@@ -346,7 +346,7 @@ export function DocumentsPage() {
     <PageContainer maxWidth="dashboard">
       <PageHeader
         title="מסמכים טכניים ותיקי ציוד"
-        description="ניהול מטא־דאטה, מהדורות והפניות למסמכי יצרן, סכמות, נהלים ואישורים עם שיוך לציוד ולספקים."
+        description="ניהול מסמכי יצרן, סכמות, נהלים ואישורים המשויכים לציוד ולספקים."
         actions={
           canCreateOrEdit ? (
             <Button type="button" size="sm" onClick={openCreateDialog}>

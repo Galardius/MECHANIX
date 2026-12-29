@@ -88,9 +88,15 @@
 
 .mech-metric {
   font-size: var(--fs-metric);
-  font-weight: 600;
-  line-height: 1.15;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
+}
+
+.dark .mech-body,
+.dark .mech-secondary {
+  letter-spacing: 0.006em;
 }
 
 /* Technical code / identifier / serial / date isolation */

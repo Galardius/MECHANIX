@@ -387,4 +387,50 @@ describe('MECHANIX core interactive flows', () => {
     expect(screen.getByLabelText(/שם מלא לחתימת הדגמה/)).toHaveValue('');
     expect(screen.queryByText(/שחזור הטיוטה נחסם/)).not.toBeInTheDocument();
   });
+
+  it('toggles expandable mobile global search bar cleanly and closes it on request', async () => {
+    const user = userEvent.setup();
+    renderAtRoute('/');
+
+    expect(await screen.findByRole('heading', {name: 'דף הבית'})).toBeInTheDocument();
+
+    const openSearchBtn = screen.getByRole('button', {name: 'פתיחת חיפוש גלובלי'});
+    expect(openSearchBtn).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(openSearchBtn);
+    expect(screen.getByRole('button', {name: 'סגירת חיפוש'})).toBeInTheDocument();
+    const searchInput = screen.getByLabelText('חיפוש גלובלי');
+    expect(searchInput.closest('[data-search-collapsed]')).toHaveAttribute(
+      'data-search-collapsed',
+      'false',
+    );
+
+    await user.type(searchInput, 'ELV-MAIN');
+    expect(await screen.findByRole('listbox', {name: 'תוצאות חיפוש'})).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', {name: 'סגירת חיפוש'}));
+    expect(screen.queryByRole('button', {name: 'סגירת חיפוש'})).not.toBeInTheDocument();
+    expect(searchInput.closest('[data-search-collapsed]')).toHaveAttribute(
+      'data-search-collapsed',
+      'true',
+    );
+  });
+
+  it('updates live checklist progress bar as inspection items are answered', async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
+    renderAtRoute('/inspections?eqId=AC-OR-01');
+
+    const progress = (await screen.findByLabelText('התקדמות מילוי סעיפי הביקורת')) as HTMLProgressElement;
+    expect(progress.value).toBe(0);
+    expect(progress.max).toBeGreaterThanOrEqual(2);
+
+    const groups = await screen.findAllByRole('radiogroup');
+    await user.click(groups[0].querySelectorAll('[role="radio"]')[0]); // pass
+    expect(progress.value).toBe(1);
+
+    await user.click(groups[1].querySelectorAll('[role="radio"]')[1]); // fail
+    expect(progress.value).toBe(2);
+    expect(screen.getByText('1 ליקויים')).toBeInTheDocument();
+  });
 });

@@ -50,6 +50,7 @@ import {DialogLayout} from '@/components/common/DialogLayout';
 import {FormField} from '@/components/forms/FormLayout';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
+import {SpotlightCard} from '@/components/motion/SpotlightCard';
 import {Badge} from '@/components/ui/badge';
 import {Alert} from '@/components/ui/alert';
 import {Textarea} from '@/components/ui/textarea';
@@ -252,7 +253,7 @@ export function EquipmentDetailPage() {
       />
 
       <div className="grid grid-cols-1 gap-[var(--card-gap)] lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <SpotlightCard luminous staggerIndex={0} className="lg:col-span-2">
           <CardHeader>
             <CardTitle>נתוני זיהוי ומיקום</CardTitle>
           </CardHeader>
@@ -350,9 +351,9 @@ export function EquipmentDetailPage() {
               ) : null}
             </dl>
           </CardContent>
-        </Card>
+        </SpotlightCard>
 
-        <Card>
+        <Card className="mech-card-luminous">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-1.5">
               <Calendar className="h-4 w-4 text-[var(--interactive-fg)]" strokeWidth={1.75} />

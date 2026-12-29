@@ -287,7 +287,7 @@ export function KnowledgePage() {
     <PageContainer maxWidth="dashboard">
       <PageHeader
         title="מאגר ידע וספר תקלות"
-        description="תיעוד תקלות חוזרות, קודי שגיאה, חלקי חילוף (parts), הנחיות פתרון והפניות למסמכים טכניים (תוכן הדגמה סינתטי בלבד)."
+        description="תקלות חוזרות, קודי שגיאה, חלקי חילוף והנחיות פתרון."
         meta={
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="warning">{faultCount} רשומות תקלה</Badge>
@@ -639,7 +639,7 @@ export function KnowledgePage() {
             {activeDetailEntry.resolutionInstructions &&
             activeDetailEntry.resolutionInstructions.length > 0 ? (
               <div className="space-y-1.5">
-                <h4 className="font-semibold text-foreground">הנחיות פתרון מאושרות (דוגמה)</h4>
+                <h4 className="font-semibold text-foreground">הנחיות פתרון מאושרות</h4>
                 <ol className="list-decimal space-y-1 ps-5 text-[length:var(--fs-secondary)] text-muted-foreground">
                   {activeDetailEntry.resolutionInstructions.map((step) => (
                     <li key={step}>{step}</li>
@@ -673,7 +673,7 @@ export function KnowledgePage() {
             ? `עריכת רשומת ידע (${editingEntry.code})`
             : 'הוספת רשומה למאגר הידע'
         }
-        description="תיעוד תקלות חוזרות, חלקי חילוף והפניות טכניות (תוכן דוגמה סינתטי בלבד — ללא נהלי יצרן בדויים)."
+        description="תיעוד תקלות חוזרות, חלקי חילוף והפניות טכניות."
         footer={
           <>
             <Button type="button" variant="secondary" onClick={() => setFormOpen(false)}>
@@ -745,7 +745,7 @@ export function KnowledgePage() {
                 id="knw-model"
                 value={formModel}
                 onChange={(e) => setFormModel(e.target.value)}
-                placeholder="לדוגמה: DEMO-AIR-55"
+                placeholder="לדוגמה: AIR-55"
               />
             </FormField>
           </div>
@@ -760,15 +760,15 @@ export function KnowledgePage() {
           </FormField>
 
           <FormField
-            label="חלקי חילוף (parts)"
+            label="חלקי חילוף"
             htmlFor="knw-parts"
-            hint="יוצג באופן בולט בכל תצוגה של הרשומה, בכרטיס הציוד ובחיפוש הגלובלי."
+            hint="מוצג בכרטיס הרשומה, בכרטיס הציוד ובחיפוש הגלובלי."
           >
             <Input
               id="knw-parts"
               value={formParts}
               onChange={(e) => setFormParts(e.target.value)}
-              placeholder="לדוגמה: אטם דלת (מק״ט דוגמה G-415)"
+              placeholder="לדוגמה: אטם דלת (מק״ט G-415)"
             />
           </FormField>
 
@@ -840,7 +840,7 @@ export function KnowledgePage() {
               id="knw-refs"
               value={formDocRefsText}
               onChange={(e) => setFormDocRefsText(e.target.value)}
-              placeholder="מסמך הדגמה DOC-DEMO-01 — סעיף אבחון"
+              placeholder="לדוגמה: מדריך שירות — פרק אבחון תקלות"
             />
           </FormField>
         </form>

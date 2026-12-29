@@ -58,7 +58,7 @@ export function NotificationsPage() {
     <PageContainer maxWidth="settings">
       <PageHeader
         title="התראות"
-        description="קריאת התראה אינה סוגרת ליקוי — התראות ליקוי נשארות פעילות עד לסגירה מאושרת, לצד מעקב פקיעת אישורי ספקים."
+        description="התראות תחזוקה, ליקויים פתוחים ותזכורות פקיעת אישורי ספקים."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {unreadAlertsCount > 0 ? (

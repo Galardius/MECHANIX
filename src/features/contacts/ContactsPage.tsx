@@ -583,7 +583,7 @@ export function ContactsPage() {
     <PageContainer maxWidth="dashboard">
       <PageHeader
         title="אנשי קשר, ספקים ואישורים שנתיים"
-        description="אלפון מחלקות פנימיות, נותני שירות, ספקי חוץ ומעקב אישורי ספקים (ברירת מחדל: 45 ימים לפני תפוגה)."
+        description="אלפון מחלקות, נותני שירות, ספקי חוץ ומעקב תוקף אישורים."
         meta={
           attentionCertCount > 0 ? (
             <Badge variant="warning">{attentionCertCount} אישורים דורשים טיפול או אימות</Badge>
@@ -932,7 +932,7 @@ export function ContactsPage() {
                 id="cnt-org"
                 value={contactOrg}
                 onChange={(e) => setContactOrg(e.target.value)}
-                placeholder="לדוגמה: מחלקת הנדסה / ספק מיזוג הדגמה"
+                placeholder="לדוגמה: מחלקת הנדסה / ספק מיזוג"
               />
             </FormField>
 
@@ -971,7 +971,7 @@ export function ContactsPage() {
                 className="mech-code"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="contact@demo.local"
+                placeholder="contact@organization.co.il"
               />
             </FormField>
 
@@ -1090,7 +1090,7 @@ export function ContactsPage() {
               id="cert-vendor"
               value={vendorName}
               onChange={(e) => setVendorName(e.target.value)}
-              placeholder="לדוגמה: ספק שירות הדגמה"
+              placeholder="לדוגמה: ספק שירות טכני"
             />
           </FormField>
 

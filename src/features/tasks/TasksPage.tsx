@@ -369,7 +369,7 @@ export function TasksPage() {
     <PageContainer maxWidth="dashboard">
       <PageHeader
         title="משימות, פעולות מתקנות והחזרה לשירות"
-        description="הפרדה מלאה בין פעולה מתקנת, אישור סגירת ליקוי (מנהל תחום/מנהל מערכת) ופעולת החזרה לשירות (Return to Service)."
+        description="ניהול פעולות מתקנות, אישור סגירת ליקויים והחזרה לשירות."
         meta={
           currentUser ? (
             <Badge variant="neutral">
@@ -940,7 +940,8 @@ export function TasksPage() {
                 placeholder={currentUser?.fullName ?? 'שם טכנאי / צוות אחראי...'}
               />
               {assigneeOptions.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="בחירה מהירה מהצוות">
+                <fieldset className="m-0 flex flex-wrap items-center gap-1.5 border-0 p-0">
+                  <legend className="sr-only">בחירה מהירה מהצוות</legend>
                   {assigneeOptions.map((name) => (
                     <Button
                       key={name}
@@ -952,7 +953,7 @@ export function TasksPage() {
                       {name}
                     </Button>
                   ))}
-                </div>
+                </fieldset>
               ) : null}
             </div>
           </FormField>
@@ -1039,7 +1040,8 @@ export function TasksPage() {
                   onChange={(e) => setEditAssignee(e.target.value)}
                 />
                 {assigneeOptions.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="בחירה מהירה מהצוות">
+                  <fieldset className="m-0 flex flex-wrap items-center gap-1.5 border-0 p-0">
+                    <legend className="sr-only">בחירה מהירה מהצוות</legend>
                     {assigneeOptions.map((name) => (
                       <Button
                         key={name}
@@ -1051,7 +1053,7 @@ export function TasksPage() {
                         {name}
                       </Button>
                     ))}
-                  </div>
+                  </fieldset>
                 ) : null}
               </div>
             </FormField>

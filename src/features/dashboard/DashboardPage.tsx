@@ -25,14 +25,23 @@ import {
   TaskStatusBadge,
   TechCode,
 } from '@/components/common/StatusIndicators';
+import {AnimatedNumber} from '@/components/motion/AnimatedNumber';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
+import {Tabs, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {EmptyState} from '@/components/feedback/EmptyState';
 import {ErrorState} from '@/components/feedback/ErrorState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {cn} from '@/lib/utils';
 
 const TIME_RANGES: readonly TaskTimeRange[] = ['today', 'week', 'month', 'year'];
+
+function handleSpotlightPointerMove(event: React.PointerEvent<HTMLElement>) {
+  if (event.pointerType !== 'mouse') return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty('--spotlight-x', `${event.clientX - rect.left}px`);
+  event.currentTarget.style.setProperty('--spotlight-y', `${event.clientY - rect.top}px`);
+}
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -98,6 +107,12 @@ export function DashboardPage() {
     },
   ] as const;
 
+  const rangeMetrics = [
+    {key: 'today' as const, label: 'היום', count: todayTasksCount, stagger: 4},
+    {key: 'week' as const, label: 'השבוע', count: weekTasksCount, stagger: 5},
+    {key: 'month' as const, label: 'החודש', count: monthTasksCount, stagger: 6},
+  ];
+
   return (
     <PageContainer maxWidth="dashboard">
       <PageHeader
@@ -127,16 +142,18 @@ export function DashboardPage() {
         {/* 1. Quick Actions — prioritized for technicians on mobile and desktop */}
         <PageSection aria-label="פעולות מהירות" className="xl:col-span-12 xl:order-1">
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-            {quickActions.map((action) => {
+            {quickActions.map((action, index) => {
               const Icon = action.icon;
               return (
                 <button
                   key={action.id}
                   type="button"
                   onClick={action.onClick}
-                  className="mech-card group flex min-h-[56px] cursor-pointer items-center gap-2.5 px-3 py-2.5 text-start transition-all duration-[var(--duration-fast)] hover:border-input hover:bg-secondary/35 focus-visible:outline-2 focus-visible:outline-ring active:translate-y-px sm:min-h-[68px] sm:gap-3 sm:px-4 sm:py-3"
+                  onPointerMove={handleSpotlightPointerMove}
+                  style={{'--stagger-index': index} as React.CSSProperties}
+                  className="mech-card mech-spotlight-card mech-stagger-item group flex min-h-[56px] cursor-pointer items-center gap-2.5 px-3 py-2.5 text-start transition-all duration-[var(--duration-fast)] hover:border-input focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99] sm:min-h-[68px] sm:gap-3 sm:px-4 sm:py-3"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-border bg-secondary/75 text-[var(--interactive-fg)] transition-colors group-hover:bg-accent group-hover:text-accent-foreground sm:h-10 sm:w-10">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-border bg-secondary/75 text-[var(--interactive-fg)] transition-colors duration-[var(--duration-fast)] group-hover:border-primary/40 group-hover:bg-accent group-hover:text-accent-foreground sm:h-10 sm:w-10">
                     <Icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
@@ -152,61 +169,49 @@ export function DashboardPage() {
             })}
           </div>
 
-          {/* Live Operational Summary Strip (derived from unified data source) */}
+          {/* Live Operational Summary Strip (Spotlight + Animated CountUp + Luminous Rim) */}
           <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
-            <button
-              type="button"
-              aria-pressed={taskRange === 'today'}
-              onClick={() => setTaskRange('today')}
-              className={cn(
-                'mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
-                taskRange === 'today' && 'border-primary bg-accent/25 ring-1 ring-primary/25',
-              )}
-            >
-              <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">היום</div>
-              <div className="mt-0.5 text-[length:var(--fs-metric)] font-bold text-foreground sm:mt-1">
-                <TechCode>{todayTasksCount}</TechCode>
-              </div>
-            </button>
-            <button
-              type="button"
-              aria-pressed={taskRange === 'week'}
-              onClick={() => setTaskRange('week')}
-              className={cn(
-                'mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
-                taskRange === 'week' && 'border-primary bg-accent/25 ring-1 ring-primary/25',
-              )}
-            >
-              <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">השבוע</div>
-              <div className="mt-0.5 text-[length:var(--fs-metric)] font-bold text-foreground sm:mt-1">
-                <TechCode>{weekTasksCount}</TechCode>
-              </div>
-            </button>
-            <button
-              type="button"
-              aria-pressed={taskRange === 'month'}
-              onClick={() => setTaskRange('month')}
-              className={cn(
-                'mech-card flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
-                taskRange === 'month' && 'border-primary bg-accent/25 ring-1 ring-primary/25',
-              )}
-            >
-              <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">החודש</div>
-              <div className="mt-0.5 text-[length:var(--fs-metric)] font-bold text-foreground sm:mt-1">
-                <TechCode>{monthTasksCount}</TechCode>
-              </div>
-            </button>
+            {rangeMetrics.map((metric) => {
+              const isSelected = taskRange === metric.key;
+              return (
+                <button
+                  key={metric.key}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setTaskRange(metric.key)}
+                  onPointerMove={handleSpotlightPointerMove}
+                  style={{'--stagger-index': metric.stagger} as React.CSSProperties}
+                  className={cn(
+                    'mech-card mech-spotlight-card mech-stagger-item flex min-h-[68px] min-w-0 cursor-pointer flex-col items-center justify-center px-2 py-2.5 text-center transition-all duration-[var(--duration-fast)] hover:border-input active:scale-[0.99] sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
+                    isSelected && 'mech-card-luminous border-primary/70 bg-accent/25 ring-1 ring-primary/25',
+                  )}
+                >
+                  <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">
+                    {metric.label}
+                  </div>
+                  <div className="mech-metric mt-0.5 text-foreground sm:mt-1">
+                    <TechCode>
+                      <AnimatedNumber value={metric.count} />
+                    </TechCode>
+                  </div>
+                </button>
+              );
+            })}
             <Link
               to="/equipment"
-              className="mech-card flex min-h-[68px] min-w-0 flex-col items-center justify-center px-2 py-2.5 text-center transition-colors hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
+              onPointerMove={handleSpotlightPointerMove}
+              style={{'--stagger-index': 7} as React.CSSProperties}
+              className="mech-card mech-spotlight-card mech-card-luminous mech-stagger-item flex min-h-[68px] min-w-0 flex-col items-center justify-center px-2 py-2.5 text-center transition-all duration-[var(--duration-fast)] hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
             >
               <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">ציוד</div>
               <div className="mt-0.5 flex items-baseline justify-center gap-2 sm:mt-1 sm:justify-start">
-                <span className="text-[length:var(--fs-metric)] font-bold text-foreground">
-                  <TechCode>{activeEquipmentCount}</TechCode>
+                <span className="mech-metric text-foreground">
+                  <TechCode>
+                    <AnimatedNumber value={activeEquipmentCount} />
+                  </TechCode>
                 </span>
                 <span className="hidden text-[length:var(--fs-badge)] text-muted-foreground sm:inline">
-                  (<TechCode>{activeUnitsTotal}</TechCode> יחידות)
+                  (<TechCode><AnimatedNumber value={activeUnitsTotal} /></TechCode> יחידות)
                 </span>
               </div>
             </Link>
@@ -261,35 +266,29 @@ export function DashboardPage() {
         ) : null}
 
         {/* 3. Task & Activity Overview — wired to live corrective actions & schedules */}
-        <Card className="xl:col-span-7 xl:order-3" data-testid="dashboard-tasks-card">
+        <Card className="mech-card-luminous xl:col-span-7 xl:order-3" data-testid="dashboard-tasks-card">
           <CardHeader className="flex flex-col gap-2.5 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <CardTitle>משימות ופעילויות</CardTitle>
-            <div
-              role="tablist"
-              aria-label="טווח זמן למשימות"
-              className="grid w-full grid-cols-4 gap-1 rounded-[var(--radius-btn)] border border-border bg-muted p-1 shadow-[var(--shadow-field-inset)] sm:inline-flex sm:w-auto sm:items-center"
+            <Tabs
+              value={taskRange}
+              onValueChange={(next) => setTaskRange(next as TaskTimeRange)}
+              className="w-full sm:w-auto"
             >
-              {TIME_RANGES.map((range) => {
-                const active = taskRange === range;
-                return (
-                  <button
+              <TabsList
+                aria-label="טווח זמן למשימות"
+                className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto"
+              >
+                {TIME_RANGES.map((range) => (
+                  <TabsTrigger
                     key={range}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setTaskRange(range)}
-                    className={cn(
-                      'min-h-[30px] cursor-pointer rounded-[var(--radius-nav)] border border-transparent px-2 text-center text-[length:var(--fs-secondary)] font-medium whitespace-nowrap transition-all duration-[var(--duration-fast)] sm:px-2.5',
-                      active
-                        ? 'border-border bg-card text-foreground shadow-[var(--shadow-tab-active)]'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
+                    value={range}
+                    className="min-h-[30px] px-2 text-[length:var(--fs-secondary)] sm:px-2.5"
                   >
                     {TASK_RANGE_LABELS[range]}
-                  </button>
-                );
-              })}
-            </div>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           </CardHeader>
           <CardContent className="p-0">
             {tasksLoading ? (
@@ -301,7 +300,7 @@ export function DashboardPage() {
                 compact
                 icon={ListChecks}
                 title={`אין פעילויות פתוחות ל${TASK_RANGE_LABELS[taskRange]}`}
-                description="בחרו טווח זמן אחר או פתחו את מודול המשימות או לוח הטיפולים."
+                description="בחרו טווח זמן אחר או פתחו את מודול המשימות."
                 className="py-5"
               />
             ) : (
@@ -361,7 +360,7 @@ export function DashboardPage() {
         </Card>
 
         {/* 4. Upcoming Maintenance — wired to live active schedules with links to Equipment, Schedule & Inspection */}
-        <Card className="xl:col-span-5 xl:order-4" data-testid="dashboard-upcoming-card">
+        <Card className="mech-card-luminous xl:col-span-5 xl:order-4" data-testid="dashboard-upcoming-card">
           <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <CardTitle>טיפולים וביקורות קרובים</CardTitle>
             <div className="flex shrink-0 items-center gap-1">
@@ -451,9 +450,7 @@ export function DashboardPage() {
       {resolveDataProviderMode() === 'demo' && (
         <div className="flex items-center gap-2 text-[length:var(--fs-badge)] text-muted-foreground">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>
-            תצוגת הדגמה מבודדת — כל הנתונים נגזרים ממאגר ההדגמה המתמשך ללא כתיבה לנתוני ייצור.
-          </span>
+          <span>סביבת הדגמה מקומית — השינויים נשמרים בדפדפן בלבד.</span>
         </div>
       )}
     </PageContainer>

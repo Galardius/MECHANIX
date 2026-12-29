@@ -66,15 +66,15 @@
 
 .dark[data-theme='neutral'],
 .dark [data-theme='neutral'] {
-  --background: #101012;
+  --background: #09090B;
   --foreground: #FAFAFA;
 
-  --card: #1B1B1E;
-  --card-top: #1D1D21;
-  --card-bottom: #161619;
+  --card: #131316;
+  --card-top: #17171B;
+  --card-bottom: #111114;
   --card-foreground: #F4F4F5;
 
-  --popover: #1C1C20;
+  --popover: #16161A;
   --popover-foreground: #F4F4F5;
 
   --primary: #F4F4F5;
@@ -86,42 +86,42 @@
   --primary-foreground: #18181B;
   --interactive-fg: #E4E4E7;
 
-  --secondary: #222227;
-  --secondary-top: #29292F;
-  --secondary-bottom: #1F1F24;
-  --secondary-hover: #2E2E35;
+  --secondary: #1C1C21;
+  --secondary-top: #232329;
+  --secondary-bottom: #19191E;
+  --secondary-hover: #28282F;
   --secondary-foreground: #E4E4E7;
 
-  --muted: #202024;
-  --muted-foreground: #A6A6B0;
+  --muted: #18181C;
+  --muted-foreground: #A1A1AA;
 
-  --accent: #27272C;
+  --accent: #222228;
   --accent-secondary: #A1A1AA;
   --accent-foreground: #FAFAFA;
 
   --destructive: #DC2626;
-  --destructive-top: #DC2B2B;
+  --destructive-top: #E02E2E;
   --destructive-bottom: #C22222;
   --destructive-border: #991B1B;
   --destructive-foreground: #FFFFFF;
 
-  --border: #2C2C32;
-  --border-subtle: #222227;
-  --input: #3F3F47;
-  --input-bg: #0D0D10;
+  --border: #27272D;
+  --border-subtle: #1D1D22;
+  --input: #3B3B44;
+  --input-bg: #0B0B0E;
   --ring: #A1A1AA;
-  --ring-alpha: oklch(0.72 0.005 260 / 30%);
+  --ring-alpha: oklch(0.72 0.005 260 / 32%);
 
-  --sidebar: #141417;
+  --sidebar: #0D0D10;
   --sidebar-foreground: #D4D4D8;
-  --sidebar-border: #25252B;
-  --sidebar-active-bg: #26262C;
-  --sidebar-active-border: #3E3E47;
+  --sidebar-border: #202026;
+  --sidebar-active-bg: #222228;
+  --sidebar-active-border: #3B3B44;
   --sidebar-active-fg: #FFFFFF;
-  --sidebar-active-indicator: #D4D4D8;
-  --sidebar-hover-bg: #1E1E23;
+  --sidebar-active-indicator: #E4E4E7;
+  --sidebar-hover-bg: #18181D;
 
-  --overlay: oklch(0.05 0 0 / 70%);
-  --surface-elevated: #202025;
-  --surface-footer: #131316;
+  --overlay: oklch(0.04 0 0 / 74%);
+  --surface-elevated: #1A1A1F;
+  --surface-footer: #0E0E11;
 }

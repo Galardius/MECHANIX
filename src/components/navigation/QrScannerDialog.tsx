@@ -80,7 +80,7 @@ export function QrScannerDialog({
 
   const cameraSupported = isCameraApiSupported();
 
-  const releaseCameraTracks = React.useCallback(() => {
+  const releaseCameraHardware = React.useCallback(() => {
     scanningActiveRef.current = false;
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
@@ -93,14 +93,14 @@ export function QrScannerDialog({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    setTorchSupported(false);
-    setTorchEnabled(false);
   }, []);
 
   const stopCamera = React.useCallback(() => {
-    releaseCameraTracks();
+    releaseCameraHardware();
+    setTorchSupported(false);
+    setTorchEnabled(false);
     setCameraState((prev) => (prev === 'error' ? 'error' : 'idle'));
-  }, [releaseCameraTracks]);
+  }, [releaseCameraHardware]);
 
   const resetDialog = React.useCallback(() => {
     stopCamera();
@@ -116,13 +116,13 @@ export function QrScannerDialog({
   // Always release camera tracks when dialog closes or component unmounts
   React.useEffect(() => {
     if (!open) {
-      releaseCameraTracks();
+      releaseCameraHardware();
       autoStartedForOpenRef.current = false;
     }
     return () => {
-      releaseCameraTracks();
+      releaseCameraHardware();
     };
-  }, [open, releaseCameraTracks]);
+  }, [open, releaseCameraHardware]);
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {

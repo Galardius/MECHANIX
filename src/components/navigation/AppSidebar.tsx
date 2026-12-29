@@ -141,25 +141,28 @@ export function AppSidebar() {
     [allNavItems, pathname, search],
   );
 
-  // Accordion state: only the active section (or last toggled section) stays open
-  const [openValues, setOpenValues] = React.useState<string[]>(() => {
+  const defaultOpenValues = React.useMemo(() => {
     const activeParent = allNavItems.find(
       (i) => i.children && isRouteActive(pathname, i.to),
     );
     return activeParent ? [activeParent.id] : [];
-  });
-
-  // Automatically collapse previously open branches when navigating to another route
-  React.useEffect(() => {
-    const activeParent = allNavItems.find(
-      (i) => i.children && isRouteActive(pathname, i.to),
-    );
-    setOpenValues(activeParent ? [activeParent.id] : []);
   }, [allNavItems, pathname]);
 
-  const handleToggle = React.useCallback((value: string, open: boolean) => {
-    setOpenValues(open ? [value] : []);
-  }, []);
+  // Accordion override scoped to current pathname; resets automatically on navigation
+  const [openOverride, setOpenOverride] = React.useState<{
+    readonly pathname: string;
+    readonly values: string[];
+  } | null>(null);
+
+  const openValues =
+    openOverride && openOverride.pathname === pathname ? openOverride.values : defaultOpenValues;
+
+  const handleToggle = React.useCallback(
+    (value: string, open: boolean) => {
+      setOpenOverride({pathname, values: open ? [value] : []});
+    },
+    [pathname],
+  );
 
   const handleSelect = React.useCallback(
     (value: string) => {
@@ -169,11 +172,11 @@ export function AppSidebar() {
       const isParentWithChildren = allNavItems.some((i) => i.id === value && i.children?.length);
       const parentOfChild = allNavItems.find((i) => i.children?.some((c) => c.id === value));
       if (!isParentWithChildren && !parentOfChild) {
-        setOpenValues([]);
+        setOpenOverride({pathname, values: []});
       }
       void navigate({to: target.to, search: target.search});
     },
-    [allNavItems, navigate, targetMap],
+    [allNavItems, navigate, pathname, targetMap],
   );
 
   const branchedGroup1 = React.useMemo(() => toBranchedItems(group1), [group1]);

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {useRouterState} from '@tanstack/react-router';
 import {QrScannerProvider, useQrScanner} from '@/app/providers/QrScannerContext';
 import {AppSidebar} from '@/components/navigation/AppSidebar';
 import {AppHeader} from '@/components/navigation/AppHeader';
@@ -12,6 +13,7 @@ export interface AppShellProps {
 
 function AppShellInner({children}: AppShellProps) {
   const {isOpen, autoStartCamera, openQrScanner, setQrOpen} = useQrScanner();
+  const pathname = useRouterState({select: (s) => s.location.pathname});
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
@@ -23,9 +25,11 @@ function AppShellInner({children}: AppShellProps) {
 
         <main
           id="main-content"
-          className="flex-1 min-w-0 overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
+          className="mech-canvas-grid flex-1 min-w-0 overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
         >
-          {children}
+          <div key={pathname} className="mech-animate-page">
+            {children}
+          </div>
         </main>
       </div>
 

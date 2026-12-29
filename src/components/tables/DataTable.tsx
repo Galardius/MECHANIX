@@ -99,14 +99,14 @@ export function DataTable<TData extends RowData>({
       {/* Desktop & Tablet Table View */}
       <div
         className={cn(
-          'mech-card relative overflow-hidden',
+          'mech-card mech-card-luminous relative overflow-hidden',
           renderMobileRecord ? 'hidden md:block' : 'block',
         )}
       >
         <div ref={scrollRef} onScroll={updateScrollCue} className="overflow-x-auto">
           <table className="w-full border-collapse text-start text-[length:var(--fs-table)] tabular-nums">
             {caption ? <caption className="sr-only">{caption}</caption> : null}
-            <thead className="sticky top-0 z-[1] border-b border-border bg-secondary/60 text-[length:var(--fs-secondary)] text-muted-foreground">
+            <thead className="sticky top-0 z-[1] border-b border-border bg-secondary/75 backdrop-blur-sm text-[length:var(--fs-secondary)] text-muted-foreground">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {

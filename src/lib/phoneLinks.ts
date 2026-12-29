@@ -5,7 +5,7 @@
 export function parsePhoneNumbers(raw: string | undefined | null): readonly string[] {
   if (!raw) return [];
   return raw
-    .split(/[\/;,\n|]+/)
+    .split(/[/;,\n|]+/)
     .map((part) => part.trim())
     .filter((part) => part.replace(/\D/g, '').length > 0);
 }

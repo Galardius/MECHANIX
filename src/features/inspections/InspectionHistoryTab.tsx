@@ -156,8 +156,9 @@ export function InspectionHistoryTab({
                     size="xs"
                     onClick={() => onSelectReport(entry)}
                   >
-                    <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span>דוח A4</span>
+                    <Printer className="hidden h-3.5 w-3.5 md:inline-block" strokeWidth={1.75} />
+                    <span className="md:hidden">צפייה</span>
+                    <span className="hidden md:inline">דוח A4</span>
                   </Button>
                 </div>
               </CardContent>

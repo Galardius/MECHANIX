@@ -7,12 +7,14 @@ import {
   CheckCircle2,
   FileBadge2,
   Mail,
+  MessageCircle,
   Pencil,
   Phone,
   Plus,
   RotateCcw,
   Search,
   ShieldCheck,
+  Star,
   Users,
 } from 'lucide-react';
 import {toast} from 'sonner';
@@ -44,7 +46,7 @@ import {
   useInvalidateDemoOperationalData,
   useVendorCertificates,
 } from '@/hooks/useDemoData';
-import {parsePhoneNumbers, toTelHref} from '@/lib/phoneLinks';
+import {parsePhoneNumbers, toTelHref, toWhatsAppHref} from '@/lib/phoneLinks';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
@@ -77,7 +79,23 @@ const CERT_BADGE_VARIANT: Record<
 
 export function ContactsPage() {
   const search = useSearch({strict: false}) as {tab?: string; contactId?: string};
-  const {activeUserId} = useTheme();
+  const {activeUserId, preferences, updatePreferences} = useTheme();
+  const favoriteSet = React.useMemo(
+    () => new Set(preferences.favoriteContactIds),
+    [preferences.favoriteContactIds],
+  );
+  const [favoritesOnly, setFavoritesOnly] = React.useState(false);
+
+  const toggleFavoriteContact = React.useCallback(
+    (contactId: string) => {
+      const current = preferences.favoriteContactIds;
+      const next = current.includes(contactId)
+        ? current.filter((id) => id !== contactId)
+        : [contactId, ...current];
+      updatePreferences({favoriteContactIds: next});
+    },
+    [preferences.favoriteContactIds, updatePreferences],
+  );
   const {currentUser} = useCatalogActor(activeUserId);
   const {data: equipmentList = []} = useEquipmentList();
   const [showArchived, setShowArchived] = React.useState(false);
@@ -185,20 +203,29 @@ export function ContactsPage() {
     [normalizedQuery, search.contactId],
   );
 
-  const departmentContacts = React.useMemo(
-    () => contacts.filter((c) => c.kind === 'department' && matchesContactQuery(c)),
-    [contacts, matchesContactQuery],
-  );
+  const departmentContacts = React.useMemo(() => {
+    const list = contacts.filter(
+      (c) =>
+        c.kind === 'department' &&
+        (!favoritesOnly || favoriteSet.has(c.contactId)) &&
+        matchesContactQuery(c),
+    );
+    return [...list].sort(
+      (a, b) => Number(favoriteSet.has(b.contactId)) - Number(favoriteSet.has(a.contactId)),
+    );
+  }, [contacts, matchesContactQuery, favoritesOnly, favoriteSet]);
 
-  const vendorAndProviderContacts = React.useMemo(
-    () =>
-      contacts.filter((c) => {
-        if (c.kind === 'department') return false;
-        if (vendorKindFilter !== 'all' && c.kind !== vendorKindFilter) return false;
-        return matchesContactQuery(c);
-      }),
-    [contacts, vendorKindFilter, matchesContactQuery],
-  );
+  const vendorAndProviderContacts = React.useMemo(() => {
+    const list = contacts.filter((c) => {
+      if (c.kind === 'department') return false;
+      if (vendorKindFilter !== 'all' && c.kind !== vendorKindFilter) return false;
+      if (favoritesOnly && !favoriteSet.has(c.contactId)) return false;
+      return matchesContactQuery(c);
+    });
+    return [...list].sort(
+      (a, b) => Number(favoriteSet.has(b.contactId)) - Number(favoriteSet.has(a.contactId)),
+    );
+  }, [contacts, vendorKindFilter, matchesContactQuery, favoritesOnly, favoriteSet]);
 
   const filteredCertificates = React.useMemo(
     () =>
@@ -424,10 +451,32 @@ export function ContactsPage() {
       >
         <CardContent className="space-y-2.5 p-4">
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="font-semibold text-foreground">{contact.name}</div>
-              <div className="text-[length:var(--fs-secondary)] text-muted-foreground">
-                {contact.roleTitle}
+            <div className="flex min-w-0 items-start gap-1.5">
+              <button
+                type="button"
+                onClick={() => toggleFavoriteContact(contact.contactId)}
+                aria-pressed={favoriteSet.has(contact.contactId)}
+                aria-label={
+                  favoriteSet.has(contact.contactId)
+                    ? `הסרת ${contact.name} ממועדפים`
+                    : `הוספת ${contact.name} למועדפים`
+                }
+                className="mt-0.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-secondary"
+              >
+                <Star
+                  className={
+                    favoriteSet.has(contact.contactId)
+                      ? 'h-4 w-4 fill-[var(--freq-quarterly)] text-[var(--freq-quarterly)]'
+                      : 'h-4 w-4 text-muted-foreground'
+                  }
+                  strokeWidth={1.75}
+                />
+              </button>
+              <div className="min-w-0">
+                <div className="font-semibold text-foreground">{contact.name}</div>
+                <div className="text-[length:var(--fs-secondary)] text-muted-foreground">
+                  {contact.roleTitle}
+                </div>
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1">
@@ -549,6 +598,43 @@ export function ContactsPage() {
                 <TechCode>{contact.email}</TechCode>
               </a>
             ) : null}
+
+            {/* Quick action buttons rendered strictly when real contact info exists */}
+            {(() => {
+              const phones = parsePhoneNumbers(contact.phone);
+              const firstPhone = phones[0] ?? null;
+              const waHref = firstPhone ? toWhatsAppHref(firstPhone) : null;
+              const hasEmail = Boolean(contact.email?.trim());
+              if (!firstPhone && !waHref && !hasEmail) return null;
+              return (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {firstPhone ? (
+                    <Button asChild variant="secondary" size="xs">
+                      <a href={toTelHref(firstPhone)}>
+                        <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>חיוג</span>
+                      </a>
+                    </Button>
+                  ) : null}
+                  {waHref ? (
+                    <Button asChild variant="secondary" size="xs">
+                      <a href={waHref} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>וואטסאפ</span>
+                      </a>
+                    </Button>
+                  ) : null}
+                  {hasEmail ? (
+                    <Button asChild variant="secondary" size="xs">
+                      <a href={`mailto:${contact.email!.trim()}`}>
+                        <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>מייל</span>
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })()}
           </div>
         </CardContent>
       </Card>
@@ -631,6 +717,23 @@ export function ContactsPage() {
                 className="ps-9"
               />
             </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={favoritesOnly ? 'default' : 'secondary'}
+              aria-pressed={favoritesOnly}
+              onClick={() => setFavoritesOnly((prev) => !prev)}
+            >
+              <Star
+                className={
+                  favoritesOnly
+                    ? 'h-4 w-4 fill-current'
+                    : 'h-4 w-4 text-[var(--freq-quarterly)]'
+                }
+                strokeWidth={1.75}
+              />
+              <span>מועדפים ({preferences.favoriteContactIds.length})</span>
+            </Button>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-[length:var(--fs-badge)] text-muted-foreground">
               <input
                 type="checkbox"

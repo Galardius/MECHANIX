@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Save,
   ShieldAlert,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import {toast} from 'sonner';
@@ -38,6 +39,7 @@ import type {
   SignedInspectionLogEntry,
 } from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
+import {useQrScanner} from '@/app/providers/QrScannerContext';
 import {
   useCatalogActor,
   useDemoInspectionTemplates,
@@ -76,6 +78,10 @@ import {InspectionTemplateDialog} from './InspectionTemplateDialog';
 import {InspectionReportDialog} from './InspectionReportDialog';
 import {InspectionHistoryTab} from './InspectionHistoryTab';
 import {InspectionTemplatesTab} from './InspectionTemplatesTab';
+import {PrintableFormsView} from './PrintableFormsView';
+import {InspectionQuickLauncher} from './InspectionQuickLauncher';
+import {InspectionStepWizard} from './InspectionStepWizard';
+import {SignaturePad} from './SignaturePad';
 
 interface CompletedPreviewRecord {
   readonly eqId: string;
@@ -124,9 +130,12 @@ export function InspectionPreviewPage() {
     tab?: string;
     inspectionId?: string;
     freq?: 'monthly' | 'quarterly' | 'annual';
+    launch?: string;
+    mode?: string;
   };
   const freqFilter = search.freq;
   const {activeUserId} = useTheme();
+  const {openQrScanner} = useQrScanner();
   const {currentUser} = useCatalogActor(activeUserId);
   const {
     data: equipmentList = [],
@@ -148,10 +157,27 @@ export function InspectionPreviewPage() {
   const invalidateDemoData = useInvalidateDemoOperationalData();
   const isAdmin = currentUser ? hasPermission(currentUser.role, 'manage_users_and_base_data') : false;
 
-  const [activeTab, setActiveTab] = React.useState<'execute' | 'history' | 'templates'>(() => {
-    if (search.tab === 'history' || search.tab === 'templates') return search.tab;
-    return 'execute';
-  });
+  const activeTab: 'execute' | 'history' | 'templates' | 'printable' =
+    search.tab === 'history' || search.tab === 'templates' || search.tab === 'printable'
+      ? search.tab
+      : 'execute';
+  const setActiveTab = React.useCallback(
+    (nextTab: 'execute' | 'history' | 'templates' | 'printable') => {
+      void navigate({
+        to: '/inspections',
+        search: (prev: Record<string, unknown>) => {
+          const rest = {...prev};
+          if (nextTab === 'execute') {
+            delete rest.tab;
+            return rest;
+          }
+          return {...rest, tab: nextTab};
+        },
+        replace: true,
+      });
+    },
+    [navigate],
+  );
   const [selectedSchedOverride, setSelectedSchedOverride] = React.useState<string | null>(null);
   const [expandedNoteIndices, setExpandedNoteIndices] = React.useState<ReadonlySet<number>>(
     () => new Set(),
@@ -163,6 +189,25 @@ export function InspectionPreviewPage() {
   const [dismissedUrlInspectionId, setDismissedUrlInspectionId] = React.useState<string | null>(
     null,
   );
+  const [launcherOpen, setLauncherOpen] = React.useState(false);
+  const [executionMode, setExecutionMode] = React.useState<'form' | 'wizard'>(() => {
+    if (search.mode === 'form') return 'form';
+    if (search.mode === 'wizard') return 'wizard';
+    // Deep links with eqId open the full form directly (also preserves existing tests);
+    // tapping "ביקורות" directly opens the 4-step gated Stepper immediately.
+    return search.eqId ? 'form' : 'wizard';
+  });
+  const [signatureDataUrl, setSignatureDataUrl] = React.useState<string | null>(null);
+  const handledLaunchRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (search.launch === 'quick' && !handledLaunchRef.current) {
+      handledLaunchRef.current = true;
+      setLauncherOpen(true);
+    } else if (search.launch !== 'quick') {
+      handledLaunchRef.current = false;
+    }
+  }, [search.launch]);
 
   type PendingTransition =
     | {readonly type: 'equipment'; readonly nextEqId: string}
@@ -307,6 +352,7 @@ export function InspectionPreviewPage() {
   }, [activeTemplate, form]);
 
   const watchedEqId = useWatch({control: form.control, name: 'eqId'});
+  const watchedInspectionDate = useWatch({control: form.control, name: 'inspectionDate'});
   const watchedItems = useWatch({control: form.control, name: 'items'});
   const watchedGeneralNotes = useWatch({control: form.control, name: 'generalNotes'});
   const watchedSignature = useWatch({control: form.control, name: 'signatureName'}) ?? '';
@@ -820,6 +866,12 @@ export function InspectionPreviewPage() {
       signedEntry: submitResult.data,
     });
 
+    if (executionMode === 'wizard') {
+      toast.success('הטופס נחתם ונשלח לארכיון.');
+      setActiveTab('history');
+      return;
+    }
+
     toast.success('הביקורת נחתמה והושלמה.');
   });
 
@@ -871,6 +923,7 @@ export function InspectionPreviewPage() {
   return (
     <PageContainer maxWidth="inspection">
       <PageHeader
+        className="no-print sr-only lg:not-sr-only"
         title={
           freqFilter === 'monthly'
             ? 'ביקורות חודשיות'
@@ -883,7 +936,7 @@ export function InspectionPreviewPage() {
         description={
           freqFilter
             ? `תצוגה ממוקדת לביקורות בתדירות ${FREQUENCY_LABELS[freqFilter]}.`
-            : 'ביצוע ביקורות, היסטוריית דוחות חתומים להדפסת A4 וניהול תבניות עם ניהול מהדורות.'
+            : 'ביצוע ביקורות, ארכיון דוחות חתומים להדפסת A4 וניהול תבניות.'
         }
         meta={
           draftSavedAt ? (
@@ -911,45 +964,99 @@ export function InspectionPreviewPage() {
 
       <Tabs
         value={activeTab}
-        onValueChange={(val) => setActiveTab(val as 'execute' | 'history' | 'templates')}
-        className="space-y-4"
+        onValueChange={(val) =>
+          setActiveTab(val as 'execute' | 'history' | 'templates' | 'printable')
+        }
+        className="space-y-3"
       >
-        <TabsList>
-          <TabsTrigger value="execute">ביצוע ביקורת</TabsTrigger>
-          <TabsTrigger value="history">היסטוריית ביקורות ({signedInspections.length})</TabsTrigger>
-          <TabsTrigger value="templates">תבניות ביקורת ({templates.length})</TabsTrigger>
+        <TabsList className="no-print">
+          <TabsTrigger value="execute">ביצוע</TabsTrigger>
+          <TabsTrigger value="history">ארכיון ({signedInspections.length})</TabsTrigger>
+          <TabsTrigger value="printable" className="hidden md:inline-flex">
+            טפסי A4 להדפסה (14)
+          </TabsTrigger>
+          <TabsTrigger value="templates" className="hidden md:inline-flex">
+            תבניות ({templates.length})
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="execute" className="space-y-4">
-          {/* Template model switcher */}
-          <div className="flex flex-wrap items-center gap-2">
-            {templates.map((tpl) => {
-              const active = tpl.templateId === activeTemplate?.templateId;
-              const label =
-                tpl.templateId === 'demo-tpl-single'
-                  ? 'דגם ציוד יחיד'
-                  : tpl.templateId === 'demo-tpl-fleet'
-                    ? 'דגם סבב קבוצה'
-                    : tpl.title;
-              return (
-                <Button
-                  key={tpl.templateId}
+          {/* Desktop-only toolbar (hidden on mobile so Stepper is first with zero clutter) */}
+          <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
+            <div className="flex flex-wrap items-center gap-2">
+              {executionMode === 'form'
+                ? templates.map((tpl) => {
+                    const active = tpl.templateId === activeTemplate?.templateId;
+                    const label =
+                      tpl.templateId === 'demo-tpl-single'
+                        ? 'דגם ציוד יחיד'
+                        : tpl.templateId === 'demo-tpl-fleet'
+                          ? 'דגם סבב קבוצה'
+                          : tpl.title;
+                    return (
+                      <Button
+                        key={tpl.templateId}
+                        type="button"
+                        variant={active ? 'default' : 'secondary'}
+                        size="sm"
+                        onClick={() => handleSelectTemplate(tpl.templateId)}
+                      >
+                        <span>{label}</span>
+                        {tpl.version && tpl.version > 1 ? (
+                          <Badge variant="neutral">מהדורה {tpl.version}</Badge>
+                        ) : null}
+                      </Button>
+                    );
+                  })
+                : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setLauncherOpen(true)}
+              >
+                <Sparkles className="h-4 w-4 text-[var(--interactive-fg)]" strokeWidth={1.75} />
+                <span>ביקורת מהירה</span>
+              </Button>
+              <fieldset
+                className="m-0 inline-flex items-center gap-0.5 rounded-[var(--radius-btn-sm)] border border-border bg-secondary/35 p-0.5"
+                aria-label="מצב תצוגת ביקורת"
+              >
+                <button
                   type="button"
-                  variant={active ? 'default' : 'secondary'}
-                  size="sm"
-                  onClick={() => handleSelectTemplate(tpl.templateId)}
+                  aria-pressed={executionMode === 'wizard'}
+                  onClick={() => setExecutionMode('wizard')}
+                  className={cn(
+                    'h-7 cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 text-[length:var(--fs-badge)] font-medium transition-colors',
+                    executionMode === 'wizard'
+                      ? 'bg-card font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
-                  <span>{label}</span>
-                  {tpl.version && tpl.version > 1 ? (
-                    <Badge variant="neutral">מהדורה {tpl.version}</Badge>
-                  ) : null}
-                </Button>
-              );
-            })}
+                  סטפר מודרך
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={executionMode === 'form'}
+                  onClick={() => setExecutionMode('form')}
+                  className={cn(
+                    'h-7 cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 text-[length:var(--fs-badge)] font-medium transition-colors',
+                    executionMode === 'form'
+                      ? 'bg-card font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  טופס מלא
+                </button>
+              </fieldset>
+            </div>
           </div>
 
-      {/* Saved demonstration drafts */}
-      {savedDrafts.length > 0 ? (
+      {/* Saved demonstration drafts (hidden in wizard mode where Stepper shows compact drafts) */}
+      {savedDrafts.length > 0 && executionMode === 'form' ? (
         <Card>
           <CardHeader className="border-b border-border pb-2.5">
             <CardTitle className="text-[length:var(--fs-table)]">
@@ -1085,7 +1192,7 @@ export function InspectionPreviewPage() {
               פעולה נפרדת ומפורשת בצירוף נימוק.
             </Alert>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="hidden flex-wrap items-center justify-end gap-2 md:flex">
               <Button
                 type="button"
                 variant="secondary"
@@ -1100,6 +1207,54 @@ export function InspectionPreviewPage() {
         </Card>
       ) : null}
 
+      {executionMode === 'wizard' && activeTemplate ? (
+        <InspectionStepWizard
+          equipmentList={equipmentList}
+          templates={templates}
+          savedDrafts={savedDrafts}
+          template={activeTemplate}
+          equipment={selectedEquipment}
+          inspectionDate={watchedInspectionDate || getTodayIso()}
+          answers={normalizedWatchedItems}
+          evaluation={evaluation}
+          signatureName={watchedSignature}
+          signatureDataUrl={signatureDataUrl}
+          signatureError={form.formState.errors.signatureName?.message}
+          isSigned={Boolean(completedRecord)}
+          onSelectEquipment={(eqId) => {
+            form.setValue('eqId', eqId, {shouldDirty: true, shouldValidate: true});
+            syncUrlEqId(eqId, true);
+          }}
+          onSelectTemplate={(templateId) => {
+            if (templateId !== selectedTemplateId) {
+              setSelectedTemplateId(templateId);
+              clearFormForTarget(form.getValues('eqId'), templateId);
+              setSignatureDataUrl(null);
+            }
+          }}
+          onChangeInspectionDate={(dateIso) => {
+            form.setValue('inspectionDate', dateIso, {shouldDirty: true});
+            markFormEdited();
+          }}
+          onResumeDraft={handleRestoreDraft}
+          onChangeItemValue={(idx, itemIndex, nextVal) => {
+            form.setValue(`items.${idx}.index`, itemIndex, {shouldDirty: false});
+            form.setValue(`items.${idx}.value`, nextVal, {shouldDirty: true});
+            markFormEdited();
+          }}
+          onChangeItemNote={(idx, note) => {
+            form.setValue(`items.${idx}.note`, note, {shouldDirty: true});
+            markFormEdited();
+          }}
+          onChangeSignatureName={(val) => {
+            form.setValue('signatureName', val, {shouldDirty: true});
+            markFormEdited();
+          }}
+          onChangeSignatureDataUrl={setSignatureDataUrl}
+          onSaveDraft={handleSaveDraft}
+          onSubmit={() => void handleCompleteSubmit()}
+        />
+      ) : (
       <FormLayout onSubmit={handleCompleteSubmit}>
         {/* Section 1: Equipment Identification & Metadata */}
         <FormSection
@@ -1459,6 +1614,8 @@ export function InspectionPreviewPage() {
               </div>
             </div>
           </div>
+
+          <SignaturePad value={signatureDataUrl} onChange={setSignatureDataUrl} />
         </FormSection>
 
         <ActionBar
@@ -1491,6 +1648,7 @@ export function InspectionPreviewPage() {
           }
         />
       </FormLayout>
+      )}
         </TabsContent>
 
         <TabsContent value="history">
@@ -1517,6 +1675,10 @@ export function InspectionPreviewPage() {
             }}
             onToggleArchive={handleToggleTemplateArchive}
           />
+        </TabsContent>
+
+        <TabsContent value="printable" className="mt-0">
+          <PrintableFormsView />
         </TabsContent>
       </Tabs>
 
@@ -1578,6 +1740,32 @@ export function InspectionPreviewPage() {
             }
           }
         }}
+      />
+
+      <InspectionQuickLauncher
+        open={launcherOpen}
+        onOpenChange={setLauncherOpen}
+        templates={templates}
+        equipmentList={equipmentList}
+        savedDrafts={savedDrafts}
+        initialTemplateId={activeTemplate?.templateId ?? ''}
+        initialEqId={watchedEqId ?? ''}
+        onStartWizard={(templateId, eqId) => {
+          if (templateId !== selectedTemplateId) {
+            setSelectedTemplateId(templateId);
+          }
+          clearFormForTarget(eqId, templateId);
+          setSignatureDataUrl(null);
+          syncUrlEqId(eqId, true);
+          setExecutionMode('wizard');
+          setActiveTab('execute');
+        }}
+        onResumeDraft={(draft) => {
+          handleRestoreDraft(draft);
+          setExecutionMode('wizard');
+          setActiveTab('execute');
+        }}
+        onOpenQrScanner={() => openQrScanner({autoStartCamera: true})}
       />
     </PageContainer>
   );

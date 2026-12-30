@@ -13,6 +13,8 @@ export interface UserAppearancePreferences {
   readonly textSize: TextSizeScale;
   readonly sidebarCollapsed: boolean;
   readonly reducedMotion: boolean;
+  readonly favoriteContactIds: readonly string[];
+  readonly recentEquipmentIds: readonly string[];
 }
 
 export interface PaletteMeta {
@@ -44,6 +46,8 @@ export const DEFAULT_APPEARANCE_PREFS: UserAppearancePreferences = {
   textSize: 'default',
   sidebarCollapsed: false,
   reducedMotion: false,
+  favoriteContactIds: [],
+  recentEquipmentIds: [],
 };
 
 export const UI_PREFS_STORAGE_KEY = 'mechanix_2_ui_prefs_v1';
@@ -83,6 +87,20 @@ function isValidTextSize(val: unknown): val is TextSizeScale {
   return val === 'small' || val === 'default' || val === 'large';
 }
 
+function normalizeStringList(val: unknown, maxLen: number): readonly string[] {
+  if (!Array.isArray(val)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of val) {
+    if (typeof item === 'string' && item.trim().length > 0 && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+      if (out.length >= maxLen) break;
+    }
+  }
+  return out;
+}
+
 function normalizeUserPrefs(
   partial: Partial<UserAppearancePreferences> | undefined,
   legacyTheme?: string,
@@ -101,6 +119,8 @@ function normalizeUserPrefs(
       typeof partial?.reducedMotion === 'boolean'
         ? partial.reducedMotion
         : DEFAULT_APPEARANCE_PREFS.reducedMotion,
+    favoriteContactIds: normalizeStringList(partial?.favoriteContactIds, 200),
+    recentEquipmentIds: normalizeStringList(partial?.recentEquipmentIds, 8),
   };
 }
 

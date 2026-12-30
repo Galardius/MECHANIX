@@ -29,7 +29,7 @@ export const equipmentCatalogSchema: z.ZodType<readonly EquipmentRecord[]> = z.a
 const optionalFilter = z.string().optional().catch(undefined);
 export const equipmentSearch = z.object({
   q: z.union([z.string(), z.number(), z.boolean()]).transform(String).optional().catch(undefined),
-  tab: z.enum(['equipment', 'families', 'locations']).optional().catch(undefined),
+  tab: z.enum(['equipment', 'mapping', 'families', 'locations']).optional().catch(undefined),
   family: optionalFilter, category: optionalFilter, location: optionalFilter,
   status: z.enum(['active', 'maintenance', 'down', 'archived']).optional().catch(undefined),
 });

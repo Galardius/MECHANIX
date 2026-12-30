@@ -68,7 +68,12 @@ export function InspectionReportDialog({entry, onOpenChange}: InspectionReportDi
               <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
                 סגירה
               </Button>
-              <Button type="button" size="sm" onClick={handlePrint}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handlePrint}
+                className="hidden md:inline-flex"
+              >
                 <Printer className="h-4 w-4" strokeWidth={1.75} />
                 <span>הדפסת דוח A4</span>
               </Button>

@@ -1,3 +1,4 @@
+import * as React from 'react';
 import {Calendar, ChevronLeft, ChevronRight} from 'lucide-react';
 import {
   FREQUENCY_LABELS,
@@ -72,12 +73,78 @@ export function MaintenanceMonthlyCalendarView({
   onGoToday,
   onSelectDay,
 }: MaintenanceMonthlyCalendarViewProps) {
+  const [mobileViewMode, setMobileViewMode] = React.useState<'grid' | 'weeks'>('grid');
+  const touchStartXRef = React.useRef<number | null>(null);
+  const touchStartYRef = React.useRef<number | null>(null);
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    if (!touch) return;
+    touchStartXRef.current = touch.clientX;
+    touchStartYRef.current = touch.clientY;
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartXRef.current;
+    const startY = touchStartYRef.current;
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
+    const touch = event.changedTouches[0];
+    if (startX === null || startY === null || !touch) return;
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    // Require horizontal swipe dominating vertical scroll
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    // In RTL: swiping right moves to the next month; swiping left moves to the previous month
+    if (dx > 0) {
+      onNextMonth();
+    } else {
+      onPrevMonth();
+    }
+  };
+
   return (
     <>
-      <Card className="flex flex-1 flex-col overflow-hidden min-h-0">
+      <Card
+        className="flex flex-1 flex-col overflow-hidden min-h-0"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         {/* Symmetrical Bar: Centered ‹ Month Year › with Today button balanced on end */}
         <div className="grid shrink-0 grid-cols-3 items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5 sm:px-5">
-          <div className="flex items-center justify-start" aria-hidden="true" />
+          <div className="flex items-center justify-start">
+            <fieldset
+              className="m-0 inline-flex items-center gap-0.5 rounded-[var(--radius-btn-sm)] border border-border bg-secondary/35 p-0.5 md:hidden"
+              aria-label="תצוגת חודש במובייל"
+            >
+              <button
+                type="button"
+                aria-pressed={mobileViewMode === 'grid'}
+                onClick={() => setMobileViewMode('grid')}
+                className={cn(
+                  'h-6 cursor-pointer rounded-[5px] px-2 text-[11px] font-medium transition-colors',
+                  mobileViewMode === 'grid'
+                    ? 'bg-card font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                    : 'text-muted-foreground',
+                )}
+              >
+                חודש
+              </button>
+              <button
+                type="button"
+                aria-pressed={mobileViewMode === 'weeks'}
+                onClick={() => setMobileViewMode('weeks')}
+                className={cn(
+                  'h-6 cursor-pointer rounded-[5px] px-2 text-[11px] font-medium transition-colors',
+                  mobileViewMode === 'weeks'
+                    ? 'bg-card font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                    : 'text-muted-foreground',
+                )}
+              >
+                שבועות
+              </button>
+            </fieldset>
+          </div>
 
           <div className="flex items-center justify-center gap-2 sm:gap-3">
             <Button
@@ -120,8 +187,77 @@ export function MaintenanceMonthlyCalendarView({
           </div>
         </div>
 
+        {/* Mobile Weekly Card Stack (swipe months left/right) */}
+        {mobileViewMode === 'weeks' ? (
+          <div className="divide-y divide-[var(--border-subtle)] p-2.5 space-y-2.5 md:hidden">
+            {monthlyWeeks.map((week, wi) => {
+              const inMonthDays = week.filter((c) => c.inCurrentMonth);
+              if (inMonthDays.length === 0) return null;
+              const isCurrentWeek = week.some((c) => c.dateIso === todayIso);
+              const firstDay = inMonthDays[0];
+              const lastDay = inMonthDays[inMonthDays.length - 1];
+              const weekItems = inMonthDays.flatMap((cell) =>
+                (monthlyOccurrencesByDate.get(cell.dateIso) ?? []).map((sched) => ({
+                  cell,
+                  sched,
+                })),
+              );
+              return (
+                <div
+                  key={week[0]?.dateIso ?? wi}
+                  className={cn(
+                    'rounded-[var(--radius-btn-sm)] border p-3',
+                    isCurrentWeek
+                      ? 'border-[var(--interactive-fg)]/55 bg-accent/15'
+                      : 'border-border bg-card',
+                  )}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="text-[length:var(--fs-table)] font-semibold text-foreground">
+                      שבוע {wi + 1} ·{' '}
+                      <TechCode className="text-[length:var(--fs-badge)] text-muted-foreground">
+                        {firstDay?.dayOfMonth}–{lastDay?.dayOfMonth}
+                      </TechCode>
+                    </div>
+                    {isCurrentWeek ? <Badge variant="info">השבוע</Badge> : null}
+                  </div>
+                  {weekItems.length === 0 ? (
+                    <div className="text-[length:var(--fs-badge)] text-muted-foreground">
+                      אין טיפולים מתוזמנים בשבוע זה.
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {weekItems.map(({cell, sched}) => (
+                        <button
+                          key={`${cell.dateIso}-${sched.schedId}`}
+                          type="button"
+                          onClick={() => onSelectDay(cell.dateIso)}
+                          className={cn(
+                            'flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-tooltip)] border px-2.5 py-1.5 text-start text-[length:var(--fs-badge)] font-medium transition-opacity hover:opacity-90',
+                            sched.isExternalVendor
+                              ? 'border-[var(--freq-vendor-border)] bg-[var(--freq-vendor-bg)] text-[var(--freq-vendor-fg)]'
+                              : FREQUENCY_CELL_CLASS[sched.frequency],
+                          )}
+                        >
+                          <span className="truncate">{sched.eqName}</span>
+                          <TechCode className="shrink-0 opacity-85">{cell.dayOfMonth}</TechCode>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
         {/* Weekday Headers (RTL: Sun on right ... Sat on left) */}
-        <div className="grid shrink-0 grid-cols-7 border-b border-[var(--border-subtle)] bg-secondary/35 text-[length:var(--fs-badge)] font-semibold text-muted-foreground">
+        <div
+          className={cn(
+            'grid shrink-0 grid-cols-7 border-b border-[var(--border-subtle)] bg-secondary/35 text-[length:var(--fs-badge)] font-semibold text-muted-foreground',
+            mobileViewMode === 'weeks' && 'hidden md:grid',
+          )}
+        >
           {HEBREW_WEEKDAY_SHORT.map((dayLabel, idx) => (
             <div
               key={dayLabel}
@@ -136,7 +272,12 @@ export function MaintenanceMonthlyCalendarView({
         </div>
 
         {/* Weeks Grid — stretches evenly to fill remaining card height without scrolling */}
-        <div className="grid flex-1 min-h-0 w-full auto-rows-fr">
+        <div
+          className={cn(
+            'grid flex-1 min-h-0 w-full auto-rows-fr',
+            mobileViewMode === 'weeks' && 'hidden md:grid',
+          )}
+        >
           {monthlyWeeks.map((week, wi) => (
             <div key={week[0]?.dateIso ?? wi} className="grid grid-cols-7 min-h-0">
               {week.map((cell, di) => {
@@ -240,7 +381,7 @@ export function MaintenanceMonthlyCalendarView({
             className="h-2.5 w-2.5 rounded-full bg-[var(--freq-quarterly)]"
             aria-hidden="true"
           />
-          <span>רבעוני</span>
+          <span>תלת־חודשי</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--freq-annual)]" aria-hidden="true" />
@@ -248,7 +389,7 @@ export function MaintenanceMonthlyCalendarView({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--freq-vendor)]" aria-hidden="true" />
-          <span>חיצוני</span>
+          <span>חיצוני / בודק מוסמך</span>
         </span>
       </div>
     </>
@@ -295,6 +436,7 @@ export function MaintenanceAnnualMatrixView({
           <FrequencyBadge frequency="monthly" />
           <FrequencyBadge frequency="quarterly" />
           <FrequencyBadge frequency="annual" />
+          <ExternalVendorBadge />
           <FrequencyBadge frequency="exceptional" />
         </div>
       </CardHeader>
@@ -376,14 +518,22 @@ export function MaintenanceAnnualMatrixView({
                             <button
                               type="button"
                               onClick={() => onSelectSchedule(schedule.schedId)}
-                              title={`${schedule.eqName} — ${FREQUENCY_LABELS[schedule.frequency]} (${monthName} ${selectedYear})`}
-                              aria-label={`${schedule.eqName} — ${FREQUENCY_LABELS[schedule.frequency]} בחודש ${monthName}`}
+                              title={`${schedule.eqName} — ${
+                                schedule.isExternalVendor ? 'גורם חוץ · ' : ''
+                              }${FREQUENCY_LABELS[schedule.frequency]} (${monthName} ${selectedYear})`}
+                              aria-label={`${schedule.eqName} — ${
+                                schedule.isExternalVendor ? 'גורם חוץ, ' : ''
+                              }${FREQUENCY_LABELS[schedule.frequency]} בחודש ${monthName}`}
                               className={cn(
                                 'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-nav)] border text-[length:var(--fs-badge)] font-semibold transition-transform hover:scale-105',
-                                FREQUENCY_CELL_CLASS[schedule.frequency],
+                                schedule.isExternalVendor
+                                  ? 'border-[var(--freq-vendor-border)] bg-[var(--freq-vendor-bg)] text-[var(--freq-vendor-fg)]'
+                                  : FREQUENCY_CELL_CLASS[schedule.frequency],
                               )}
                             >
-                              {FREQUENCY_SHORT_MARKER[schedule.frequency]}
+                              {schedule.isExternalVendor
+                                ? 'ג'
+                                : FREQUENCY_SHORT_MARKER[schedule.frequency]}
                             </button>
                           ) : (
                             <span className="text-muted-foreground/40" aria-hidden="true">

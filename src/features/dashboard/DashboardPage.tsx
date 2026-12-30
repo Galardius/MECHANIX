@@ -6,14 +6,20 @@ import {
   BookOpen,
   CalendarClock,
   ClipboardCheck,
+  Clock,
   ListChecks,
+  RotateCcw,
   ScanLine,
+  Search,
   Users,
 } from 'lucide-react';
 import {TASK_RANGE_LABELS} from '@shared/constants/labels';
 import {formatDisplayDate, getRelativeDueLabel} from '@shared/domain/clock';
 import type {TaskTimeRange} from '@shared/types/domain';
 import {useDashboardSummary, useTasksByRange} from '@/hooks/useMechanixData';
+import {useEquipmentList} from '@/hooks/useDemoData';
+import {useTheme} from '@/app/providers/ThemeProvider';
+import {demoInspectionDraftRepository} from '@/services/demoInspectionDraftRepository';
 import {useQrScanner} from '@/app/providers/QrScannerContext';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
@@ -27,6 +33,7 @@ import {
 import {AnimatedNumber} from '@/components/motion/AnimatedNumber';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
 import {Tabs, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {EmptyState} from '@/components/feedback/EmptyState';
 import {ErrorState} from '@/components/feedback/ErrorState';
@@ -44,7 +51,25 @@ function handleSpotlightPointerMove(event: React.PointerEvent<HTMLElement>) {
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const {activeUserId, preferences} = useTheme();
   const [taskRange, setTaskRange] = React.useState<TaskTimeRange>('today');
+  const [quickQuery, setQuickQuery] = React.useState('');
+  const {data: equipmentList = []} = useEquipmentList();
+
+  const savedDrafts = React.useMemo(
+    () => demoInspectionDraftRepository.listDrafts(activeUserId),
+    [activeUserId],
+  );
+
+  const recentEquipment = React.useMemo(() => {
+    const ids = preferences.recentEquipmentIds;
+    if (ids.length === 0 || equipmentList.length === 0) return [];
+    const byId = new Map(equipmentList.map((eq) => [eq.eqId, eq]));
+    return ids
+      .map((id) => byId.get(id))
+      .filter((eq): eq is NonNullable<typeof eq> => Boolean(eq))
+      .slice(0, 4);
+  }, [preferences.recentEquipmentIds, equipmentList]);
 
   const {
     data: tasks,
@@ -86,9 +111,9 @@ export function DashboardPage() {
     {
       id: 'qa-inspections',
       label: 'ביקורות',
-      hint: 'ביצוע ותיעוד ביקורת',
+      hint: 'פתיחה מהירה ותיעוד ביקורת',
       icon: ClipboardCheck,
-      onClick: () => void navigate({to: '/inspections'}),
+      onClick: () => void navigate({to: '/inspections', search: {mode: 'wizard'}}),
     },
     {
       id: 'qa-scan',
@@ -138,6 +163,47 @@ export function DashboardPage() {
       />
 
       <div className="grid grid-cols-1 gap-[var(--card-gap)] xl:grid-cols-12">
+        {/* 0. Quick Search + Inline QR Scanner */}
+        <div className="xl:col-span-12 xl:order-0">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = quickQuery.trim();
+              void navigate({
+                to: '/equipment',
+                search: trimmed ? {q: trimmed} : {},
+              });
+            }}
+            className="flex items-center gap-2"
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <Input
+                value={quickQuery}
+                onChange={(e) => setQuickQuery(e.target.value)}
+                placeholder="חיפוש מהיר של ציוד, קוד, מחלקה או מספר סידורי..."
+                aria-label="חיפוש מהיר בדף הבית"
+                className="min-h-[44px] ps-9 pe-12"
+              />
+              <button
+                type="button"
+                onClick={handleOpenQrScanner}
+                aria-label="סריקת ברקוד או QR מתוך שורת החיפוש"
+                className="absolute end-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-btn-sm)] text-[var(--interactive-fg)] transition-colors hover:bg-secondary"
+              >
+                <ScanLine className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+            <Button type="submit" variant="secondary" className="min-h-[44px] shrink-0">
+              חיפוש
+            </Button>
+          </form>
+        </div>
+
         {/* 1. Quick Actions — prioritized for technicians on mobile and desktop */}
         <PageSection aria-label="פעולות מהירות" className="xl:col-span-12 xl:order-1">
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
@@ -225,6 +291,87 @@ export function DashboardPage() {
             </Link>
           </div>
         </PageSection>
+
+        {/* 1b. Resume Active Drafts + Recently Opened Equipment */}
+        {savedDrafts.length > 0 || recentEquipment.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3 xl:col-span-12 xl:order-1 xl:grid-cols-12">
+            {savedDrafts.length > 0 ? (
+              <PageSection
+                title="המשך טיוטת ביקורת"
+                className={recentEquipment.length > 0 ? 'xl:col-span-6' : 'xl:col-span-12'}
+              >
+                <div className="space-y-2">
+                  {savedDrafts.slice(0, 3).map((draft) => {
+                    const matchedEq = equipmentList.find((eq) => eq.eqId === draft.eqId);
+                    const label = matchedEq?.name || draft.eqId || 'ללא ציוד משויך';
+                    return (
+                      <Link
+                        key={draft.draftKey}
+                        to="/inspections"
+                        search={
+                          draft.eqId
+                            ? {eqId: draft.eqId, mode: 'wizard'}
+                            : {mode: 'wizard'}
+                        }
+                        className="mech-card flex min-h-[52px] items-center justify-between gap-3 border-[var(--interactive-fg)]/35 bg-accent/15 px-3.5 py-2.5 transition-colors hover:bg-accent/30"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-[length:var(--fs-table)] font-semibold text-foreground">
+                            {label}
+                          </div>
+                          <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">
+                            {draft.eqId ? (
+                              <>
+                                <TechCode>{draft.eqId}</TechCode> ·{' '}
+                              </>
+                            ) : null}
+                            <TechCode>{formatDisplayDate(draft.inspectionDate)}</TechCode>
+                          </div>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[length:var(--fs-badge)] font-semibold text-[var(--interactive-fg)]">
+                          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          <span>המשך</span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </PageSection>
+            ) : null}
+
+            {recentEquipment.length > 0 ? (
+              <PageSection
+                title="נפתחו לאחרונה"
+                className={savedDrafts.length > 0 ? 'xl:col-span-6' : 'xl:col-span-12'}
+              >
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {recentEquipment.map((eq) => (
+                    <Link
+                      key={eq.eqId}
+                      to="/equipment/$id"
+                      params={{id: eq.eqId}}
+                      className="mech-card flex min-h-[52px] items-center gap-2.5 px-3 py-2 transition-colors hover:bg-secondary/45"
+                    >
+                      <Clock
+                        className="h-4 w-4 shrink-0 text-muted-foreground"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-[length:var(--fs-table)] font-medium text-foreground">
+                          {eq.name}
+                        </div>
+                        <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">
+                          <TechCode>{eq.eqId}</TechCode> · {eq.location.department}
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </PageSection>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* 2. Operational Alerts — shown before tasks in DOM order for mobile and desktop */}
         {alerts && alerts.length > 0 ? (

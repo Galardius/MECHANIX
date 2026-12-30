@@ -30,31 +30,31 @@
   --status-archived-border: oklch(0.84 0.01 258);
   --status-archived-fg: oklch(0.36 0.012 258);
 
-  /* Maintenance Frequencies (independent from status) */
-  --freq-monthly: oklch(0.55 0.17 152);
-  --freq-monthly-bg: oklch(0.90 0.08 152);
-  --freq-monthly-border: oklch(0.70 0.14 152);
-  --freq-monthly-fg: oklch(0.24 0.11 152);
+  /* Maintenance Frequencies (independent from status: Green / Orange / Blue / Purple) */
+  --freq-monthly: oklch(0.62 0.21 146);
+  --freq-monthly-bg: oklch(0.92 0.085 148);
+  --freq-monthly-border: oklch(0.68 0.16 146);
+  --freq-monthly-fg: oklch(0.24 0.12 146);
 
-  --freq-quarterly: oklch(0.68 0.19 52);
-  --freq-quarterly-bg: oklch(0.92 0.09 55);
-  --freq-quarterly-border: oklch(0.73 0.16 52);
-  --freq-quarterly-fg: oklch(0.32 0.14 48);
+  --freq-quarterly: oklch(0.65 0.22 44);
+  --freq-quarterly-bg: oklch(0.93 0.085 48);
+  --freq-quarterly-border: oklch(0.71 0.18 44);
+  --freq-quarterly-fg: oklch(0.32 0.15 40);
 
-  --freq-annual: oklch(0.55 0.18 250);
-  --freq-annual-bg: oklch(0.91 0.075 250);
-  --freq-annual-border: oklch(0.70 0.14 250);
-  --freq-annual-fg: oklch(0.25 0.13 250);
+  --freq-annual: oklch(0.56 0.20 254);
+  --freq-annual-bg: oklch(0.91 0.075 252);
+  --freq-annual-border: oklch(0.68 0.16 254);
+  --freq-annual-fg: oklch(0.25 0.14 254);
 
   --freq-exceptional: oklch(0.47 0.014 260);
   --freq-exceptional-bg: oklch(0.92 0.01 260);
   --freq-exceptional-border: oklch(0.76 0.018 260);
   --freq-exceptional-fg: oklch(0.28 0.016 260);
 
-  --freq-vendor: oklch(0.56 0.21 295);
-  --freq-vendor-bg: oklch(0.91 0.08 295);
-  --freq-vendor-border: oklch(0.72 0.15 295);
-  --freq-vendor-fg: oklch(0.26 0.15 295);
+  --freq-vendor: oklch(0.55 0.26 298);
+  --freq-vendor-bg: oklch(0.91 0.09 298);
+  --freq-vendor-border: oklch(0.69 0.19 298);
+  --freq-vendor-fg: oklch(0.26 0.17 298);
 }
 
 .dark {
@@ -84,29 +84,29 @@
   --status-archived-border: oklch(0.36 0.015 258);
   --status-archived-fg: oklch(0.84 0.012 258);
 
-  /* Maintenance Frequencies — Dark Mode */
-  --freq-monthly: oklch(0.74 0.135 155);
-  --freq-monthly-bg: oklch(0.23 0.044 155);
-  --freq-monthly-border: oklch(0.36 0.075 155);
-  --freq-monthly-fg: oklch(0.86 0.095 155);
+  /* Maintenance Frequencies — Dark Mode (Green / Orange / Blue / Purple) */
+  --freq-monthly: oklch(0.75 0.19 148);
+  --freq-monthly-bg: oklch(0.25 0.068 148);
+  --freq-monthly-border: oklch(0.45 0.13 148);
+  --freq-monthly-fg: oklch(0.89 0.12 148);
 
-  --freq-quarterly: oklch(0.76 0.19 52);
-  --freq-quarterly-bg: oklch(0.28 0.09 50);
-  --freq-quarterly-border: oklch(0.55 0.15 52);
-  --freq-quarterly-fg: oklch(0.92 0.09 62);
+  --freq-quarterly: oklch(0.75 0.20 44);
+  --freq-quarterly-bg: oklch(0.27 0.085 42);
+  --freq-quarterly-border: oklch(0.54 0.16 44);
+  --freq-quarterly-fg: oklch(0.91 0.10 52);
 
-  --freq-annual: oklch(0.75 0.125 248);
-  --freq-annual-bg: oklch(0.23 0.048 250);
-  --freq-annual-border: oklch(0.37 0.08 250);
-  --freq-annual-fg: oklch(0.88 0.08 246);
+  --freq-annual: oklch(0.73 0.165 252);
+  --freq-annual-bg: oklch(0.24 0.065 252);
+  --freq-annual-border: oklch(0.46 0.13 252);
+  --freq-annual-fg: oklch(0.89 0.095 250);
 
   --freq-exceptional: oklch(0.70 0.014 260);
   --freq-exceptional-bg: oklch(0.24 0.01 260);
   --freq-exceptional-border: oklch(0.36 0.014 260);
   --freq-exceptional-fg: oklch(0.84 0.012 260);
 
-  --freq-vendor: oklch(0.76 0.145 295);
-  --freq-vendor-bg: oklch(0.25 0.055 295);
-  --freq-vendor-border: oklch(0.40 0.095 295);
-  --freq-vendor-fg: oklch(0.90 0.09 295);
+  --freq-vendor: oklch(0.74 0.22 298);
+  --freq-vendor-bg: oklch(0.26 0.085 298);
+  --freq-vendor-border: oklch(0.50 0.17 298);
+  --freq-vendor-fg: oklch(0.91 0.115 298);
 }

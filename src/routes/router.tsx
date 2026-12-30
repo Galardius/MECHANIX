@@ -18,6 +18,11 @@ import {DashboardPage} from '@/features/dashboard/DashboardPage';
 const LazyMaintenancePage = React.lazy(() =>
   import('@/features/maintenance/MaintenancePage').then((m) => ({default: m.MaintenancePage})),
 );
+const LazyMaintenanceSpecsPage = React.lazy(() =>
+  import('@/features/maintenance/MaintenanceSpecsPage').then((m) => ({
+    default: m.MaintenanceSpecsPage,
+  })),
+);
 const LazyTasksPage = React.lazy(() =>
   import('@/features/tasks/TasksPage').then((m) => ({default: m.TasksPage})),
 );
@@ -138,6 +143,12 @@ const maintenanceRoute = createRoute({
   component: () => withRouteSuspense(<LazyMaintenancePage />),
 });
 
+const maintenanceSpecsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/maintenance/specs',
+  component: () => withRouteSuspense(<LazyMaintenanceSpecsPage />),
+});
+
 const inspectionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/inspections',
@@ -214,6 +225,7 @@ const baseRoutes = [
   dashboardRoute,
   loginRoute,
   maintenanceRoute,
+  maintenanceSpecsRoute,
   inspectionsRoute,
   tasksRoute,
   equipmentRoute,

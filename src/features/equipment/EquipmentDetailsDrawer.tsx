@@ -42,6 +42,7 @@ import {
   TechCode,
 } from '@/components/common/StatusIndicators';
 import * as React from 'react';
+import {useTheme} from '@/app/providers/ThemeProvider';
 import {useMediaQuery} from '@/hooks/useMediaQuery';
 import {EquipmentQrLabelDialog} from './EquipmentQrLabelDialog';
 
@@ -100,7 +101,22 @@ export function EquipmentDetailsDrawer({
   const {data: signedInspections = []} = useSignedInspections();
   const {data: correctiveActions = []} = useCorrectiveActions();
   const {data: rtsLog = []} = useReturnToServiceLog();
+  const {preferences, updatePreferences} = useTheme();
   const [qrLabelOpen, setQrLabelOpen] = React.useState(false);
+  const lastRecordedEqRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (!open || !equipment) {
+      lastRecordedEqRef.current = null;
+      return;
+    }
+    if (lastRecordedEqRef.current === equipment.eqId) return;
+    lastRecordedEqRef.current = equipment.eqId;
+    const current = preferences.recentEquipmentIds;
+    if (current[0] === equipment.eqId) return;
+    const next = [equipment.eqId, ...current.filter((id) => id !== equipment.eqId)].slice(0, 8);
+    updatePreferences({recentEquipmentIds: next});
+  }, [open, equipment, preferences.recentEquipmentIds, updatePreferences]);
 
   if (!equipment) {
     return null;

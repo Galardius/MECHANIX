@@ -98,7 +98,7 @@ function DayScheduleRow({
         className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-btn-sm)] px-2 py-1 text-start transition-colors hover:bg-secondary/40"
       >
         <div className="flex min-w-0 items-center gap-3">
-          {isWeeklyVendor ? (
+          {isWeeklyVendor || sched.isExternalVendor ? (
             <Building2
               className="h-4 w-4 shrink-0 text-[var(--freq-vendor)]"
               strokeWidth={1.75}

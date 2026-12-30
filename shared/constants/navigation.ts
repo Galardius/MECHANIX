@@ -31,12 +31,43 @@ export interface NavItemConfig {
 export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
   // Group 1 — Core Operations
   {id: 'home', label: 'בית', to: '/', icon: 'home', group: 1},
-  {id: 'maintenance', label: 'לוח טיפולים', to: '/maintenance', icon: 'calendar', group: 1},
-  {id: 'inspections', label: 'ביקורות ותחזוקה', to: '/inspections', icon: 'clipboard-check', group: 1},
+  {
+    id: 'maintenance',
+    label: 'לוח טיפולים',
+    to: '/maintenance',
+    icon: 'calendar',
+    group: 1,
+    children: [
+      {id: 'maintenance-board', label: 'לוח טיפולים', to: '/maintenance'},
+      {id: 'maintenance-annual', label: 'לוח שנתי', to: '/maintenance', search: {view: 'annual'}},
+      {id: 'maintenance-specs', label: 'מפרט טיפולים', to: '/maintenance/specs'},
+    ],
+  },
+  {
+    id: 'inspections',
+    label: 'ביקורות ותחזוקה',
+    to: '/inspections',
+    icon: 'clipboard-check',
+    group: 1,
+    children: [
+      {id: 'inspections-execute', label: 'ביצוע ביקורת', to: '/inspections'},
+      {id: 'inspections-printable', label: 'טפסי A4 להדפסה', to: '/inspections', search: {tab: 'printable'}},
+    ],
+  },
   {id: 'tasks', label: 'משימות', to: '/tasks', icon: 'list-checks', group: 1},
 
   // Group 2 — Assets, Knowledge, Contacts & Documents
-  {id: 'equipment', label: 'ציוד ומערכות', to: '/equipment', icon: 'cpu', group: 2},
+  {
+    id: 'equipment',
+    label: 'ציוד ומערכות',
+    to: '/equipment',
+    icon: 'cpu',
+    group: 2,
+    children: [
+      {id: 'equipment-catalog', label: 'קטלוג ציוד', to: '/equipment'},
+      {id: 'equipment-mapping', label: 'מיפוי ציוד', to: '/equipment', search: {tab: 'mapping'}},
+    ],
+  },
   {id: 'knowledge', label: 'תקלות ופתרונות', to: '/knowledge', icon: 'book-open', group: 2},
   {
     id: 'contacts',
@@ -74,6 +105,7 @@ export interface RouteBreadcrumbConfig {
 export const ROUTE_BREADCRUMBS: Record<string, RouteBreadcrumbConfig> = {
   '/': {label: 'בית'},
   '/maintenance': {label: 'לוח טיפולים', parent: '/'},
+  '/maintenance/specs': {label: 'מפרט טיפולים', parent: '/maintenance'},
   '/inspections': {label: 'ביקורות ותחזוקה', parent: '/'},
   '/tasks': {label: 'משימות', parent: '/'},
   '/equipment': {label: 'ציוד ומערכות', parent: '/'},

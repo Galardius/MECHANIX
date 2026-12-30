@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   ExternalLink,
+  FileText,
   Filter,
   Mail,
   Pencil,
@@ -67,9 +68,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {Tabs, TabsContent} from '@/components/ui/tabs';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {ErrorState} from '@/components/feedback/ErrorState';
 import {LoadingState} from '@/components/feedback/LoadingState';
+import {AnnualQuarterlyPlanView} from './AnnualQuarterlyPlanView';
 import {findVendorContactsForEquipment, MaintenanceDaySheet} from './MaintenanceDaySheet';
 import {ScheduleFormDialog} from './ScheduleFormDialog';
 import {
@@ -109,8 +111,27 @@ export function MaintenancePage() {
   const currentYear = getCurrentYear();
   const currentMonthIndex = getCurrentMonthIndex();
 
-  const [activeTab, setActiveTab] = React.useState<'monthly' | 'annual' | 'list'>(() =>
-    routeSearch.view === 'annual' || routeSearch.view === 'list' ? routeSearch.view : 'monthly',
+  const activeTab: 'monthly' | 'annual' | 'list' =
+    routeSearch.view === 'annual' || routeSearch.view === 'list' ? routeSearch.view : 'monthly';
+  const [annualSubView, setAnnualSubView] = React.useState<'quarterly' | 'matrix'>('quarterly');
+  const handleTabChange = React.useCallback(
+    (nextValue: string) => {
+      const nextTab =
+        nextValue === 'annual' || nextValue === 'list' ? nextValue : 'monthly';
+      void navigate({
+        to: '/maintenance',
+        search: (prev: Record<string, unknown>) => {
+          const rest = {...prev};
+          if (nextTab === 'monthly') {
+            delete rest.view;
+            return rest;
+          }
+          return {...rest, view: nextTab};
+        },
+        replace: true,
+      });
+    },
+    [navigate],
   );
   const [query, setQuery] = React.useState('');
   const [frequencyFilter, setFrequencyFilter] = React.useState<string>('all');
@@ -510,19 +531,26 @@ export function MaintenancePage() {
   return (
     <PageContainer maxWidth="dashboard" className="print-landscape">
       <div className="w-full space-y-4">
-        <Tabs
-          value={activeTab}
-          onValueChange={(v) => setActiveTab(v as 'monthly' | 'annual' | 'list')}
-          className="space-y-3"
-        >
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-3">
           {/* Quiet header: equal-height frameless tabs, symmetrical alignment */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="no-print flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center justify-between gap-2.5 sm:justify-start">
               <h1 className="mech-page-title text-foreground">
                 <span className="sr-only">לוח טיפולים ותחזוקה מונעת</span>
                 <span aria-hidden="true">לוח טיפולים</span>
               </h1>
               <div className="no-print flex items-center gap-1.5 sm:hidden">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="מפרט טיפולים"
+                  title="מפרט טיפולים"
+                >
+                  <Link to="/maintenance/specs">
+                    <FileText className="h-4 w-4" strokeWidth={1.75} />
+                  </Link>
+                </Button>
                 <Button
                   type="button"
                   variant={filtersOpen || hasFilters ? 'secondary' : 'ghost'}
@@ -543,8 +571,20 @@ export function MaintenancePage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <TabsList aria-label="תצוגות לוח טיפולים" className="no-print">
+                <TabsTrigger value="monthly">חודשי</TabsTrigger>
+                <TabsTrigger value="annual">לוח שנתי</TabsTrigger>
+                <TabsTrigger value="list">רשימה</TabsTrigger>
+              </TabsList>
+
               <div className="no-print hidden items-center gap-1.5 sm:flex">
+                <Button asChild variant="ghost" size="sm" className="h-9">
+                  <Link to="/maintenance/specs">
+                    <FileText className="h-4 w-4" strokeWidth={1.75} />
+                    <span>מפרט טיפולים</span>
+                  </Link>
+                </Button>
                 <Button
                   type="button"
                   variant={filtersOpen || hasFilters ? 'secondary' : 'ghost'}
@@ -681,42 +721,72 @@ export function MaintenancePage() {
             />
           ) : null}
 
-          {/* Annual view year selector */}
+          {/* Annual view mode switcher + year selector */}
           {activeTab === 'annual' ? (
-            <div className="no-print flex items-center justify-end gap-1.5">
-              <Button
-                type="button"
-                variant="secondary"
-                size="xs"
-                onClick={() => setSelectedYear((y) => y - 1)}
-                aria-label="שנה קודמת"
-              >
-                <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
-              </Button>
-              <Select
-                value={String(selectedYear)}
-                onValueChange={(val) => setSelectedYear(Number(val))}
-              >
-                <SelectTrigger className="h-8 w-[96px]" aria-label="בחירת שנה">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {yearOptions.map((y) => (
-                    <SelectItem key={y} value={String(y)}>
-                      {y}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="secondary"
-                size="xs"
-                onClick={() => setSelectedYear((y) => y + 1)}
-                aria-label="שנה הבאה"
-              >
-                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
-              </Button>
+            <div className="no-print flex flex-wrap items-center justify-between gap-2">
+              <fieldset className="m-0 inline-flex items-center gap-1 rounded-[var(--radius-btn-sm)] border border-border bg-secondary/35 p-0.5">
+                <legend className="sr-only">תצוגת לוח שנתי</legend>
+                <button
+                  type="button"
+                  onClick={() => setAnnualSubView('quarterly')}
+                  aria-pressed={annualSubView === 'quarterly'}
+                  className={
+                    annualSubView === 'quarterly'
+                      ? 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] bg-card px-3 text-[length:var(--fs-badge)] font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                      : 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] px-3 text-[length:var(--fs-badge)] font-medium text-muted-foreground hover:text-foreground'
+                  }
+                >
+                  תוכנית רבעונית (Q1–Q4)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnnualSubView('matrix')}
+                  aria-pressed={annualSubView === 'matrix'}
+                  className={
+                    annualSubView === 'matrix'
+                      ? 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] bg-card px-3 text-[length:var(--fs-badge)] font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                      : 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] px-3 text-[length:var(--fs-badge)] font-medium text-muted-foreground hover:text-foreground'
+                  }
+                >
+                  מטריצה 12 חודשים
+                </button>
+              </fieldset>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => setSelectedYear((y) => y - 1)}
+                  aria-label="שנה קודמת"
+                >
+                  <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                </Button>
+                <Select
+                  value={String(selectedYear)}
+                  onValueChange={(val) => setSelectedYear(Number(val))}
+                >
+                  <SelectTrigger className="h-8 w-[96px]" aria-label="בחירת שנה">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {yearOptions.map((y) => (
+                      <SelectItem key={y} value={String(y)}>
+                        {y}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => setSelectedYear((y) => y + 1)}
+                  aria-label="שנה הבאה"
+                >
+                  <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+                </Button>
+              </div>
             </div>
           ) : null}
 
@@ -740,16 +810,27 @@ export function MaintenancePage() {
             />
           </TabsContent>
 
-        {/* TAB 2: Annual 12-Month Matrix */}
-        <TabsContent value="annual">
-          <MaintenanceAnnualMatrixView
-            filteredSchedules={filteredSchedules}
-            selectedYear={selectedYear}
-            currentYear={currentYear}
-            currentMonthIndex={currentMonthIndex}
-            scheduleCountByEquipment={scheduleCountByEquipment}
-            onSelectSchedule={setDetailScheduleId}
-          />
+        {/* TAB 2: Annual Schedule (Q1-Q4 Quarterly Master Plan or Live 12-Month Matrix) */}
+        <TabsContent value="annual" className="mt-0">
+          {annualSubView === 'quarterly' ? (
+            <AnnualQuarterlyPlanView
+              selectedYear={selectedYear}
+              currentYear={currentYear}
+              currentMonthIndex={currentMonthIndex}
+              searchQuery={query}
+              externalFrequencyFilter={frequencyFilter}
+              externalExecutorFilter={executorFilter}
+            />
+          ) : (
+            <MaintenanceAnnualMatrixView
+              filteredSchedules={filteredSchedules}
+              selectedYear={selectedYear}
+              currentYear={currentYear}
+              currentMonthIndex={currentMonthIndex}
+              scheduleCountByEquipment={scheduleCountByEquipment}
+              onSelectSchedule={setDetailScheduleId}
+            />
+          )}
         </TabsContent>
 
         {/* TAB 3: Schedules Data Table */}

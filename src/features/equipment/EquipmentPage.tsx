@@ -62,6 +62,8 @@ import {ErrorState} from '@/components/feedback/ErrorState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {EquipmentDetailsDrawer} from './EquipmentDetailsDrawer';
 import {EquipmentFormDialog} from './EquipmentFormDialog';
+import {EquipmentMappingView} from './EquipmentMappingView';
+import {EquipmentMobileBrowse} from './EquipmentMobileBrowse';
 
 export interface EquipmentSearchParams {
   family?: string;
@@ -96,7 +98,9 @@ export function EquipmentPage() {
   const familyFilter = searchParams.family ?? ALL_VALUE;
 
   const activeTab =
-    searchParams.tab === 'families' || searchParams.tab === 'locations'
+    searchParams.tab === 'mapping' ||
+    searchParams.tab === 'families' ||
+    searchParams.tab === 'locations'
       ? searchParams.tab
       : 'equipment';
   const query = searchParams.q ?? '';
@@ -105,6 +109,7 @@ export function EquipmentPage() {
   const statusFilter = searchParams.status ?? ALL_VALUE;
 
   const [showArchivedEquipment, setShowArchivedEquipment] = React.useState(false);
+  const [equipmentViewMode, setEquipmentViewMode] = React.useState<'list' | 'browse'>('list');
   const [selectedEqId, setSelectedEqId] = React.useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
@@ -508,6 +513,7 @@ export function EquipmentPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="equipment">ציוד</TabsTrigger>
+            <TabsTrigger value="mapping">מיפוי ציוד</TabsTrigger>
             <TabsTrigger value="families">קטגוריות ומשפחות</TabsTrigger>
             <TabsTrigger value="locations">מחלקות ומיקומים</TabsTrigger>
           </TabsList>
@@ -649,12 +655,43 @@ export function EquipmentPage() {
               </>
             }
             end={
-              hasActiveFilters ? (
-                <Button type="button" variant="secondary" size="sm" onClick={clearFilters}>
-                  <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
-                  <span>ניקוי סינון</span>
-                </Button>
-              ) : null
+              <div className="flex flex-wrap items-center gap-2">
+                <fieldset
+                  className="m-0 inline-flex items-center gap-0.5 rounded-[var(--radius-btn-sm)] border border-border bg-secondary/35 p-0.5"
+                  aria-label="אופן תצוגת ציוד"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={equipmentViewMode === 'list'}
+                    onClick={() => setEquipmentViewMode('list')}
+                    className={
+                      equipmentViewMode === 'list'
+                        ? 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] bg-card px-2.5 text-[length:var(--fs-badge)] font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                        : 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 text-[length:var(--fs-badge)] font-medium text-muted-foreground hover:text-foreground'
+                    }
+                  >
+                    רשימה
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={equipmentViewMode === 'browse'}
+                    onClick={() => setEquipmentViewMode('browse')}
+                    className={
+                      equipmentViewMode === 'browse'
+                        ? 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] bg-card px-2.5 text-[length:var(--fs-badge)] font-semibold text-foreground shadow-[var(--shadow-xs)]'
+                        : 'h-7 cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 text-[length:var(--fs-badge)] font-medium text-muted-foreground hover:text-foreground'
+                    }
+                  >
+                    לפי קטגוריות
+                  </button>
+                </fieldset>
+                {hasActiveFilters ? (
+                  <Button type="button" variant="secondary" size="sm" onClick={clearFilters}>
+                    <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
+                    <span>ניקוי סינון</span>
+                  </Button>
+                ) : null}
+              </div>
             }
           />
 
@@ -662,6 +699,11 @@ export function EquipmentPage() {
             <Card>
               <LoadingState rows={5} />
             </Card>
+          ) : equipmentViewMode === 'browse' ? (
+            <EquipmentMobileBrowse
+              equipment={filteredEquipment}
+              onSelectEquipment={openDrawer}
+            />
           ) : (
             <DataTable
               columns={columns}
@@ -931,6 +973,11 @@ export function EquipmentPage() {
               })}
             </div>
           </PageSection>
+        </TabsContent>
+
+        {/* Tab: Equipment Mapping (114 records, 14 serials, 24 departments beds/cribs) */}
+        <TabsContent value="mapping" className="space-y-4">
+          <EquipmentMappingView />
         </TabsContent>
       </Tabs>
 

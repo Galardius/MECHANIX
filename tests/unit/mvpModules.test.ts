@@ -120,9 +120,14 @@ describe('Isolated Demo operational store RBAC & domain separation', () => {
   it('enforces RBAC on corrective action closure and Return to Service without touching UI prefs', () => {
     window.localStorage.setItem('mechanix_2_ui_prefs_v1', '{"sentinel":true}');
 
+    // Barzilai seed has no pre-opened corrective actions and all equipment is
+    // active, so set up the down/maintenance states through the store itself.
+    const downEqId = 'BZ-EQ-002';
+    const maintenanceEqId = 'BZ-EQ-004';
+
     // Viewer cannot create corrective actions
     const viewerCreate = demoOperationalStore.createCorrectiveAction(viewerUser, {
-      eqId: 'AC-OR-01',
+      eqId: downEqId,
       title: 'בדיקת צופה',
       description: 'ניסיון לא מורשה',
       severity: 'low',
@@ -130,54 +135,78 @@ describe('Isolated Demo operational store RBAC & domain separation', () => {
     });
     expect(viewerCreate.ok).toBe(false);
 
+    // Technician opens a corrective action and marks the equipment down
+    const created = demoOperationalStore.createCorrectiveAction(techUser, {
+      eqId: downEqId,
+      title: 'לחץ נמוך באוטוקלב חדר ניתוח',
+      description: 'נדרש טיפול ואישור סגירה מורשה',
+      severity: 'high',
+      dueIso: '2026-12-30',
+      setEquipmentStatus: 'down',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const actionId = created.data.actionId;
+    expect(
+      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === downEqId)?.status,
+    ).toBe('down');
+
     // Technician cannot approve closure or return 'down' equipment to service
     const techClosure = demoOperationalStore.approveCorrectiveActionClosure(
       techUser,
-      'CA-DEMO-101',
+      actionId,
       'טכנאי מנסה לסגור',
     );
     expect(techClosure.ok).toBe(false);
 
     const techDownRts = demoOperationalStore.authorizeReturnToService(
       techUser,
-      'DEMO-CMP-02',
+      downEqId,
       'טכנאי מנסה להחזיר מושבת',
     );
     expect(techDownRts.ok).toBe(false);
 
     // Technician CAN return 'maintenance' equipment to service with rationale
+    const maintenanceAction = demoOperationalStore.createCorrectiveAction(techUser, {
+      eqId: maintenanceEqId,
+      title: 'טיפול שוטף במכונות שטיפה',
+      description: 'הציוד הועבר לתחזוקה',
+      severity: 'medium',
+      dueIso: '2026-12-30',
+      setEquipmentStatus: 'maintenance',
+    });
+    expect(maintenanceAction.ok).toBe(true);
     const techMaintRts = demoOperationalStore.authorizeReturnToService(
       techUser,
-      'ML-03',
+      maintenanceEqId,
       'בדיקת תקינות לאחר תחזוקה הושלמה בהצלחה',
     );
     expect(techMaintRts.ok).toBe(true);
     expect(
-      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'ML-03')?.status,
+      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === maintenanceEqId)
+        ?.status,
     ).toBe('active');
 
-    // Manager approves closure of CA-DEMO-101 -> closes action & resolves alert, NEVER auto-returns DEMO-CMP-02 to active
+    // Manager approves closure -> closes action & resolves alert, NEVER auto-returns down equipment to active
     const mgrClosure = demoOperationalStore.approveCorrectiveActionClosure(
       managerUser,
-      'CA-DEMO-101',
+      actionId,
       'אושרה סגירת הפעולה לאחר בדיקה',
     );
     expect(mgrClosure.ok).toBe(true);
     expect(
-      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'DEMO-CMP-02')
-        ?.status,
+      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === downEqId)?.status,
     ).toBe('down');
 
     // Manager explicitly authorizes Return to Service for 'down' equipment
     const mgrDownRts = demoOperationalStore.authorizeReturnToService(
       managerUser,
-      'DEMO-CMP-02',
+      downEqId,
       'אומת לחץ תקין ואושרה החזרה מלאה לשירות',
     );
     expect(mgrDownRts.ok).toBe(true);
     expect(
-      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'DEMO-CMP-02')
-        ?.status,
+      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === downEqId)?.status,
     ).toBe('active');
 
     // Isolated storage check
@@ -186,25 +215,40 @@ describe('Isolated Demo operational store RBAC & domain separation', () => {
   });
 
   it('creates a linked corrective action and active alert when signing passed_with_issues without changing equipment status', () => {
+    // Put the equipment in 'down' first so we can prove signing does not change it
+    const setup = demoOperationalStore.createCorrectiveAction(techUser, {
+      eqId: 'BZ-EQ-002',
+      title: 'השבתה לפני ביקורת',
+      description: 'הציוד מושבת עד לטיפול',
+      severity: 'high',
+      dueIso: '2026-12-30',
+      setEquipmentStatus: 'down',
+    });
+    expect(setup.ok).toBe(true);
+
     const beforeCount = demoOperationalStore.getState().correctiveActions.length;
     const entry = demoOperationalStore.recordSignedInspection({
-      eqId: 'DEMO-CMP-02',
-      eqName: 'מדחס אוויר טכני (דוגמה)',
-      locationLabel: 'חדר מכונות (הדגמה)',
-      templateId: 'demo-tpl-single',
+      eqId: 'BZ-EQ-002',
+      eqName: 'אוטוקלב חדר ניתוח (85 ליטר) — חדר ניתוח',
+      locationLabel: 'מבנה כירורגי · חדר ניתוח',
+      templateId: 'TPL-AUTOCLAVE-Q',
       inspectionDate: '2026-12-27',
-      technicianName: 'טכנאי הדגמה',
-      signatureName: 'טכנאי הדגמה',
+      technicianName: techUser.fullName,
+      signatureName: techUser.fullName,
       result: 'passed_with_issues',
       failedItemsCount: 1,
     });
 
     expect(entry.correctiveActionId).toBeDefined();
     expect(demoOperationalStore.getState().correctiveActions.length).toBe(beforeCount + 1);
+    expect(
+      demoOperationalStore
+        .getState()
+        .alerts.some((a) => a.eqId === 'BZ-EQ-002' && a.detail.includes(entry.correctiveActionId!)),
+    ).toBe(true);
     // Equipment status MUST remain unchanged ('down')
     expect(
-      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'DEMO-CMP-02')
-        ?.status,
+      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'BZ-EQ-002')?.status,
     ).toBe('down');
 
     // New vendor certificate starts pending_verification and requires manager/admin to verify

@@ -24,7 +24,7 @@ describe('Batch 1 — Admin-gated Equipment, Locations & Categories CRUD', () =>
     setClockProvider(() => new Date('2026-06-15T09:00:00Z'));
 
     const payload = {
-      eqId: 'DEMO-NEW-01',
+      eqId: 'BZ-EQ-900',
       name: 'משאבת ואקום בדיקה',
       family: 'משאבות',
       category: 'מערכות אוויר ומים',
@@ -34,7 +34,7 @@ describe('Batch 1 — Admin-gated Equipment, Locations & Categories CRUD', () =>
       model: 'VAC-300',
       serialNumber: 'SN-VAC-001',
       assetNumber: 'AST-VAC-001',
-      qrCode: 'MECH:DEMO-NEW-01',
+      qrCode: 'MECH:BZ-EQ-900',
       building: 'מבנה מרכזי',
       floor: 'קומה 1',
       department: 'תשתיות טכניות',
@@ -52,7 +52,7 @@ describe('Batch 1 — Admin-gated Equipment, Locations & Categories CRUD', () =>
     const created = demoOperationalStore.createEquipment(adminUser, payload);
     expect(created.ok).toBe(true);
     if (created.ok) {
-      expect(created.data.eqId).toBe('DEMO-NEW-01');
+      expect(created.data.eqId).toBe('BZ-EQ-900');
       expect(created.data.quantity).toBe(3);
       expect(created.data.isUnscheduled).toBe(true);
       expect(created.data.scheduleSummary).toBeUndefined();
@@ -63,15 +63,15 @@ describe('Batch 1 — Admin-gated Equipment, Locations & Categories CRUD', () =>
     expect(
       demoOperationalStore.createEquipment(adminUser, {
         ...payload,
-        eqId: 'DEMO-NEW-02',
-        qrCode: 'MECH:DEMO-NEW-01',
+        eqId: 'BZ-EQ-901',
+        qrCode: 'MECH:BZ-EQ-900',
       }).ok,
     ).toBe(false);
     expect(
       demoOperationalStore.createEquipment(adminUser, {
         ...payload,
-        eqId: 'DEMO-NEW-02',
-        qrCode: 'MECH:DEMO-NEW-02',
+        eqId: 'BZ-EQ-901',
+        qrCode: 'MECH:BZ-EQ-901',
         serialNumber: 'SN-VAC-001',
       }).ok,
     ).toBe(false);
@@ -79,10 +79,10 @@ describe('Batch 1 — Admin-gated Equipment, Locations & Categories CRUD', () =>
     // Persists in isolated storage key
     const persistedRaw = window.localStorage.getItem(DEMO_OPS_STORAGE_KEY);
     expect(persistedRaw).not.toBeNull();
-    expect(persistedRaw).toContain('DEMO-NEW-01');
+    expect(persistedRaw).toContain('BZ-EQ-900');
 
     // Edit equipment
-    const edited = demoOperationalStore.updateEquipment(adminUser, 'DEMO-NEW-01', {
+    const edited = demoOperationalStore.updateEquipment(adminUser, 'BZ-EQ-900', {
       ...payload,
       name: 'משאבת ואקום בדיקה — מעודכנת',
       quantity: 4,
@@ -94,15 +94,15 @@ describe('Batch 1 — Admin-gated Equipment, Locations & Categories CRUD', () =>
     }
 
     // Archive and restore (no permanent delete)
-    expect(demoOperationalStore.archiveEquipment(managerUser, 'DEMO-NEW-01').ok).toBe(false);
-    const archived = demoOperationalStore.archiveEquipment(adminUser, 'DEMO-NEW-01');
+    expect(demoOperationalStore.archiveEquipment(managerUser, 'BZ-EQ-900').ok).toBe(false);
+    const archived = demoOperationalStore.archiveEquipment(adminUser, 'BZ-EQ-900');
     expect(archived.ok).toBe(true);
     if (archived.ok) {
       expect(archived.data.status).toBe('archived');
       expect(archived.data.previousStatusBeforeArchive).toBe('active');
     }
 
-    const restored = demoOperationalStore.restoreEquipment(adminUser, 'DEMO-NEW-01');
+    const restored = demoOperationalStore.restoreEquipment(adminUser, 'BZ-EQ-900');
     expect(restored.ok).toBe(true);
     if (restored.ok) {
       expect(restored.data.status).toBe('active');
@@ -132,27 +132,27 @@ describe('Batch 1 — Admin-gated Equipment, Locations & Categories CRUD', () =>
     });
     expect(updatedLoc.ok).toBe(true);
 
-    const eq = demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'US-80-1')!;
+    const eq = demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'BZ-EQ-001')!;
     expect(eq.location.department).toBe('אספקה סטרילית ראשית');
     expect(eq.location.floor).toBe('קומה 1');
 
     const sched = demoOperationalStore
       .getMaintenanceSchedules()
-      .find((s) => s.eqId === 'US-80-1')!;
+      .find((s) => s.eqId === 'BZ-EQ-001')!;
     expect(sched.department).toBe('אספקה סטרילית ראשית');
 
     // Category rename propagation
     const cat = demoOperationalStore
       .getManagedCategories()
-      .find((c) => c.name === 'עיקור וחיטוי')!;
+      .find((c) => c.name === 'עיקור ושטיפה')!;
     const updatedCat = demoOperationalStore.updateCategory(adminUser, cat.categoryId, {
-      name: 'עיקור וחיטוי מרכזי',
+      name: 'עיקור ושטיפה מרכזי',
       defaultFamily: cat.defaultFamily,
     });
     expect(updatedCat.ok).toBe(true);
     expect(
-      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'US-80-1')?.category,
-    ).toBe('עיקור וחיטוי מרכזי');
+      demoOperationalStore.getEquipmentWithOverrides().find((e) => e.eqId === 'BZ-EQ-001')?.category,
+    ).toBe('עיקור ושטיפה מרכזי');
   });
 });
 
@@ -160,19 +160,19 @@ describe('Batch 1 — Preventive Maintenance Board, Calendar Math & Dashboard Sy
   it('supports multiple schedules per equipment, archive/restore, and preserves unscheduled Rule 6', async () => {
     setClockProvider(() => new Date('2026-06-15T09:00:00Z'));
 
-    // Unscheduled equipment remains unscheduled by default
-    const acDn01 = await mechanixService.getEquipmentById('AC-DN-01');
-    expect(acDn01?.isUnscheduled).toBe(true);
-    expect(acDn01?.scheduleSummary).toBeUndefined();
+    // Unscheduled equipment remains unscheduled by default (Rule 6)
+    const unscheduled = await mechanixService.getEquipmentById('BZ-EQ-009');
+    expect(unscheduled?.isUnscheduled).toBe(true);
+    expect(unscheduled?.scheduleSummary).toBeUndefined();
 
-    // AC-OR-01 starts with 2 schedules; Admin adds a 3rd exceptional schedule
-    const initialForAcOr = demoOperationalStore
+    // BZ-EQ-002 starts with 1 seed schedule; Admin adds a 2nd exceptional schedule
+    const initialForEq = demoOperationalStore
       .getMaintenanceSchedules()
-      .filter((s) => s.eqId === 'AC-OR-01');
-    expect(initialForAcOr.length).toBe(2);
+      .filter((s) => s.eqId === 'BZ-EQ-002');
+    expect(initialForEq.length).toBe(1);
 
     const newSchedInput = {
-      eqId: 'AC-OR-01',
+      eqId: 'BZ-EQ-002',
       title: 'בדיקת כיול חריגה לאחר עדכון בקר',
       frequency: 'exceptional' as const,
       policy: 'fixed_calendar' as const,
@@ -224,10 +224,10 @@ describe('Batch 1 — Preventive Maintenance Board, Calendar Math & Dashboard Sy
 
     // Signing an inspection linked to the schedule updates lastCompletedIso WITHOUT changing equipment status
     demoOperationalStore.recordSignedInspection({
-      eqId: 'AC-OR-01',
-      eqName: 'אוטוקלב גיבוי חדר ניתוח',
+      eqId: 'BZ-EQ-002',
+      eqName: 'אוטוקלב חדר ניתוח (85 ליטר) — חדר ניתוח',
       locationLabel: 'מבנה כירורגי · חדר ניתוח',
-      templateId: 'demo-tpl-single',
+      templateId: 'TPL-AUTOCLAVE-Q',
       schedId: created.data.schedId,
       inspectionDate: '2026-06-20',
       technicianName: techUser.fullName,

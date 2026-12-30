@@ -97,10 +97,14 @@ export function EquipmentDetailsDrawer({
 }: EquipmentDetailsDrawerProps) {
   const navigate = useNavigate();
   const isMobile = useMediaQuery('(max-width: 767.98px)');
-  const {data: allSchedules = []} = useMaintenanceSchedules({includeArchived: false});
-  const {data: signedInspections = []} = useSignedInspections();
-  const {data: correctiveActions = []} = useCorrectiveActions();
-  const {data: rtsLog = []} = useReturnToServiceLog();
+  const isDrawerActive = open && Boolean(equipment);
+  const {data: allSchedules = []} = useMaintenanceSchedules({
+    includeArchived: false,
+    enabled: isDrawerActive,
+  });
+  const {data: signedInspections = []} = useSignedInspections({enabled: isDrawerActive});
+  const {data: correctiveActions = []} = useCorrectiveActions({enabled: isDrawerActive});
+  const {data: rtsLog = []} = useReturnToServiceLog({enabled: isDrawerActive});
   const {preferences, updatePreferences} = useTheme();
   const [qrLabelOpen, setQrLabelOpen] = React.useState(false);
   const lastRecordedEqRef = React.useRef<string | null>(null);

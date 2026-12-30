@@ -131,11 +131,15 @@ export function useManagedCategories() {
   });
 }
 
-export function useMaintenanceSchedules(options?: {readonly includeArchived?: boolean}) {
+export function useMaintenanceSchedules(options?: {
+  readonly includeArchived?: boolean;
+  readonly enabled?: boolean;
+}) {
   const includeArchived = Boolean(options?.includeArchived);
   return useQuery({
     queryKey: ['maintenance', 'schedules', includeArchived ? 'all' : 'active'],
     queryFn: () => getMechanixDataService().getMaintenanceSchedules({includeArchived}),
+    enabled: options?.enabled ?? true,
   });
 }
 
@@ -146,17 +150,19 @@ export function useTasksByRange(range: TaskTimeRange) {
   });
 }
 
-export function useCorrectiveActions() {
+export function useCorrectiveActions(options?: {readonly enabled?: boolean}) {
   return useQuery({
     queryKey: ['tasks', 'corrective-actions'],
     queryFn: () => getMechanixDataService().getCorrectiveActions(),
+    enabled: options?.enabled ?? true,
   });
 }
 
-export function useReturnToServiceLog() {
+export function useReturnToServiceLog(options?: {readonly enabled?: boolean}) {
   return useQuery({
     queryKey: ['tasks', 'return-to-service'],
     queryFn: () => getMechanixDataService().getReturnToServiceLog(),
+    enabled: options?.enabled ?? true,
   });
 }
 
@@ -167,10 +173,11 @@ export function useUpcomingInspections() {
   });
 }
 
-export function useSignedInspections() {
+export function useSignedInspections(options?: {readonly enabled?: boolean}) {
   return useQuery({
     queryKey: ['inspections', 'signed'],
     queryFn: () => getMechanixDataService().getSignedInspections(),
+    enabled: options?.enabled ?? true,
   });
 }
 
@@ -215,16 +222,20 @@ export function useVendorCertificates(options?: {readonly includeArchived?: bool
 
 export function useTechnicalDocuments(options?: {readonly includeArchived?: boolean}) {
   const includeArchived = Boolean(options?.includeArchived);
+  const isApiMode = resolveDataProviderMode() === 'api';
   return useQuery({
     queryKey: ['documents', 'list', includeArchived ? 'all' : 'active'],
     queryFn: () => getMechanixDataService().getTechnicalDocuments({includeArchived}),
+    enabled: !isApiMode,
   });
 }
 
 export function useNotificationPreferences() {
+  const isApiMode = resolveDataProviderMode() === 'api';
   return useQuery({
     queryKey: ['settings', 'notification-preferences'],
     queryFn: () => getMechanixDataService().getNotificationPreferences(),
+    enabled: !isApiMode,
   });
 }
 

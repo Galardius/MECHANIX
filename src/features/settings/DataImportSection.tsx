@@ -27,6 +27,7 @@ import {
   useMaintenanceSchedules,
   useManagedCategories,
   useManagedLocations,
+  type OperationalQueryDomain,
 } from '@/hooks/useDemoData';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {TechCode} from '@/components/common/StatusIndicators';
@@ -50,6 +51,15 @@ const ALL_IMPORT_ENTITIES: readonly ImportEntityType[] = [
   'maintenance_schedules',
   'contacts',
 ];
+
+const IMPORT_INVALIDATION_DOMAINS: Record<ImportEntityType, readonly OperationalQueryDomain[]> = {
+  equipment: ['equipment', 'dashboard', 'search'],
+  departments: ['equipment'],
+  locations: ['equipment'],
+  categories: ['equipment'],
+  maintenance_schedules: ['maintenance', 'tasks', 'inspections', 'dashboard'],
+  contacts: ['contacts', 'search', 'equipment'],
+};
 
 function downloadCsvFile(content: string, filename: string): void {
   const blob = new Blob([content], {type: 'text/csv;charset=utf-8;'});
@@ -143,7 +153,7 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
         setExecutionError(res.error);
         return;
       }
-      invalidateAll();
+      invalidateAll(IMPORT_INVALIDATION_DOMAINS[res.data.entity]);
       setImportSummary(res.data);
       setRawCsv('');
       setFileName(null);

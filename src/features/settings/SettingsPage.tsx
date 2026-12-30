@@ -93,7 +93,7 @@ export function SettingsPage() {
         return;
       }
       setPrefsOverride(null);
-      invalidateAll();
+      invalidateAll(['settings', 'contacts', 'dashboard']);
       setSettingsFeedback(
         `העדפות ההתראות וחלון תזכורת אישורי ספקים (${clampedDays} ימים) נשמרו וסונכרנו לכל המודולים.`,
       );

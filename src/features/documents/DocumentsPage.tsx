@@ -298,7 +298,7 @@ export function DocumentsPage() {
         setStatusMessage(`המסמך ״${parsed.data.title}״ נוסף למאגר המסמכים הטכניים.`);
       }
 
-      invalidateAll();
+      invalidateAll(['documents', 'search']);
       setDialogOpen(false);
     } finally {
       setIsSaving(false);
@@ -316,7 +316,7 @@ export function DocumentsPage() {
       setStatusMessage(res.error ?? 'פעולת הארכוב נכשלה.');
       return;
     }
-    invalidateAll();
+    invalidateAll(['documents', 'search']);
     setStatusMessage(
       doc.isArchived
         ? `המסמך ״${doc.title}״ שוחזר מהארכיון.`

@@ -47,18 +47,19 @@ describe('MECHANIX independent Demo MVP modules', () => {
     expect(screen.getByRole('button', {name: 'חודש הבא'})).toBeInTheDocument();
 
     // 4–6. Select a scheduled day in Dec 2026 and verify the day drawer opens.
-    // NOTE: seed schedules currently anchor on "today", so occurrences cluster
-    // on the anchor day; assert the flow, not a specific plan day.
-    const dayButton = await screen.findByRole(
+    // Seed schedules anchor on their planned next due date, so occurrences
+    // spread across plan days instead of clustering on the seeding day.
+    const dayButtons = await screen.findAllByRole(
       'button',
       {name: /^\d+ בדצמבר,\s*\d+\s*טיפולים$/},
       {timeout: 5000},
     );
-    await user.click(dayButton);
+    expect(dayButtons.length).toBeGreaterThan(1);
+    await user.click(dayButtons[0]!);
 
     const drawer = await screen.findByRole('dialog');
     expect(within(drawer).getByRole('heading', {name: /בדצמבר/})).toBeInTheDocument();
-    expect(within(drawer).getAllByText(/מכונות שטיפה Miele/).length).toBeGreaterThan(0);
+    expect(within(drawer).getAllByText(/טיפולים/).length).toBeGreaterThan(0);
     expect(within(drawer).getAllByRole('button', {name: 'ביצוע ביקורת'}).length).toBeGreaterThan(0);
 
     // 7. Close drawer and verify return to the monthly calendar

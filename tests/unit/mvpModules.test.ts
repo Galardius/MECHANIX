@@ -2,6 +2,8 @@ import {afterEach, describe, expect, it} from 'vitest';
 import {setClockProvider} from '@shared/domain/clock';
 import {
   computeNextDueIso,
+  projectScheduleDatesForMonth,
+  projectScheduleDatesForYear,
   projectScheduleMonthsForYear,
 } from '@shared/domain/maintenanceSchedule';
 import {
@@ -10,7 +12,7 @@ import {
   clampCertificateAlertDays,
   evaluateVendorCertificate,
 } from '@shared/domain/vendorCertificates';
-import {DEMO_USERS} from '@/services/demoFixtures';
+import {DEMO_USERS, buildDemoMaintenanceSchedules} from '@/services/demoFixtures';
 import {DEMO_OPS_STORAGE_KEY, demoOperationalStore} from '@/services/demoOperationalStore';
 
 const techUser = DEMO_USERS.find((u) => u.role === 'technician')!;
@@ -45,6 +47,32 @@ describe('Maintenance scheduling rules (calendar math & fixed vs floating)', () 
       2026,
     );
     expect(monthlyMonths).toHaveLength(12);
+  });
+
+  it('anchors demo seed schedules on their planned next due date so calendar occurrences spread across days', () => {
+    setClockProvider(() => new Date('2026-12-14T10:00:00.000Z'));
+    const schedules = buildDemoMaintenanceSchedules();
+    expect(schedules.length).toBeGreaterThan(0);
+
+    // Seed anchor must sit on the fixed-calendar cadence (the planned date),
+    // not on the seeding day, otherwise every occurrence clusters on "today".
+    for (const schedule of schedules) {
+      expect(schedule.anchorIso).toBe(schedule.nextDueIso);
+      expect(
+        projectScheduleDatesForYear(schedule, Number(schedule.nextDueIso.slice(0, 4))),
+      ).toContain(schedule.nextDueIso);
+    }
+
+    const decemberDays = new Set<string>();
+    let onSeedDay = 0;
+    for (const schedule of schedules) {
+      for (const iso of projectScheduleDatesForMonth(schedule, 2026, 11)) {
+        decemberDays.add(iso);
+        if (iso === '2026-12-14') onSeedDay += 1;
+      }
+    }
+    expect(decemberDays.size).toBeGreaterThan(1);
+    expect(onSeedDay).toBeLessThan(schedules.length);
   });
 });
 

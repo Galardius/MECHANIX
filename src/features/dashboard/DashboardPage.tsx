@@ -106,6 +106,7 @@ export function DashboardPage() {
       label: 'משימות',
       hint: 'פעולות מתקנות והחזרה לשירות',
       icon: ListChecks,
+      iconToneClass: 'mech-icon-badge-tasks',
       onClick: () => void navigate({to: '/tasks'}),
     },
     {
@@ -113,6 +114,7 @@ export function DashboardPage() {
       label: 'ביקורות',
       hint: 'פתיחה מהירה ותיעוד ביקורת',
       icon: ClipboardCheck,
+      iconToneClass: 'mech-icon-badge-inspections',
       onClick: () => void navigate({to: '/inspections', search: {mode: 'wizard'}}),
     },
     {
@@ -120,6 +122,7 @@ export function DashboardPage() {
       label: 'סריקת מכשיר',
       hint: 'איתור לפי QR או קוד',
       icon: ScanLine,
+      iconToneClass: 'mech-icon-badge-scan',
       onClick: handleOpenQrScanner,
     },
     {
@@ -127,6 +130,7 @@ export function DashboardPage() {
       label: 'אנשי קשר',
       hint: 'ספקים ואישורי שירות',
       icon: Users,
+      iconToneClass: 'mech-icon-badge-contacts',
       onClick: () => void navigate({to: '/contacts'}),
     },
   ] as const;
@@ -187,7 +191,7 @@ export function DashboardPage() {
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="חיפוש מהיר של ציוד, קוד, מחלקה או מספר סידורי..."
                 aria-label="חיפוש מהיר בדף הבית"
-                className="min-h-[44px] ps-9 pe-12"
+                className="min-h-[44px] border-transparent bg-card/85 ps-9 pe-12 shadow-[var(--shadow-xs)] hover:bg-card focus-visible:border-ring/50"
               />
               <button
                 type="button"
@@ -204,12 +208,11 @@ export function DashboardPage() {
           </form>
         </div>
 
-        {/* 1. Quick Actions — prioritized for technicians on mobile and desktop */}
+        {/* 1. Quick Actions — clean borderless tiles with colorful soft-shadow icons */}
         <PageSection aria-label="פעולות מהירות" className="xl:col-span-12 xl:order-1">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
             {quickActions.map((action, index) => {
               const Icon = action.icon;
-              const isAccentTile = action.id === 'qa-tasks' || action.id === 'qa-contacts';
               return (
                 <button
                   key={action.id}
@@ -217,20 +220,18 @@ export function DashboardPage() {
                   onClick={action.onClick}
                   onPointerMove={handleSpotlightPointerMove}
                   style={{'--stagger-index': index} as React.CSSProperties}
-                  className="mech-card mech-spotlight-card mech-stagger-item group flex min-h-[48px] cursor-pointer items-center gap-2 px-2.5 py-2 text-start transition-all duration-[var(--duration-fast)] hover:border-[var(--interactive-fg)]/45 focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99] sm:min-h-[68px] sm:gap-3 sm:px-4 sm:py-3"
+                  className="mech-home-tile mech-spotlight-card mech-stagger-item group flex min-h-[60px] min-w-0 cursor-pointer items-center gap-2.5 px-2.5 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-ring sm:min-h-[76px] sm:gap-3.5 sm:px-4 sm:py-3.5"
                 >
                   <div
                     className={cn(
-                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-border bg-secondary/75 transition-colors duration-[var(--duration-fast)] sm:h-10 sm:w-10',
-                      isAccentTile
-                        ? 'text-[var(--accent-secondary-fg)] group-hover:border-[var(--accent-secondary-border)]/60 group-hover:bg-[var(--accent-secondary-soft)]'
-                        : 'text-[var(--interactive-fg)] group-hover:border-[var(--interactive-fg)]/50 group-hover:bg-accent group-hover:text-accent-foreground',
+                      'mech-icon-badge flex h-9 w-9 shrink-0 items-center justify-center sm:h-11 sm:w-11',
+                      action.iconToneClass,
                     )}
                   >
-                    <Icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.75} aria-hidden="true" />
+                    <Icon className="h-[19px] w-[19px] sm:h-[22px] sm:w-[22px]" strokeWidth={1.85} aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[length:var(--fs-table)] font-semibold leading-tight text-foreground sm:text-[length:var(--fs-body)]">
+                    <div className="truncate text-[length:var(--fs-table)] font-semibold leading-tight text-foreground sm:text-[length:var(--fs-body)]">
                       {action.label}
                     </div>
                     <div className="hidden truncate text-[length:var(--fs-badge)] text-muted-foreground sm:block">
@@ -242,8 +243,8 @@ export function DashboardPage() {
             })}
           </div>
 
-          {/* Live Operational Summary Strip (Spotlight + Animated CountUp + Luminous Rim) */}
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
+          {/* Live Operational Summary Strip — cleaner resting surfaces without heavy borders */}
+          <div className="mt-3.5 grid grid-cols-4 gap-2 sm:gap-3">
             {rangeMetrics.map((metric) => {
               const isSelected = taskRange === metric.key;
               return (
@@ -255,9 +256,8 @@ export function DashboardPage() {
                   onPointerMove={handleSpotlightPointerMove}
                   style={{'--stagger-index': metric.stagger} as React.CSSProperties}
                   className={cn(
-                    'mech-card mech-spotlight-card mech-stagger-item flex min-h-[56px] min-w-0 cursor-pointer flex-col items-center justify-center px-1.5 py-2 text-center transition-all duration-[var(--duration-fast)] hover:border-[var(--interactive-fg)]/45 active:scale-[0.99] sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
-                    isSelected &&
-                      'mech-card-luminous border-[var(--interactive-fg)]/65 bg-accent/25 ring-1 ring-[var(--interactive-fg)]/25',
+                    'mech-metric-tile mech-spotlight-card mech-stagger-item flex min-h-[58px] min-w-0 cursor-pointer flex-col items-center justify-center px-1.5 py-2 text-center focus-visible:outline-2 focus-visible:outline-ring sm:min-h-[82px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
+                    isSelected && 'mech-card-luminous',
                   )}
                 >
                   <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">
@@ -275,7 +275,7 @@ export function DashboardPage() {
               to="/equipment"
               onPointerMove={handleSpotlightPointerMove}
               style={{'--stagger-index': 7} as React.CSSProperties}
-              className="mech-card mech-spotlight-card mech-card-luminous mech-stagger-item flex min-h-[56px] min-w-0 flex-col items-center justify-center px-1.5 py-2 text-center transition-all duration-[var(--duration-fast)] hover:border-input sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
+              className="mech-metric-tile mech-spotlight-card mech-stagger-item flex min-h-[58px] min-w-0 flex-col items-center justify-center px-1.5 py-2 text-center focus-visible:outline-2 focus-visible:outline-ring sm:min-h-[82px] sm:items-start sm:px-4 sm:py-3 sm:text-start"
             >
               <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">ציוד</div>
               <div className="mt-0.5 flex items-baseline justify-center gap-2 sm:mt-1 sm:justify-start">
@@ -421,8 +421,8 @@ export function DashboardPage() {
         ) : null}
 
         {/* 3. Task & Activity Overview — wired to live corrective actions & schedules */}
-        <Card className="mech-card-luminous xl:col-span-7 xl:order-3" data-testid="dashboard-tasks-card">
-          <CardHeader className="flex flex-col gap-2.5 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <Card className="mech-card-soft mech-card-luminous xl:col-span-7 xl:order-3" data-testid="dashboard-tasks-card">
+          <CardHeader className="flex flex-col gap-2.5 border-b border-[var(--border-subtle)] pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <CardTitle>משימות ופעילויות</CardTitle>
             <Tabs
               value={taskRange}
@@ -515,8 +515,8 @@ export function DashboardPage() {
         </Card>
 
         {/* 4. Upcoming Maintenance — wired to live active schedules with links to Equipment, Schedule & Inspection */}
-        <Card className="mech-card-luminous xl:col-span-5 xl:order-4" data-testid="dashboard-upcoming-card">
-          <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <Card className="mech-card-soft mech-card-luminous xl:col-span-5 xl:order-4" data-testid="dashboard-upcoming-card">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
             <CardTitle>טיפולים וביקורות קרובים</CardTitle>
             <div className="flex shrink-0 items-center gap-1">
               <Button asChild variant="ghost" size="xs">

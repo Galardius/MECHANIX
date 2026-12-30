@@ -60,7 +60,7 @@ function readDraftMap(
     }
     return {ok: true, data: parsed as Record<string, InspectionDraftSnapshot>};
   } catch {
-    return {ok: false, error: 'לא ניתן לקרוא את מאגר טיוטות ההדגמה.'};
+    return {ok: false, error: 'לא ניתן לקרוא את מאגר הטיוטות המקומי.'};
   }
 }
 

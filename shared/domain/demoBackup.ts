@@ -278,7 +278,7 @@ function deriveLocationsFromEquipment(equipment: readonly EquipmentRecord[]): re
     const key = [norm(eq.location.building), norm(eq.location.department), norm(eq.location.floor), norm(eq.location.room)].join('::');
     if (!seen.has(key)) {
       seen.set(key, {
-        locationId: `LOC-DEMO-${String(idx).padStart(2, '0')}`,
+        locationId: `LOC-BZ-${String(idx).padStart(2, '0')}`,
         building: eq.location.building,
         floor: eq.location.floor,
         department: eq.location.department,
@@ -301,7 +301,7 @@ function deriveCategoriesFromEquipment(equipment: readonly EquipmentRecord[]): r
     const key = norm(eq.category);
     if (!seen.has(key)) {
       seen.set(key, {
-        categoryId: `CAT-DEMO-${String(idx).padStart(2, '0')}`,
+        categoryId: `CAT-BZ-${String(idx).padStart(2, '0')}`,
         name: eq.category,
         defaultFamily: eq.family,
         isArchived: false,
@@ -361,7 +361,7 @@ export function validateAndPreviewDemoBackup(
       ok: false,
       detectedVersionLabel: 'היקף לא תואם',
       checksumVerified: false,
-      errors: [`קובץ הגיבוי שייך להיקף ״${obj.scope}״ ואינו גיבוי מקומי של נתוני הדגמה.`],
+      errors: [`קובץ הגיבוי שייך להיקף ״${obj.scope}״ ואינו גיבוי מקומי תואם.`],
       warnings: [],
     };
   }
@@ -397,15 +397,15 @@ export function validateAndPreviewDemoBackup(
     // Raw mechanix_2_demo_ops_v1 snapshot from Batch 1 or Batch 2
     const hasBatch2Entities = Array.isArray(obj.inspectionTemplates) && Array.isArray(obj.contacts);
     detectedVersionLabel = hasBatch2Entities
-      ? 'תצלום מאגר הדגמה מקומי (תואם Batch 2)'
-      : 'תצלום מאגר הדגמה מקומי (תואם Batch 1 — יושלמו שדות חסרים)';
+      ? 'תצלום מאגר מקומי מלא'
+      : 'תצלום מאגר מקומי (יושלמו שדות חסרים)';
     warnings.push('זוהה תצלום גולמי ללא חתימת שלמות (Checksum) — בוצעו בדיקות סכמה ותקינות קשרים.');
   } else {
     return {
       ok: false,
       detectedVersionLabel: 'פורמט לא מזוהה',
       checksumVerified: null,
-      errors: ['הקובץ אינו תואם לפורמט גיבוי הדגמה של MECHANIX (חסר מערך equipment).'],
+      errors: ['הקובץ אינו תואם לפורמט הגיבוי של MECHANIX (חסר מערך equipment).'],
       warnings: [],
     };
   }

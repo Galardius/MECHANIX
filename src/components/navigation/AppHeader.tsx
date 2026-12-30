@@ -232,7 +232,7 @@ export function AppHeader() {
               size="icon-sm"
               onClick={() => setMobileSearchPath(null)}
               aria-label="סגירת חיפוש"
-              className="mech-floating-btn inline-flex h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 rounded-full border-0 bg-transparent text-foreground/75 shadow-none hover:bg-secondary/65 hover:text-foreground lg:hidden"
             >
               <X className="h-4 w-4" strokeWidth={ICON_STROKE_WIDTH} />
             </Button>
@@ -254,9 +254,9 @@ export function AppHeader() {
             onClick={() => setMobileSearchPath(pathname)}
             aria-label="פתיחת חיפוש גלובלי"
             aria-expanded={mobileSearchOpen}
-            className="mech-floating-btn inline-flex h-9 w-9 rounded-full text-muted-foreground hover:text-foreground lg:hidden"
+            className="inline-flex h-10 w-10 rounded-full border-0 bg-transparent text-foreground/80 shadow-none transition-colors hover:bg-secondary/65 hover:text-foreground lg:hidden"
           >
-            <Search className="h-4 w-4" strokeWidth={ICON_STROKE_WIDTH} />
+            <Search className="h-[19px] w-[19px]" strokeWidth={ICON_STROKE_WIDTH} />
           </Button>
 
           {/* Desktop Floating Bell Popover (sole element in top-left corner) */}
@@ -274,13 +274,13 @@ export function AppHeader() {
                           ? `התראות (${unreadAlerts.length} שלא נקראו)`
                           : 'התראות'
                       }
-                      className="mech-floating-btn relative h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
+                      className="relative h-9 w-9 rounded-full border-0 bg-transparent text-foreground/80 shadow-none transition-colors hover:bg-secondary/65 hover:text-foreground"
                     >
-                      <Bell className="h-[18px] w-[18px]" strokeWidth={ICON_STROKE_WIDTH} />
+                      <Bell className="h-[19px] w-[19px]" strokeWidth={ICON_STROKE_WIDTH} />
                       {unreadAlerts.length > 0 ? (
                         <span
                           aria-hidden="true"
-                          className="mech-unread-dot absolute end-2 top-2 h-2 w-2 rounded-full bg-[var(--status-error)] ring-2 ring-card"
+                          className="mech-unread-dot absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--status-error)] ring-2 ring-background"
                         />
                       ) : null}
                     </Button>
@@ -340,13 +340,13 @@ export function AppHeader() {
             aria-label={
               unreadAlerts.length > 0 ? `התראות (${unreadAlerts.length} שלא נקראו)` : 'התראות'
             }
-            className="mech-floating-btn relative h-9 w-9 rounded-full text-muted-foreground hover:text-foreground lg:hidden"
+            className="relative h-10 w-10 rounded-full border-0 bg-transparent text-foreground/80 shadow-none transition-colors hover:bg-secondary/65 hover:text-foreground lg:hidden"
           >
-            <Bell className="h-4 w-4" strokeWidth={ICON_STROKE_WIDTH} />
+            <Bell className="h-[19px] w-[19px]" strokeWidth={ICON_STROKE_WIDTH} />
             {unreadAlerts.length > 0 ? (
               <span
                 aria-hidden="true"
-                className="mech-unread-dot absolute end-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--status-error)] ring-2 ring-card"
+                className="mech-unread-dot absolute end-2 top-2 h-2 w-2 rounded-full bg-[var(--status-error)] ring-2 ring-background"
               />
             ) : null}
           </Button>

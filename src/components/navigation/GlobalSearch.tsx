@@ -230,7 +230,7 @@ export function GlobalSearch({
           }}
           onKeyDown={handleKeyDown}
           placeholder="חיפוש..."
-          className="h-9 w-full rounded-full border border-border/85 bg-card/75 ps-9 pe-8 text-[13px] text-foreground shadow-[var(--shadow-xs)] backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)] placeholder:text-muted-foreground/60 hover:border-input hover:bg-card/90 focus:border-ring focus:bg-card focus:outline-none focus:shadow-[0_0_0_3px_var(--ring-alpha)] [&::-webkit-search-cancel-button]:hidden"
+          className="h-9 w-full rounded-full border border-transparent bg-secondary/55 ps-9 pe-8 text-[13px] text-foreground shadow-none backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)] placeholder:text-muted-foreground/65 hover:bg-secondary/80 focus:border-ring/50 focus:bg-card focus:outline-none focus:shadow-[0_0_0_3px_var(--ring-alpha)] [&::-webkit-search-cancel-button]:hidden"
         />
         {query.length > 0 ? (
           <div className="absolute end-1.5 flex items-center">

@@ -128,7 +128,7 @@ function seedLocationsFromEquipment(
     const key = locationTupleKey(eq.location);
     if (!seen.has(key)) {
       seen.set(key, {
-        locationId: `LOC-DEMO-${String(idx).padStart(2, '0')}`,
+        locationId: `LOC-BZ-${String(idx).padStart(2, '0')}`,
         building: eq.location.building,
         floor: eq.location.floor,
         department: eq.location.department,
@@ -153,7 +153,7 @@ function seedCategoriesFromEquipment(
     const key = norm(eq.category);
     if (!seen.has(key)) {
       seen.set(key, {
-        categoryId: `CAT-DEMO-${String(idx).padStart(2, '0')}`,
+        categoryId: `CAT-BZ-${String(idx).padStart(2, '0')}`,
         name: eq.category,
         defaultFamily: eq.family,
         isArchived: false,
@@ -224,6 +224,54 @@ function readState(): DemoOperationalState {
     }
     const parsed = JSON.parse(raw) as Partial<DemoOperationalState>;
     const initial = buildInitialState();
+
+    // Auto-upgrade stale localStorage snapshots seeded with legacy synthetic DEMO-* fixtures
+    const hasLegacyDemoEquipment =
+      Array.isArray(parsed.equipment) &&
+      parsed.equipment.some(
+        (eq) =>
+          eq.eqId.startsWith('DEMO-') ||
+          eq.eqId === 'AC-OR-01' ||
+          eq.eqId === 'US-80-1' ||
+          eq.eqId === 'ELV-MAIN' ||
+          eq.isSyntheticDemo === true,
+      );
+    if (hasLegacyDemoEquipment) {
+      const upgraded: DemoOperationalState = {
+        ...initial,
+        signedInspections: Array.isArray(parsed.signedInspections)
+          ? parsed.signedInspections.filter((s) => !s.eqId.startsWith('DEMO-'))
+          : [],
+        notificationPreferences:
+          parsed.notificationPreferences && typeof parsed.notificationPreferences === 'object'
+            ? {
+                overdueMaintenanceAlerts:
+                  typeof parsed.notificationPreferences.overdueMaintenanceAlerts === 'boolean'
+                    ? parsed.notificationPreferences.overdueMaintenanceAlerts
+                    : DEFAULT_NOTIFICATION_PREFS.overdueMaintenanceAlerts,
+                inspectionDeficiencyAlerts:
+                  typeof parsed.notificationPreferences.inspectionDeficiencyAlerts === 'boolean'
+                    ? parsed.notificationPreferences.inspectionDeficiencyAlerts
+                    : DEFAULT_NOTIFICATION_PREFS.inspectionDeficiencyAlerts,
+                certificateExpiryAlerts:
+                  typeof parsed.notificationPreferences.certificateExpiryAlerts === 'boolean'
+                    ? parsed.notificationPreferences.certificateExpiryAlerts
+                    : DEFAULT_NOTIFICATION_PREFS.certificateExpiryAlerts,
+                returnToServiceNotifications:
+                  typeof parsed.notificationPreferences.returnToServiceNotifications === 'boolean'
+                    ? parsed.notificationPreferences.returnToServiceNotifications
+                    : DEFAULT_NOTIFICATION_PREFS.returnToServiceNotifications,
+              }
+            : initial.notificationPreferences,
+      };
+      try {
+        storage.setItem(DEMO_OPS_STORAGE_KEY, JSON.stringify(upgraded));
+      } catch {
+        // best effort
+      }
+      return upgraded;
+    }
+
     const equipment =
       Array.isArray(parsed.equipment) && parsed.equipment.length > 0
         ? parsed.equipment
@@ -242,7 +290,9 @@ function readState(): DemoOperationalState {
         ? parsed.maintenanceSchedules
         : initial.maintenanceSchedules,
       inspectionTemplates:
-        Array.isArray(parsed.inspectionTemplates) && parsed.inspectionTemplates.length > 0
+        Array.isArray(parsed.inspectionTemplates) &&
+        parsed.inspectionTemplates.length > 0 &&
+        !parsed.inspectionTemplates.some((tpl) => tpl.templateId.startsWith('demo-tpl-'))
           ? parsed.inspectionTemplates.map((tpl) => ({
               ...tpl,
               version: tpl.version ?? 1,
@@ -250,7 +300,9 @@ function readState(): DemoOperationalState {
             }))
           : initial.inspectionTemplates,
       contacts:
-        Array.isArray(parsed.contacts) && parsed.contacts.length > 0
+        Array.isArray(parsed.contacts) &&
+        parsed.contacts.length > 0 &&
+        !parsed.contacts.some((c) => c.contactId.startsWith('CNT-DEMO-'))
           ? parsed.contacts.map((c) => ({
               ...c,
               isArchived: c.isArchived ?? false,
@@ -544,7 +596,6 @@ export const demoOperationalStore = {
       unscheduledReason:
         input.unscheduledReason ?? 'לא הוגדר תזמון תחזוקה מונעת — ניתן להוסיף תזמון במפורש.',
       templateNote: input.templateNote,
-      isSyntheticDemo: true,
     };
 
     // Ensure location and category are registered if new
@@ -554,7 +605,7 @@ export const demoOperationalStore = {
       : [
           ...state.locations,
           {
-            locationId: nextId('LOC-DEMO', state.locations.length),
+            locationId: nextId('LOC-BZ', state.locations.length),
             building: record.location.building,
             floor: record.location.floor,
             department: record.location.department,
@@ -571,7 +622,7 @@ export const demoOperationalStore = {
       : [
           ...state.categories,
           {
-            categoryId: nextId('CAT-DEMO', state.categories.length),
+            categoryId: nextId('CAT-BZ', state.categories.length),
             name: record.category,
             defaultFamily: record.family,
             isArchived: false,
@@ -665,7 +716,7 @@ export const demoOperationalStore = {
       : [
           ...state.locations,
           {
-            locationId: nextId('LOC-DEMO', state.locations.length),
+            locationId: nextId('LOC-BZ', state.locations.length),
             building: updated.location.building,
             floor: updated.location.floor,
             department: updated.location.department,
@@ -682,7 +733,7 @@ export const demoOperationalStore = {
       : [
           ...state.categories,
           {
-            categoryId: nextId('CAT-DEMO', state.categories.length),
+            categoryId: nextId('CAT-BZ', state.categories.length),
             name: updated.category,
             defaultFamily: updated.family,
             isArchived: false,
@@ -811,7 +862,7 @@ export const demoOperationalStore = {
 
     const today = getTodayIso();
     const record: ManagedLocationRecord = {
-      locationId: nextId('LOC-DEMO', state.locations.length),
+      locationId: nextId('LOC-BZ', state.locations.length),
       building: parsed.data.building,
       department: parsed.data.department,
       floor: parsed.data.floor,
@@ -942,7 +993,7 @@ export const demoOperationalStore = {
 
     const today = getTodayIso();
     const record: ManagedCategoryRecord = {
-      categoryId: nextId('CAT-DEMO', state.categories.length),
+      categoryId: nextId('CAT-BZ', state.categories.length),
       name: parsed.data.name,
       defaultFamily: parsed.data.defaultFamily,
       isArchived: false,
@@ -1077,7 +1128,6 @@ export const demoOperationalStore = {
       anchorIso: input.anchorIso,
       nextDueIso: input.nextDueIso,
       templateNote: input.templateNote,
-      isSyntheticDemo: true,
       isArchived: false,
     };
 
@@ -1222,7 +1272,7 @@ export const demoOperationalStore = {
     }));
 
     const template: InspectionTemplate = {
-      templateId: nextId('TPL-DEMO', state.inspectionTemplates.length),
+      templateId: nextId('TPL-BZ', state.inspectionTemplates.length),
       title: input.title,
       model: input.model,
       equipmentFamily: input.equipmentFamily?.trim() || undefined,
@@ -1231,7 +1281,7 @@ export const demoOperationalStore = {
       mandatoryItemIndices: normalizedItems.filter((i) => i.isMandatory).map((i) => i.index),
       criticalItemIndices: normalizedItems.filter((i) => i.isCritical).map((i) => i.index),
       items: normalizedItems,
-      isDemoTemplate: true,
+      isDemoTemplate: false,
       isArchived: false,
       updatedAtIso: getTodayIso(),
     };
@@ -1429,8 +1479,8 @@ export const demoOperationalStore = {
     let nextAlerts = state.alerts;
 
     if (input.result === 'passed_with_issues') {
-      const actionId = nextId('CA-DEMO', state.correctiveActions.length);
-      const alertId = nextId('ALRT-DEMO', state.alerts.length);
+      const actionId = nextId('CA-BZ', state.correctiveActions.length);
+      const alertId = nextId('ALRT-BZ', state.alerts.length);
       correctiveActionId = actionId;
 
       const summaryDescription =
@@ -1586,8 +1636,8 @@ export const demoOperationalStore = {
 
     const state = readState();
     const today = getTodayIso();
-    const actionId = nextId('CA-DEMO', state.correctiveActions.length);
-    const alertId = nextId('ALRT-DEMO', state.alerts.length);
+    const actionId = nextId('CA-BZ', state.correctiveActions.length);
+    const alertId = nextId('ALRT-BZ', state.alerts.length);
 
     const locationLabel = [equipment.location.building, equipment.location.department]
       .filter(Boolean)
@@ -1860,7 +1910,7 @@ export const demoOperationalStore = {
     };
 
     const nextAlerts = state.alerts.filter(
-      (a) => !(a.eqId === equipment.eqId && a.alertId === 'ALRT-DEMO-1'),
+      (a) => a.eqId !== equipment.eqId,
     );
 
     writeState({
@@ -1930,7 +1980,6 @@ export const demoOperationalStore = {
       partsNote: parts,
       documentReferences: cleanList(data.documentReferences),
       updatedIso: getTodayIso(),
-      isSyntheticDemo: true,
       isArchived: false,
     };
 
@@ -2463,7 +2512,6 @@ export const demoOperationalStore = {
       isArchived: false,
       createdAtIso: today,
       updatedAtIso: today,
-      isSyntheticDemo: true,
     };
 
     writeState({
@@ -2678,7 +2726,6 @@ export const demoOperationalStore = {
             unscheduledReason:
               item.data.unscheduledReason ??
               'יובא ללא תזמון אוטומטי — יש לשייך תוכנית תחזוקה במפורש.',
-            isSyntheticDemo: true,
           };
           nextEquipment = [eqRecord, ...nextEquipment];
 
@@ -2767,7 +2814,6 @@ export const demoOperationalStore = {
             anchorIso: item.data.anchorIso,
             nextDueIso: item.data.nextDueIso,
             templateNote: item.data.templateNote,
-            isSyntheticDemo: true,
             isArchived: false,
           };
           nextSchedules = [schedRecord, ...nextSchedules];

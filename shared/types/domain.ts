@@ -135,7 +135,7 @@ export interface InspectionTemplate {
   readonly mandatoryItemIndices: readonly number[];
   readonly criticalItemIndices: readonly number[];
   readonly items: readonly InspectionTemplateItem[];
-  readonly isDemoTemplate: true;
+  readonly isDemoTemplate?: boolean;
   readonly isArchived?: boolean;
   readonly archivedAtIso?: string;
   readonly updatedAtIso?: string;

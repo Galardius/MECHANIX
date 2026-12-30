@@ -427,7 +427,7 @@ export function DataImportSection({currentUser}: {readonly currentUser: DemoUser
                   />
                   <span>
                     אני מאשר/ת ייבוא אטומי של <TechCode>{preview.validRows.length}</TechCode> רשומות
-                    מסוג <strong>{IMPORT_ENTITY_LABELS[entity]}</strong> {remote ? 'למסד הנתונים המשותף' : 'למאגר ההדגמה המקומי'}, לאחר
+                    מסוג <strong>{IMPORT_ENTITY_LABELS[entity]}</strong> {remote ? 'למסד הנתונים המשותף' : 'למאגר המקומי'}, לאחר
                     בדיקת התצוגה המקדימה.
                   </span>
                 </label>

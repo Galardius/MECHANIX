@@ -45,7 +45,7 @@ export function AuthGuard({children}: AuthGuardProps) {
         title="תצורת האימות אינה תקינה"
         message={
           auth.errorMessage ??
-          'מצב האימות הוגדר ל־Clerk אך ההגדרות הנדרשות חסרות או שגויות. המערכת לא תעבור אוטומטית למצב הדגמה.'
+          'הגדרות האימות (Clerk) חסרות או שגויות. יש להשלים את ההגדרות כדי להתחבר.'
         }
       />
     );

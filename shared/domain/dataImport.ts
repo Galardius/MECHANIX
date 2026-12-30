@@ -30,7 +30,7 @@ export interface ImportFieldSpec {
 
 export const IMPORT_FIELD_SPECS: Record<ImportEntityType, readonly ImportFieldSpec[]> = {
   equipment: [
-    {key: 'eqId', labelHe: 'מזהה ציוד', required: true, aliases: ['eqid', 'eq_id', 'id', 'מזהה', 'מזהה ציוד'], example: 'DEMO-IMP-01'},
+    {key: 'eqId', labelHe: 'מזהה ציוד', required: true, aliases: ['eqid', 'eq_id', 'id', 'מזהה', 'מזהה ציוד'], example: 'BZ-EQ-115'},
     {key: 'name', labelHe: 'שם ציוד', required: true, aliases: ['name', 'שם', 'שם ציוד'], example: 'מדחס אוויר רפואי גיבוי'},
     {key: 'family', labelHe: 'משפחת ציוד', required: true, aliases: ['family', 'משפחה', 'משפחת ציוד'], example: 'מדחסים'},
     {key: 'category', labelHe: 'קטגוריה', required: true, aliases: ['category', 'קטגוריה'], example: 'גזים רפואיים ואוויר'},
@@ -45,7 +45,7 @@ export const IMPORT_FIELD_SPECS: Record<ImportEntityType, readonly ImportFieldSp
     {key: 'model', labelHe: 'דגם', required: false, aliases: ['model', 'דגם'], example: 'DA-400'},
     {key: 'serialNumber', labelHe: 'מספר סידורי', required: false, aliases: ['serialnumber', 'serial_number', 'serial', 'מספר סידורי'], example: 'SN-IMP-4001'},
     {key: 'assetNumber', labelHe: 'מספר נכס', required: false, aliases: ['assetnumber', 'asset_number', 'asset', 'מספר נכס'], example: 'AST-IMP-4001'},
-    {key: 'qrCode', labelHe: 'קוד QR', required: false, aliases: ['qrcode', 'qr_code', 'qr', 'קוד qr'], example: 'MECH:DEMO-IMP-01'},
+    {key: 'qrCode', labelHe: 'קוד QR', required: false, aliases: ['qrcode', 'qr_code', 'qr', 'קוד qr'], example: 'MECH:BZ-EQ-115'},
     {key: 'unscheduledReason', labelHe: 'סיבת אי-תזמון', required: false, aliases: ['unscheduledreason', 'unscheduled_reason', 'סיבת אי-תזמון'], example: 'ממתין לשיוך תוכנית מונעת'},
   ],
   departments: [
@@ -77,11 +77,11 @@ export const IMPORT_FIELD_SPECS: Record<ImportEntityType, readonly ImportFieldSp
   contacts: [
     {key: 'name', labelHe: 'שם איש קשר / מוקד', required: true, aliases: ['name', 'שם', 'שם איש קשר', 'שם איש קשר / מוקד'], example: 'רועי לוי'},
     {key: 'roleTitle', labelHe: 'תפקיד', required: true, aliases: ['roletitle', 'role_title', 'role', 'תפקיד'], example: 'מהנדס שירות בכיר'},
-    {key: 'departmentOrVendor', labelHe: 'מחלקה או שם ספק', required: true, aliases: ['departmentorvendor', 'vendor', 'company', 'department', 'מחלקה או שם ספק', 'ספק'], example: 'ספק דחסנים הדגמה בע״מ'},
-    {key: 'phone', labelHe: 'טלפון', required: true, aliases: ['phone', 'tel', 'טלפון'], example: '050-6000123'},
-    {key: 'email', labelHe: 'דוא״ל', required: false, aliases: ['email', 'דוא״ל', 'אימייל'], example: 'service@demo.local'},
+    {key: 'departmentOrVendor', labelHe: 'מחלקה או שם ספק', required: true, aliases: ['departmentorvendor', 'vendor', 'company', 'department', 'מחלקה או שם ספק', 'ספק'], example: 'אוטומציה ירוחם'},
+    {key: 'phone', labelHe: 'טלפון', required: true, aliases: ['phone', 'tel', 'טלפון'], example: ''},
+    {key: 'email', labelHe: 'דוא״ל', required: false, aliases: ['email', 'דוא״ל', 'אימייל'], example: ''},
     {key: 'kind', labelHe: 'סוג', required: false, aliases: ['kind', 'type', 'סוג'], example: 'service_provider'},
-    {key: 'linkedEquipmentIds', labelHe: 'מזהי ציוד משויך (מופרד ב-;)', required: false, aliases: ['linkedequipmentids', 'equipment', 'ציוד משויך', 'מזהי ציוד משויך (מופרד ב-;)'], example: 'AC-OR-01'},
+    {key: 'linkedEquipmentIds', labelHe: 'מזהי ציוד משויך (מופרד ב-;)', required: false, aliases: ['linkedequipmentids', 'equipment', 'ציוד משויך', 'מזהי ציוד משויך (מופרד ב-;)'], example: 'BZ-EQ-001'},
     {key: 'serviceAgreementStartIso', labelHe: 'תחילת הסכם', required: false, aliases: ['serviceagreementstartiso', 'start', 'תחילת הסכם'], example: '2026-01-01'},
     {key: 'serviceAgreementEndIso', labelHe: 'תוקף הסכם', required: false, aliases: ['serviceagreementendiso', 'end', 'תוקף הסכם'], example: '2026-12-31'},
     {key: 'notes', labelHe: 'הערות', required: false, aliases: ['notes', 'הערות'], example: 'מענה 24/7'},

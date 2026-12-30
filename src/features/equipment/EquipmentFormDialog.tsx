@@ -245,7 +245,7 @@ function EquipmentFormBody({
             className="mech-code"
             dir="ltr"
             disabled={mode === 'edit'}
-            placeholder="לדוגמה: DEMO-EQ-10"
+            placeholder="לדוגמה: BZ-EQ-115"
             aria-invalid={Boolean(form.formState.errors.eqId)}
             {...form.register('eqId')}
           />
@@ -378,7 +378,7 @@ function EquipmentFormBody({
               id="eq-form-qr"
               className="mech-code"
               dir="ltr"
-              placeholder="MECH:DEMO-EQ-10"
+              placeholder="MECH:BZ-EQ-115"
               {...form.register('qrCode')}
             />
           </FormField>

@@ -12,6 +12,12 @@ const record = z.object({
   status: z.enum(['active', 'down', 'maintenance', 'archived']),
   isUnscheduled: z.boolean(),
   unscheduledReason: text.optional(), templateNote: text.optional(), isSyntheticDemo: z.boolean().optional(),
+  serviceVendor: z.string().optional(),
+  technicalSpec: z.string().optional(),
+  coverageStatus: z.string().optional(),
+  formCode: z.string().optional(),
+  maintenancePolicy: z.string().optional(),
+  notes: z.string().optional(),
   previousStatusBeforeArchive: z.enum(['active', 'down', 'maintenance']).optional(),
   archivedAtIso: text.optional(),
   scheduleSummary: z.object({

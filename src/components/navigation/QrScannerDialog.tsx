@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import {extractEquipmentCodeFromScan} from '@shared/domain/qrPayload';
 import type {EquipmentRecord} from '@shared/types/domain';
-import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {
   createQrFrameDecoder,
   isCameraApiSupported,
@@ -43,12 +43,6 @@ export interface QrScannerDialogProps {
   readonly autoStartCamera?: boolean;
 }
 
-const SAMPLE_QR_CODES = [
-  {label: 'התאמה יחידה', code: 'MECH:AC-OR-01'},
-  {label: 'ריבוי התאמות', code: 'US-80'},
-  {label: 'ללא התאמה', code: 'UNKNOWN-999'},
-] as const;
-
 type CameraState = 'idle' | 'requesting' | 'scanning' | 'error';
 
 export function QrScannerDialog({
@@ -57,7 +51,6 @@ export function QrScannerDialog({
   autoStartCamera = false,
 }: QrScannerDialogProps) {
   const navigate = useNavigate();
-  const isDemoMode = resolveDataProviderMode() === 'demo';
   const [code, setCode] = React.useState('');
   const [matches, setMatches] = React.useState<readonly EquipmentRecord[] | null>(null);
   const [searchedCode, setSearchedCode] = React.useState('');
@@ -411,27 +404,6 @@ export function QrScannerDialog({
             <span>איתור</span>
           </Button>
         </form>
-
-        {isDemoMode ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[length:var(--fs-badge)] text-muted-foreground">קודי בדיקה מהירה:</span>
-            {SAMPLE_QR_CODES.map((sample) => (
-              <Button
-                key={sample.code}
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  setCode(sample.code);
-                  void runLookup(sample.code);
-                }}
-              >
-                <span>{sample.label}</span>
-                <TechCode className="text-[11px] opacity-80">{sample.code}</TechCode>
-              </Button>
-            ))}
-          </div>
-        ) : null}
 
         {/* Zero matches: explicitly block without fallback */}
         {matches !== null && matches.length === 0 ? (

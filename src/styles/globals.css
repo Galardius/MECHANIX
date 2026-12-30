@@ -210,6 +210,114 @@
     box-shadow var(--duration-default) var(--ease-out);
 }
 
+/* Clean borderless quick-action tile for uncluttered home surfaces */
+.mech-home-tile {
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.mech-home-tile:hover {
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  transform: translateY(-1px);
+}
+
+.mech-home-tile:active {
+  transform: scale(0.985);
+}
+
+/* Softer summary metric tile without harsh resting border */
+.mech-metric-tile {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.mech-metric-tile:hover {
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+.mech-metric-tile[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--card) 96%, var(--primary) 4%);
+  border-color: color-mix(in srgb, var(--interactive-fg) 45%, transparent);
+  box-shadow: var(--shadow-card);
+}
+
+/* Colorful frameless icon badges with subtle tinted shadow */
+.mech-icon-badge {
+  border: 0;
+  border-radius: 14px;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.group:hover .mech-icon-badge {
+  transform: scale(1.06);
+}
+
+.mech-icon-badge-tasks {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--freq-quarterly) 22%, var(--card)),
+    color-mix(in srgb, var(--freq-quarterly) 11%, var(--card))
+  );
+  color: var(--freq-quarterly);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--freq-quarterly) 55%, transparent);
+}
+
+.mech-icon-badge-inspections {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--freq-annual) 22%, var(--card)),
+    color-mix(in srgb, var(--freq-annual) 11%, var(--card))
+  );
+  color: var(--freq-annual);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--freq-annual) 55%, transparent);
+}
+
+.mech-icon-badge-scan {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--freq-vendor) 22%, var(--card)),
+    color-mix(in srgb, var(--freq-vendor) 11%, var(--card))
+  );
+  color: var(--freq-vendor);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--freq-vendor) 55%, transparent);
+}
+
+.mech-icon-badge-contacts {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--freq-monthly) 22%, var(--card)),
+    color-mix(in srgb, var(--freq-monthly) 11%, var(--card))
+  );
+  color: var(--freq-monthly);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--freq-monthly) 55%, transparent);
+}
+
+/* Soft card variant with minimal border noise */
+.mech-card-soft {
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
 /* Luminous 1px dual-tone (Cyan -> Magenta) top specular rim for hero / key metric cards */
 .mech-card-luminous {
   position: relative;

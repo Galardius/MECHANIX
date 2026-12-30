@@ -215,7 +215,7 @@ export function InspectionPreviewPage() {
     | {readonly type: 'restore'; readonly draft: InspectionDraftSnapshot}
     | {readonly type: 'url-equipment'; readonly nextEqId: string};
 
-  const [selectedTemplateId, setSelectedTemplateId] = React.useState('demo-tpl-single');
+  const [selectedTemplateId, setSelectedTemplateId] = React.useState('TPL-US80');
   const [draftRevision, setDraftRevision] = React.useState(0);
   const [draftSavedAt, setDraftSavedAt] = React.useState<string | null>(null);
   const [completedRecord, setCompletedRecord] = React.useState<CompletedPreviewRecord | null>(null);
@@ -984,31 +984,25 @@ export function InspectionPreviewPage() {
           {/* Desktop-only toolbar (hidden on mobile so Stepper is first with zero clutter) */}
           <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
             <div className="flex flex-wrap items-center gap-2">
-              {executionMode === 'form'
-                ? templates.map((tpl) => {
-                    const active = tpl.templateId === activeTemplate?.templateId;
-                    const label =
-                      tpl.templateId === 'demo-tpl-single'
-                        ? 'דגם ציוד יחיד'
-                        : tpl.templateId === 'demo-tpl-fleet'
-                          ? 'דגם סבב קבוצה'
-                          : tpl.title;
-                    return (
-                      <Button
-                        key={tpl.templateId}
-                        type="button"
-                        variant={active ? 'default' : 'secondary'}
-                        size="sm"
-                        onClick={() => handleSelectTemplate(tpl.templateId)}
-                      >
-                        <span>{label}</span>
-                        {tpl.version && tpl.version > 1 ? (
-                          <Badge variant="neutral">מהדורה {tpl.version}</Badge>
-                        ) : null}
-                      </Button>
-                    );
-                  })
-                : null}
+              {executionMode === 'form' && templates.length > 0 ? (
+                <div className="w-[300px] max-w-full">
+                  <Combobox
+                    value={activeTemplate?.templateId ?? ''}
+                    onValueChange={(nextId) => {
+                      if (nextId) handleSelectTemplate(nextId);
+                    }}
+                    placeholder="בחירת תבנית ביקורת..."
+                    searchPlaceholder="חיפוש תבנית..."
+                    options={templates.map((tpl) => ({
+                      value: tpl.templateId,
+                      label:
+                        tpl.version && tpl.version > 1
+                          ? `${tpl.title} (מהדורה ${tpl.version})`
+                          : tpl.title,
+                    }))}
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1060,7 +1054,7 @@ export function InspectionPreviewPage() {
         <Card>
           <CardHeader className="border-b border-border pb-2.5">
             <CardTitle className="text-[length:var(--fs-table)]">
-              טיוטות הדגמה שמורות ({savedDrafts.length})
+              טיוטות שמורות ({savedDrafts.length})
             </CardTitle>
           </CardHeader>
           {restoreError ? (
@@ -1146,7 +1140,7 @@ export function InspectionPreviewPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FileCheck2 className="h-5 w-5 text-[var(--interactive-fg)]" strokeWidth={1.75} />
-                <CardTitle>תצוגה מקדימה של עותק חתום (הדגמה בלבד)</CardTitle>
+                <CardTitle>עותק ביקורת חתום</CardTitle>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge
@@ -1586,7 +1580,7 @@ export function InspectionPreviewPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormField
-              label="שם מלא לחתימת הדגמה"
+              label="שם מלא לחתימה"
               htmlFor="inspection-signature"
               required
               hint="זהות המבצע אינה מהווה חתימה. יש להזין שם ולאשר חתימה מפורשת."
@@ -1609,8 +1603,8 @@ export function InspectionPreviewPage() {
                 {completedRecord
                   ? `חתום: ${completedRecord.signatureName} · ${SIGNATURE_STATUS_LABELS.signed_and_filed}`
                   : watchedSignature.trim()
-                    ? `טרם נחתם — ממתין ללחיצה על ״חתימה והשלמת תצוגה״ (${watchedSignature.trim()})`
-                    : 'טרם נחתם — הזינו שם חותם ולחצו על ״חתימה והשלמת תצוגה״'}
+                    ? `טרם נחתם — ממתין ללחיצה על ״חתימה והשלמה״ (${watchedSignature.trim()})`
+                    : 'טרם נחתם — הזינו שם חותם ולחצו על ״חתימה והשלמה״'}
               </div>
             </div>
           </div>
@@ -1642,7 +1636,7 @@ export function InspectionPreviewPage() {
               </Button>
               <Button type="submit" disabled={!evaluation?.canComplete}>
                 <ClipboardCheck className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                <span>חתימה והשלמת תצוגה</span>
+                <span>חתימה והשלמה</span>
               </Button>
             </>
           }

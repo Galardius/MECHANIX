@@ -1,1109 +1,644 @@
-import {addCalendarDaysIso, getTodayIso} from '@shared/domain/clock';
+import {ANNUAL_QUARTER_PLANS} from '@shared/constants/annualSchedule';
+import {
+  DEPARTMENT_BEDS_RECORDS,
+  EQUIPMENT_MAPPING_RECORDS,
+  EQUIPMENT_SERIAL_RECORDS,
+  type EquipmentMappingRecord,
+} from '@shared/constants/equipmentMapping';
+import {
+  MAINTENANCE_SPECS,
+  MAINTENANCE_SPEC_FREQUENCY_LABELS,
+  type MaintenanceSpecFrequency,
+  type MaintenanceSpecGroup,
+} from '@shared/constants/maintenanceSpecs';
+import {PRINTABLE_INSPECTION_FORMS} from '@shared/constants/printableForms';
+import {addCalendarDaysIso, addCalendarMonthsIso, getTodayIso} from '@shared/domain/clock';
 import type {
   ContactPreview,
+  CorrectiveActionRecord,
   DemoUser,
   EquipmentRecord,
   InspectionTemplate,
+  InspectionTemplateItem,
+  KnowledgeEntry,
   KnowledgePreview,
+  MaintenanceFrequency,
+  MaintenanceScheduleRecord,
   OperationalAlert,
   OperationalTask,
+  TechnicalDocumentRecord,
   UpcomingInspectionPreview,
+  VendorCertificateRecord,
 } from '@shared/types/domain';
 
-/**
- * Isolated demonstration fixtures for Milestone 1 visual approval.
- * Preserves documented identifiers from ARCHITECTURE_AND_DATA.md without fabricating
- * unverified hospital-specific technical specs, certifications, or schedules.
- */
+function cleanOpt(value?: string | null): string | undefined {
+  const trimmed = (value ?? '').trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function inferBuilding(location: string): string {
+  const loc = location.trim();
+  if (loc.includes('מבנה כירורגי')) return 'מבנה כירורגי';
+  if (loc.includes('בניין אשפוז')) return 'בניין אשפוז';
+  if (loc.includes('מבנה 400')) return 'מבנה 400';
+  if (loc.includes('מרפאות חוץ') || loc.includes('מרפאת שיניים')) return 'מרפאות חוץ';
+  if (loc.includes('מרכז שיקום') || loc.includes('בריכת השיקום') || loc === 'שיקום') {
+    return 'מרכז שיקום';
+  }
+  if (loc.includes('מטבח')) return 'מטבח מרכזי';
+  if (loc.includes('חדר ניתוח') || loc.includes('התאוששות')) return 'מבנה כירורגי';
+  if (loc.includes('אספקה סטרילית')) return 'מבנה כירורגי';
+  if (loc.includes('ביה״ס לאחיות')) return 'ביה״ס לאחיות';
+  if (loc.includes('פסיכיאטריה')) return 'מתחם פסיכיאטריה';
+  if (loc.includes('גריאטריה')) return 'גריאטריה';
+  if (loc.includes('פגייה')) return 'מבנה נשים ויולדות';
+  if (loc.includes('נשים') || loc.includes('יולדות') || loc.includes('חדר לידה')) {
+    return 'מבנה נשים ויולדות';
+  }
+  return 'מרכז רפואי ברזילי';
+}
+
+function inferFloor(location: string): string | undefined {
+  const floorMatch = location.match(/קומה\s*([-\d]+|תחתונה)/);
+  return floorMatch ? floorMatch[0] : undefined;
+}
+
+function extractSerials(notes: string): string | undefined {
+  const multi = notes.match(/סידוריים(?:\s+Tuttnauer)?:\s*([^;]+)/);
+  if (multi?.[1]) return cleanOpt(multi[1]);
+  const single = notes.match(/סידורי:\s*([^;]+)/);
+  if (single?.[1]) return cleanOpt(single[1]);
+  return undefined;
+}
+
+function extractBarcode(notes: string): string | undefined {
+  const match = notes.match(/ברקוד:\s*([A-Za-z0-9-]+)/);
+  return match?.[1] ? cleanOpt(match[1]) : undefined;
+}
+
+function extractModel(notes: string): string | undefined {
+  const match = notes.match(/דגם\s+([^|;]+)/);
+  return match?.[1] ? cleanOpt(match[1]) : undefined;
+}
+
+function matchSpecGroup(row: EquipmentMappingRecord): MaintenanceSpecGroup | undefined {
+  const hay = `${row.group} ${row.desc}`;
+  if (hay.includes('אוטוקלב')) return MAINTENANCE_SPECS.find((g) => g.id === 'autoclaves');
+  if (hay.includes('מכונות שטיפה') || hay.includes('Miele')) {
+    return MAINTENANCE_SPECS.find((g) => g.id === 'miele-washers');
+  }
+  if (hay.includes('אולטרסוניק')) return MAINTENANCE_SPECS.find((g) => g.id === 'ultrasonic');
+  if (hay.includes('ארונות ייבוש')) return MAINTENANCE_SPECS.find((g) => g.id === 'drying-cabinets');
+  if (hay.includes('שוטפי סירים') || hay.includes('שוטף סירים')) {
+    return MAINTENANCE_SPECS.find((g) => g.id === 'bedpan-washers');
+  }
+  if (hay.includes('משאבות מים חמים') || hay.includes('משאבת')) {
+    return MAINTENANCE_SPECS.find((g) => g.id === 'hot-water-pumps');
+  }
+  if (hay.includes('מדחס')) return MAINTENANCE_SPECS.find((g) => g.id === 'air-compressors');
+  if (hay.includes('טרמינל')) return MAINTENANCE_SPECS.find((g) => g.id === 'food-terminals');
+  if (hay.includes('עגלות')) return MAINTENANCE_SPECS.find((g) => g.id === 'heating-carts');
+  if (hay.includes('מנוף') || hay.includes('מנופים')) {
+    return MAINTENANCE_SPECS.find((g) => g.id === 'patient-hoists');
+  }
+  if (hay.includes('מעלית') || hay.includes('מעליות') || hay.includes('מעלון')) {
+    return MAINTENANCE_SPECS.find((g) => g.id === 'elevators');
+  }
+  if (
+    row.domain === 'מטבח ומעלונים' &&
+    (hay.includes('סירי קיטור') ||
+      hay.includes('תנור') ||
+      hay.includes('מדיח') ||
+      hay.includes('מיקסר') ||
+      hay.includes('ירקות'))
+  ) {
+    return MAINTENANCE_SPECS.find((g) => g.id === 'central-kitchen');
+  }
+  return undefined;
+}
+
+function mapSpecFreqToMaintenanceFreq(freq: MaintenanceSpecFrequency): MaintenanceFrequency {
+  if (freq === 'monthly') return 'monthly';
+  if (freq === 'quarterly') return 'quarterly';
+  return 'annual';
+}
+
+function getNextScheduledInfo(
+  groupId: string,
+  todayIso: string,
+): {
+  readonly frequency: MaintenanceFrequency;
+  readonly isExternalVendor: boolean;
+  readonly nextDueIso: string;
+  readonly weekNote?: string;
+} | null {
+  const year = Number(todayIso.slice(0, 4));
+  const currentMonth = Number(todayIso.slice(5, 7)) - 1; // 0..11
+  const currentDay = Number(todayIso.slice(8, 10));
+
+  interface Candidate {
+    readonly iso: string;
+    readonly freq: MaintenanceSpecFrequency;
+    readonly label: string;
+  }
+  const candidates: Candidate[] = [];
+
+  for (const quarter of ANNUAL_QUARTER_PLANS) {
+    const row = quarter.rows.find((r) => r.groupId === groupId);
+    if (!row) continue;
+    row.months.forEach((items, localIdx) => {
+      const monthIdx = quarter.monthIndices[localIdx];
+      items.forEach((item) => {
+        const weekMatch = item.label.match(/שבוע\s*(\d)/);
+        const weekNum = weekMatch ? Number(weekMatch[1]) : 1;
+        const targetDay = Math.min(28, (weekNum - 1) * 7 + 1);
+        const targetYear =
+          monthIdx < currentMonth || (monthIdx === currentMonth && targetDay < currentDay)
+            ? year + 1
+            : year;
+        const iso = `${targetYear}-${String(monthIdx + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+        candidates.push({iso, freq: item.frequency, label: item.label});
+      });
+    });
+  }
+
+  if (candidates.length === 0) {
+    const spec = MAINTENANCE_SPECS.find((s) => s.id === groupId);
+    if (!spec || spec.duties.length === 0) return null;
+    const primary = spec.duties[0];
+    const mappedFreq = mapSpecFreqToMaintenanceFreq(primary.frequency);
+    const nextDueIso =
+      mappedFreq === 'monthly'
+        ? addCalendarMonthsIso(todayIso, 1)
+        : mappedFreq === 'quarterly'
+          ? addCalendarMonthsIso(todayIso, 3)
+          : addCalendarDaysIso(todayIso, 30);
+    return {
+      frequency: mappedFreq,
+      isExternalVendor: primary.frequency === 'external',
+      nextDueIso,
+    };
+  }
+
+  candidates.sort((a, b) => a.iso.localeCompare(b.iso));
+  const next = candidates[0];
+  return {
+    frequency: mapSpecFreqToMaintenanceFreq(next.freq),
+    isExternalVendor: next.freq === 'external',
+    nextDueIso: next.iso,
+    weekNote: next.label,
+  };
+}
+
+function buildEquipmentId(num: number): string {
+  return `BZ-EQ-${String(num).padStart(3, '0')}`;
+}
+
+function buildBedEquipmentId(num: number): string {
+  return `BZ-BED-${String(num).padStart(2, '0')}`;
+}
+
 export const DEMO_USERS: readonly DemoUser[] = [
   {
     userId: 'demo-tech-1',
-    fullName: 'טכנאי הדגמה',
-    username: 'demo.tech',
+    fullName: 'טכנאי אלקטרו־מכניקה',
+    username: 'technician',
     role: 'technician',
     unit: 'יחידת אלקטרו־מכניקה',
-    email: 'tech.demo@mechanix.local',
-    phone: '08-674-0001',
-    isDemoAccount: true,
+    email: '',
+    phone: '',
+    isDemoAccount: false,
   },
   {
     userId: 'demo-manager-1',
-    fullName: 'מנהל תחום (הדגמה)',
-    username: 'demo.manager',
+    fullName: 'מנהל תחום',
+    username: 'manager',
     role: 'manager',
     unit: 'יחידת אלקטרו־מכניקה',
-    email: 'manager.demo@mechanix.local',
-    phone: '08-674-0002',
-    isDemoAccount: true,
+    email: '',
+    phone: '',
+    isDemoAccount: false,
   },
   {
     userId: 'demo-admin-1',
-    fullName: 'מנהל מערכת (הדגמה)',
-    username: 'demo.admin',
+    fullName: 'מנהל מערכת',
+    username: 'admin',
     role: 'admin',
     unit: 'יחידת אלקטרו־מכניקה',
-    email: 'admin.demo@mechanix.local',
-    phone: '08-674-0003',
-    isDemoAccount: true,
+    email: '',
+    phone: '',
+    isDemoAccount: false,
   },
   {
     userId: 'demo-viewer-1',
-    fullName: 'צופה (הדגמה)',
-    username: 'demo.viewer',
+    fullName: 'צופה',
+    username: 'viewer',
     role: 'viewer',
     unit: 'יחידת אלקטרו־מכניקה',
-    email: 'viewer.demo@mechanix.local',
-    phone: '08-674-0004',
-    isDemoAccount: true,
+    email: '',
+    phone: '',
+    isDemoAccount: false,
   },
 ];
 
 export function buildDemoEquipment(): readonly EquipmentRecord[] {
   const today = getTodayIso();
+  const mapped: EquipmentRecord[] = EQUIPMENT_MAPPING_RECORDS.map((row) => {
+    const eqId = buildEquipmentId(row.num);
+    const specGroup = matchSpecGroup(row);
+    const scheduleInfo = specGroup ? getNextScheduledInfo(specGroup.id, today) : null;
+    const serialNumber = extractSerials(row.notes);
+    const assetNumber = extractBarcode(row.notes);
+    const model = extractModel(row.notes);
+    const building = inferBuilding(row.location);
+    const floor = inferFloor(row.location);
+    const vendor = cleanOpt(row.vendor);
+    const notes = cleanOpt(row.notes);
+    const isUnscheduled = scheduleInfo === null;
+    const isExternal =
+      Boolean(scheduleInfo?.isExternalVendor) ||
+      row.group === 'מעליות' ||
+      row.group === 'מעלונים';
+    const recordKind = row.qty === 1 ? 'individual' : 'group';
 
-  return [
-    {
-      eqId: 'AC-OR-01',
-      name: 'אוטוקלב גיבוי חדר ניתוח',
-      family: 'אוטוקלבים',
-      category: 'עיקור וחיטוי',
-      recordKind: 'individual',
-      quantity: 1,
+    const equipmentName =
+      row.desc === row.group ? `${row.group} — ${row.location}` : `${row.desc} — ${row.location}`;
+
+    return {
+      eqId,
+      name: equipmentName,
+      family: row.group,
+      category: row.domain,
+      recordKind,
+      quantity: row.qty,
+      manufacturer: vendor,
+      model,
+      serialNumber,
+      assetNumber,
+      qrCode: `MECH:${eqId}`,
       location: {
-        building: 'מבנה כירורגי',
-        department: 'חדר ניתוח',
+        building,
+        floor,
+        department: row.location,
       },
       status: 'active',
-      scheduleSummary: {
-        frequency: 'annual',
-        policy: 'fixed_calendar',
-        isExternalVendor: true,
-        nextDueIso: addCalendarDaysIso(today, 24),
-      },
-      isUnscheduled: false,
-      qrCode: 'MECH:AC-OR-01',
-    },
-    {
-      eqId: 'AC-DN-01',
-      name: 'אוטוקלב מרפאת שיניים — ילדים',
-      family: 'אוטוקלבים',
-      category: 'עיקור וחיטוי',
-      recordKind: 'individual',
-      quantity: 1,
+      scheduleSummary: scheduleInfo
+        ? {
+            schedId: `SCH-${eqId}`,
+            frequency: scheduleInfo.frequency,
+            policy: 'fixed_calendar',
+            isExternalVendor: isExternal,
+            nextDueIso: scheduleInfo.nextDueIso,
+          }
+        : undefined,
+      isUnscheduled,
+      unscheduledReason: isUnscheduled
+        ? 'ציוד ממופה ללא תוכנית תחזוקה מחזורית מוגדרת בלוח השנתי'
+        : undefined,
+      templateNote: cleanOpt(scheduleInfo?.weekNote ?? row.notes),
+      serviceVendor: vendor,
+      notes,
+    };
+  });
+
+  const bedsSpec = getNextScheduledInfo('electric-beds', today);
+  const beds: EquipmentRecord[] = DEPARTMENT_BEDS_RECORDS.map((row) => {
+    const eqId = buildBedEquipmentId(row.num);
+    const parts: string[] = [];
+    if (row.electric > 0) parts.push(`${row.electric} מיטות חשמליות`);
+    if (row.exam > 0) parts.push(`${row.exam} מיטות בדיקה`);
+    if (row.cribs > 0) parts.push(`${row.cribs} לולים חשמליים`);
+    const specText = parts.join(', ');
+    const recordKind = row.total === 1 ? 'individual' : 'group';
+    const notesText = cleanOpt([specText, row.notes].filter(Boolean).join(' | '));
+
+    return {
+      eqId,
+      name: `מיטות חשמליות — ${row.dept}`,
+      family: 'מיטות חשמליות',
+      category: 'מיטות ומנופים',
+      recordKind,
+      quantity: row.total,
+      qrCode: `MECH:${eqId}`,
       location: {
-        building: 'מרפאות חוץ',
-        department: 'מרפאת שיניים',
+        building: inferBuilding(row.dept),
+        department: row.dept,
       },
       status: 'active',
-      isUnscheduled: true,
-      unscheduledReason: 'תוכנית ניקוי עצמאית לפי התראה — לא נדרש טיפול מתוכנן',
-      qrCode: 'MECH:AC-DN-01',
-    },
-    {
-      eqId: 'AC-DN-02',
-      name: 'אוטוקלב מרפאת שיניים — מבוגרים',
-      family: 'אוטוקלבים',
-      category: 'עיקור וחיטוי',
-      recordKind: 'individual',
-      quantity: 1,
-      location: {
-        building: 'מרפאות חוץ',
-        department: 'מרפאת שיניים',
-      },
-      status: 'active',
-      isUnscheduled: true,
-      unscheduledReason: 'תוכנית ניקוי עצמאית לפי התראה — לא נדרש טיפול מתוכנן',
-      qrCode: 'MECH:AC-DN-02',
-    },
-    {
-      eqId: 'ML-02',
-      name: 'מערכת תפעולית ML-02',
-      family: 'מערכות ML',
-      category: 'אלקטרו־מכניקה',
-      recordKind: 'individual',
-      quantity: 1,
-      location: {
-        building: 'מבנה מרכזי',
-        department: 'תשתיות טכניות',
-      },
-      status: 'active',
-      scheduleSummary: {
-        frequency: 'quarterly',
-        policy: 'fixed_calendar',
-        isExternalVendor: false,
-        nextDueIso: addCalendarDaysIso(today, 9),
-      },
-      isUnscheduled: false,
-      qrCode: 'MECH:ML-02',
-    },
-    {
-      eqId: 'ML-03',
-      name: 'מערכת תפעולית ML-03',
-      family: 'מערכות ML',
-      category: 'אלקטרו־מכניקה',
-      recordKind: 'individual',
-      quantity: 1,
-      location: {
-        building: 'מבנה מרכזי',
-        department: 'תשתיות טכניות',
-      },
-      status: 'maintenance',
-      scheduleSummary: {
-        frequency: 'quarterly',
-        policy: 'fixed_calendar',
-        isExternalVendor: true,
-        nextDueIso: addCalendarDaysIso(today, 4),
-      },
-      isUnscheduled: false,
-      qrCode: 'MECH:ML-03',
-    },
-    {
-      eqId: 'US-80-1',
-      name: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 1',
-      family: 'אמבטיות אולטרסוניק',
-      category: 'עיקור וחיטוי',
-      recordKind: 'individual',
-      quantity: 1,
-      location: {
-        building: 'מבנה כירורגי',
-        department: 'אספקה סטרילית',
-      },
-      status: 'active',
-      scheduleSummary: {
-        frequency: 'quarterly',
-        policy: 'fixed_calendar',
-        isExternalVendor: false,
-        nextDueIso: addCalendarDaysIso(today, 14),
-      },
-      isUnscheduled: false,
-      qrCode: 'MECH:US-80-1',
-    },
-    {
-      eqId: 'US-80-2',
-      name: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 2',
-      family: 'אמבטיות אולטרסוניק',
-      category: 'עיקור וחיטוי',
-      recordKind: 'individual',
-      quantity: 1,
-      location: {
-        building: 'מבנה כירורגי',
-        department: 'אספקה סטרילית',
-      },
-      status: 'active',
-      scheduleSummary: {
-        frequency: 'quarterly',
-        policy: 'fixed_calendar',
-        isExternalVendor: false,
-        nextDueIso: addCalendarDaysIso(today, 14),
-      },
-      isUnscheduled: false,
-      qrCode: 'MECH:US-80-2',
-    },
-    {
-      eqId: 'US-RED-1',
-      name: 'אמבטיית אולטרסוניק אדומה',
-      family: 'אמבטיות אולטרסוניק',
-      category: 'עיקור וחיטוי',
-      recordKind: 'individual',
-      quantity: 1,
-      location: {
-        building: 'מבנה כירורגי',
-        department: 'אספקה סטרילית',
-      },
-      status: 'active',
-      scheduleSummary: {
-        frequency: 'quarterly',
+      scheduleSummary: bedsSpec
+        ? {
+            schedId: `SCH-${eqId}`,
+            frequency: bedsSpec.frequency,
+            policy: 'fixed_calendar',
+            isExternalVendor: false,
+            nextDueIso: bedsSpec.nextDueIso,
+          }
+        : undefined,
+      isUnscheduled: !bedsSpec,
+      technicalSpec: cleanOpt(specText),
+      notes: notesText,
+    };
+  });
+
+  return [...mapped, ...beds];
+}
+
+export function buildDemoMaintenanceSchedules(): readonly MaintenanceScheduleRecord[] {
+  const today = getTodayIso();
+  const schedules: MaintenanceScheduleRecord[] = [];
+
+  for (const row of EQUIPMENT_MAPPING_RECORDS) {
+    const specGroup = matchSpecGroup(row);
+    if (!specGroup) continue;
+    const scheduleInfo = getNextScheduledInfo(specGroup.id, today);
+    if (!scheduleInfo) continue;
+    const eqId = buildEquipmentId(row.num);
+    const primaryDuty =
+      specGroup.duties.find(
+        (d) =>
+          (scheduleInfo.isExternalVendor && d.frequency === 'external') ||
+          mapSpecFreqToMaintenanceFreq(d.frequency) === scheduleInfo.frequency,
+      ) ?? specGroup.duties[0];
+
+    const isExternal =
+      scheduleInfo.isExternalVendor || row.group === 'מעליות' || row.group === 'מעלונים';
+
+    schedules.push({
+      schedId: `SCH-${eqId}`,
+      eqId,
+      eqName:
+        row.desc === row.group ? `${row.group} — ${row.location}` : `${row.desc} — ${row.location}`,
+      department: row.location,
+      building: inferBuilding(row.location),
+      title: `טיפול ${MAINTENANCE_SPEC_FREQUENCY_LABELS[primaryDuty.frequency]} — ${row.group}`,
+      frequency: scheduleInfo.frequency,
+      policy: 'fixed_calendar',
+      isExternalVendor: isExternal,
+      anchorIso: today,
+      nextDueIso: scheduleInfo.nextDueIso,
+      templateNote: cleanOpt(primaryDuty.text),
+      isArchived: false,
+    });
+  }
+
+  // Group schedule summary for electric beds per department
+  const bedsSpec = getNextScheduledInfo('electric-beds', today);
+  const bedsGroup = MAINTENANCE_SPECS.find((g) => g.id === 'electric-beds');
+  if (bedsSpec && bedsGroup && bedsGroup.duties[0]) {
+    for (const row of DEPARTMENT_BEDS_RECORDS) {
+      const eqId = buildBedEquipmentId(row.num);
+      schedules.push({
+        schedId: `SCH-${eqId}`,
+        eqId,
+        eqName: `מיטות חשמליות — ${row.dept}`,
+        department: row.dept,
+        building: inferBuilding(row.dept),
+        title: `בדיקה שנתית — מיטות חשמליות (${row.total})`,
+        frequency: bedsSpec.frequency,
         policy: 'fixed_calendar',
         isExternalVendor: false,
-        nextDueIso: addCalendarDaysIso(today, 14),
-      },
-      isUnscheduled: false,
-      qrCode: 'MECH:US-RED-1',
-    },
-    {
-      eqId: 'ELV-MAIN',
-      name: 'מעלית ראשית',
-      family: 'מעליות והרמה',
-      category: 'מערכות הרמה',
-      recordKind: 'individual',
-      quantity: 1,
-      location: {
-        building: 'מבנה אשפוז מרכזי',
-        department: 'תשתיות בניין',
-      },
-      status: 'active',
-      scheduleSummary: {
-        schedId: 'sch-25',
-        frequency: 'annual',
-        policy: 'fixed_calendar',
-        isExternalVendor: true,
-        nextDueIso: addCalendarDaysIso(today, 31),
-      },
-      isUnscheduled: false,
-      templateNote: 'מקושר זמנית לתבנית hoists (sch-25) — ממתין לתבנית ייעודית מאושרת למעליות',
-      qrCode: 'MECH:ELV-MAIN',
-    },
-    {
-      eqId: 'DEMO-GRP-01',
-      name: 'שוטפי סירים — קבוצת הדגמה',
-      family: 'שוטפי סירים',
-      category: 'עיקור וחיטוי',
-      recordKind: 'group',
-      quantity: 6,
-      manufacturer: 'דוגמת יצרן',
-      model: 'DEMO-W200',
-      serialNumber: 'SN-DEMO-2026-GRP',
-      location: {
-        building: 'אגף אשפוז (הדגמה)',
-        floor: 'קומה 2',
-        department: 'מחלקות אשפוז',
-      },
-      status: 'active',
-      scheduleSummary: {
-        frequency: 'monthly',
-        policy: 'fixed_calendar',
-        isExternalVendor: false,
-        nextDueIso: addCalendarDaysIso(today, 2),
-      },
-      isUnscheduled: false,
-      isSyntheticDemo: true,
-      qrCode: 'MECH:DEMO-GRP-01',
-    },
-    {
-      eqId: 'DEMO-CMP-02',
-      name: 'מדחס אוויר טכני (דוגמה)',
-      family: 'אוויר דחוס',
-      category: 'מערכות אוויר ומים',
-      recordKind: 'individual',
-      quantity: 1,
-      manufacturer: 'דוגמת יצרן',
-      model: 'DEMO-AIR-55',
-      serialNumber: 'SN-DEMO-88412',
-      location: {
-        building: 'חדר מכונות (הדגמה)',
-        floor: 'קומה 1-',
-        department: 'תשתיות טכניות',
-      },
-      status: 'down',
-      scheduleSummary: {
-        frequency: 'monthly',
-        policy: 'floating',
-        isExternalVendor: false,
-        nextDueIso: addCalendarDaysIso(today, -2),
-      },
-      isUnscheduled: false,
-      isSyntheticDemo: true,
-      qrCode: 'MECH:DEMO-CMP-02',
-    },
-  ];
+        anchorIso: today,
+        nextDueIso: bedsSpec.nextDueIso,
+        templateNote: cleanOpt(bedsGroup.duties[0].text),
+        isArchived: false,
+      });
+    }
+  }
+
+  return schedules.sort((a, b) => a.nextDueIso.localeCompare(b.nextDueIso));
 }
 
 export function buildDemoTasks(): readonly OperationalTask[] {
-  const today = getTodayIso();
-
-  return [
-    {
-      taskId: 'TSK-DEMO-101',
-      title: 'בדיקת פעולת תיקון למערכת אוויר דחוס (הדגמה)',
-      eqId: 'DEMO-CMP-02',
-      eqName: 'מדחס אוויר טכני (דוגמה)',
-      locationLabel: 'חדר מכונות (הדגמה) · תשתיות טכניות',
-      dueIso: today,
-      status: 'open',
-      frequency: 'monthly',
-      isExternalVendor: false,
-      assigneeName: 'טכנאי הדגמה',
-      source: 'corrective_action',
-    },
-    {
-      taskId: 'TSK-DEMO-102',
-      title: 'סבב בדיקה חודשי — קבוצת שוטפי סירים (הדגמה)',
-      eqId: 'DEMO-GRP-01',
-      eqName: 'שוטפי סירים — קבוצת הדגמה',
-      locationLabel: 'אגף אשפוז (הדגמה) · קומה 2',
-      dueIso: addCalendarDaysIso(today, 2),
-      status: 'in_progress',
-      frequency: 'monthly',
-      isExternalVendor: false,
-      assigneeName: 'טכנאי הדגמה',
-      source: 'maintenance_plan',
-    },
-    {
-      taskId: 'TSK-DEMO-103',
-      title: 'תיאום טיפול רבעוני עם גורם חוץ — ML-03',
-      eqId: 'ML-03',
-      eqName: 'מערכת תפעולית ML-03',
-      locationLabel: 'מבנה מרכזי · תשתיות טכניות',
-      dueIso: addCalendarDaysIso(today, 4),
-      status: 'pending_approval',
-      frequency: 'quarterly',
-      isExternalVendor: true,
-      assigneeName: 'מנהל תחום (הדגמה)',
-      source: 'maintenance_plan',
-    },
-    {
-      taskId: 'TSK-DEMO-104',
-      title: 'הכנת ביקורת תלת־חודשית — אמבטיות אולטרסוניק',
-      eqId: 'US-80-1',
-      eqName: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 1',
-      locationLabel: 'מבנה כירורגי · אספקה סטרילית',
-      dueIso: addCalendarDaysIso(today, 14),
-      status: 'open',
-      frequency: 'quarterly',
-      isExternalVendor: false,
-      assigneeName: 'טכנאי הדגמה',
-      source: 'maintenance_plan',
-    },
-    {
-      taskId: 'TSK-DEMO-105',
-      title: 'מעקב ביקורת חצי־שנתית בודק מוסמך (sch-25)',
-      eqId: 'ELV-MAIN',
-      eqName: 'מעלית ראשית',
-      locationLabel: 'מבנה אשפוז מרכזי · תשתיות בניין',
-      dueIso: addCalendarDaysIso(today, 31),
-      status: 'open',
-      frequency: 'annual',
-      isExternalVendor: true,
-      assigneeName: 'מנהל תחום (הדגמה)',
-      source: 'maintenance_plan',
-    },
-  ];
+  return [];
 }
 
 export function buildDemoUpcomingInspections(): readonly UpcomingInspectionPreview[] {
-  const today = getTodayIso();
-
-  return [
-    {
-      schedId: 'demo-sch-1',
-      eqId: 'DEMO-GRP-01',
-      eqName: 'שוטפי סירים — קבוצת הדגמה',
-      locationLabel: 'אגף אשפוז (הדגמה)',
-      dueIso: addCalendarDaysIso(today, 2),
-      frequency: 'monthly',
-      isExternalVendor: false,
-      policy: 'fixed_calendar',
-    },
-    {
-      schedId: 'demo-sch-2',
-      eqId: 'ML-03',
-      eqName: 'מערכת תפעולית ML-03',
-      locationLabel: 'מבנה מרכזי · תשתיות טכניות',
-      dueIso: addCalendarDaysIso(today, 4),
-      frequency: 'quarterly',
-      isExternalVendor: true,
-      policy: 'fixed_calendar',
-    },
-    {
-      schedId: 'demo-sch-3',
-      eqId: 'US-80-1',
-      eqName: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 1',
-      locationLabel: 'מבנה כירורגי · אספקה סטרילית',
-      dueIso: addCalendarDaysIso(today, 14),
-      frequency: 'quarterly',
-      isExternalVendor: false,
-      policy: 'fixed_calendar',
-    },
-    {
-      schedId: 'sch-25',
-      eqId: 'ELV-MAIN',
-      eqName: 'מעלית ראשית',
-      locationLabel: 'מבנה אשפוז מרכזי · תשתיות בניין',
-      dueIso: addCalendarDaysIso(today, 31),
-      frequency: 'annual',
-      isExternalVendor: true,
-      policy: 'fixed_calendar',
-    },
-  ];
+  return buildDemoMaintenanceSchedules()
+    .slice(0, 12)
+    .map((s) => ({
+      schedId: s.schedId,
+      eqId: s.eqId,
+      eqName: s.eqName,
+      locationLabel: `${s.building} · ${s.department}`,
+      frequency: s.frequency,
+      dueIso: s.nextDueIso,
+      isExternalVendor: s.isExternalVendor,
+    }));
 }
 
 export function buildDemoAlerts(): readonly OperationalAlert[] {
-  const today = getTodayIso();
-
-  return [
-    {
-      alertId: 'ALRT-DEMO-1',
-      severity: 'error',
-      title: 'ציוד מושבת ממתין להחזרה לשירות מאושרת',
-      detail: 'DEMO-CMP-02 במצב מושבת — החזרה לשירות דורשת אישור מנהל תחום או מנהל מערכת עם נימוק.',
-      targetRoute: '/equipment/DEMO-CMP-02',
-      eqId: 'DEMO-CMP-02',
-      createdIso: addCalendarDaysIso(today, -1),
-      unread: true,
-    },
-    {
-      alertId: 'ALRT-DEMO-2',
-      severity: 'warning',
-      title: 'ציוד ללא תבנית ייעודית מאושרת (ELV-MAIN)',
-      detail: 'sch-25 מקושר זמנית לתבנית hoists עד לאישור תבנית מעליות ייעודית.',
-      targetRoute: '/equipment/ELV-MAIN',
-      eqId: 'ELV-MAIN',
-      createdIso: today,
-      unread: true,
-    },
-  ];
+  return [];
 }
 
-export const DEMO_INSPECTION_TEMPLATES: readonly InspectionTemplate[] = [
-  {
-    templateId: 'demo-tpl-single',
-    title: 'טופס ביקורת לדוגמה — ציוד יחיד (הדגמה בלבד)',
-    model: 'single_equipment',
-    equipmentFamily: 'אוטוקלבים',
-    version: 1,
-    requireNaJustification: true,
-    mandatoryItemIndices: [0, 1],
-    criticalItemIndices: [0],
-    isDemoTemplate: true,
-    isArchived: false,
-    items: [
-      {
-        index: 0,
-        section: 'בדיקה חזותית וזיהוי',
-        label: 'סעיף הדגמה 1 — בדיקת שלמות חיצונית ושילוט זיהוי (סעיף חובה לדוגמה)',
-        isMandatory: true,
-        isCritical: true,
-      },
-      {
-        index: 1,
-        section: 'בדיקה חזותית וזיהוי',
-        label: 'סעיף הדגמה 2 — אימות חיבורים ותצוגת פיקוד תקינה (סעיף חובה לדוגמה)',
-        isMandatory: true,
+const FORM_FAMILY_MAP: Record<string, string> = {
+  us80: 'אמבטיות אולטרסוניק',
+  bedpan: 'שוטפי סירים',
+  'autoclave-m': 'אוטוקלבים',
+  'autoclave-q': 'אוטוקלבים',
+  'autoclave-y': 'אוטוקלבים',
+  cookchill: 'טרמינלים לחימום אוכל',
+  compressors: 'מדחסי אוויר',
+  beds: 'מיטות חשמליות',
+  'miele-q': 'מכונות שטיפה',
+  'miele-y': 'מכונות שטיפה',
+  pumps: 'משאבות מים חמים',
+  hoists: 'מנופי הרמת אדם',
+  kitchen: 'ציוד מטבח',
+  dryers: 'ארונות ייבוש',
+};
+
+export const DEMO_INSPECTION_TEMPLATES: readonly InspectionTemplate[] =
+  PRINTABLE_INSPECTION_FORMS.map((form) => {
+    const items: InspectionTemplateItem[] = [];
+    const mandatoryIndices: number[] = [];
+    const hasParams = Array.isArray(form.params) && form.params.length > 0;
+
+    if (hasParams && form.params) {
+      form.params.forEach((param) => {
+        const idx = items.length;
+        items.push({
+          index: idx,
+          section: 'סעיפי בדיקה',
+          label: param,
+          isMandatory: true,
+          isCritical: false,
+        });
+        mandatoryIndices.push(idx);
+      });
+    }
+
+    form.items.forEach((item) => {
+      const idx = items.length;
+      const fullLabel = item.detail ? `${item.label} (${item.detail})` : item.label;
+      items.push({
+        index: idx,
+        section: hasParams ? form.colHeader : 'סעיפי בדיקה',
+        label: fullLabel,
+        isMandatory: !hasParams,
         isCritical: false,
-      },
-      {
-        index: 2,
-        section: 'תפעול וסביבת עבודה',
-        label: 'סעיף הדגמה 3 — בדיקת תקינות מחזור הפעלה בסיסי',
-        isMandatory: false,
-        isCritical: false,
-      },
-      {
-        index: 3,
-        section: 'תפעול וסביבת עבודה',
-        label: 'סעיף הדגמה 4 — ניקיון סביבת עבודה וגישה תפעולית חופשית',
-        isMandatory: false,
-        isCritical: false,
-      },
-    ],
-  },
-  {
-    templateId: 'demo-tpl-fleet',
-    title: 'טופס ביקורת לדוגמה — סבב קבוצת ציוד (הדגמה בלבד)',
-    model: 'fleet_round',
-    equipmentFamily: 'שוטפי סירים',
-    version: 1,
-    requireNaJustification: true,
-    mandatoryItemIndices: [0],
-    criticalItemIndices: [],
-    isDemoTemplate: true,
-    isArchived: false,
-    items: [
-      {
-        index: 0,
-        section: 'ספירה וזיהוי קבוצתי',
-        label: 'סעיף סבב לדוגמה 1 — זיהוי וספירת יחידות פעילות בקבוצה (סעיף חובה)',
-        isMandatory: true,
-        isCritical: false,
-      },
-      {
-        index: 1,
-        section: 'בדיקת חריגים בסבב',
-        label: 'סעיף סבב לדוגמה 2 — בדיקת התראות או חיווי תקלה ביחידות הסבב',
-        isMandatory: false,
-        isCritical: false,
-      },
-      {
-        index: 2,
-        section: 'בדיקת חריגים בסבב',
-        label: 'סעיף סבב לדוגמה 3 — רישום חריגים ליחידה פרטנית במידת הצורך',
-        isMandatory: false,
-        isCritical: false,
-      },
-    ],
-  },
-];
+      });
+      if (!hasParams) {
+        mandatoryIndices.push(idx);
+      }
+    });
 
-export const DEMO_CONTACTS: readonly ContactPreview[] = [
-  {
-    contactId: 'CNT-DEMO-1',
-    name: 'מוקד אחזקה אלקטרו־מכנית (הדגמה)',
-    roleTitle: 'תורנות טכנית',
-    departmentOrVendor: 'יחידת אלקטרו־מכניקה',
-    phone: '08-674-0100',
-    email: 'maintenance.demo@mechanix.example',
-    kind: 'department',
-    linkedEquipmentIds: ['DEMO-CMP-02', 'ML-02', 'ML-03'],
-    notes: 'מוקד פנימי לתיאום טיפולים וקריאות שירות שוטפות (נתוני הדגמה).',
-    isArchived: false,
-  },
-  {
-    contactId: 'CNT-DEMO-2',
-    name: 'אחראית אספקה סטרילית (הדגמה)',
-    roleTitle: 'תיאום גישה לציוד',
-    departmentOrVendor: 'אספקה סטרילית',
-    phone: '08-674-0210',
-    email: 'cssd.demo@mechanix.example',
-    kind: 'department',
-    linkedEquipmentIds: ['US-80-1', 'US-80-2', 'AC-OR-01'],
-    notes: 'תיאום חלונות תחזוקה בציוד אספקה סטרילית (נתוני הדגמה).',
-    isArchived: false,
-  },
-  {
-    contactId: 'CNT-DEMO-3',
-    name: 'נציג שירות חיצוני (הדגמה)',
-    roleTitle: 'ספק שירות שנתי',
-    departmentOrVendor: 'ספק שירות הדגמה',
-    phone: '03-555-0190',
-    email: 'service.vendor@mechanix.example',
-    kind: 'vendor',
-    linkedEquipmentIds: ['ML-03', 'AC-OR-01'],
-    serviceAgreementStartIso: '2026-01-01',
-    serviceAgreementEndIso: '2027-01-15',
-    notes: 'הסכם שירות שנתי לדוגמה כולל מענה טכני מתואם.',
-    isArchived: false,
-  },
-  {
-    contactId: 'CNT-DEMO-4',
-    name: 'נותן שירות מעליות והרמה (הדגמה)',
-    roleTitle: 'מהנדס שירות חיצוני',
-    departmentOrVendor: 'ספק מערכות הרמה (הדגמה)',
-    phone: '03-555-0244',
-    email: 'lifts.provider@mechanix.example',
-    kind: 'service_provider',
-    linkedEquipmentIds: ['ELV-MAIN'],
-    serviceAgreementStartIso: '2026-03-01',
-    serviceAgreementEndIso: '2027-09-30',
-    notes: 'נותן שירות חיצוני לטיפולים שנתיים ובדיקות מתואמות (נתוני הדגמה).',
-    isArchived: false,
-  },
-];
+    return {
+      templateId: `TPL-${form.id.toUpperCase()}`,
+      title: form.title,
+      model: form.items.length > 8 ? 'fleet_round' : 'single_equipment',
+      equipmentFamily: FORM_FAMILY_MAP[form.id],
+      version: 1,
+      requireNaJustification: true,
+      mandatoryItemIndices: mandatoryIndices,
+      criticalItemIndices: [],
+      items,
+      isDemoTemplate: false,
+      isArchived: false,
+    };
+  });
 
-export const DEMO_KNOWLEDGE: readonly KnowledgePreview[] = [
-  {
-    docId: 'KNW-DEMO-1',
-    code: 'FLT-DEMO-01',
-    title: 'רשומת תקלה לדוגמה — התראת לחץ אוויר נמוך',
-    relatedModel: 'DEMO-AIR-55',
-    partsNote: 'אטם שסתום כניסה (מק״ט דוגמה P-104)',
-    kind: 'fault',
-  },
-  {
-    docId: 'KNW-DEMO-2',
-    code: 'DOC-DEMO-02',
-    title: 'נוהל תיעוד החזרה לשירות (סיכום כללי המערכת)',
-    kind: 'guide',
-  },
-];
-
-export function buildDemoMaintenanceSchedules(): readonly import('@shared/types/domain').MaintenanceScheduleRecord[] {
-  const today = getTodayIso();
-
-  return [
+function buildRealContacts(): readonly ContactPreview[] {
+  const contacts: ContactPreview[] = [
     {
-      schedId: 'demo-sch-1',
-      eqId: 'DEMO-GRP-01',
-      eqName: 'שוטפי סירים — קבוצת הדגמה',
-      department: 'מחלקות אשפוז',
-      building: 'אגף אשפוז (הדגמה)',
-      title: 'סבב בדיקה וניקוי חודשי לקבוצת שוטפי סירים',
-      frequency: 'monthly',
-      policy: 'fixed_calendar',
-      isExternalVendor: false,
-      anchorIso: addCalendarDaysIso(today, 2),
-      nextDueIso: addCalendarDaysIso(today, 2),
-      lastCompletedIso: addCalendarDaysIso(today, -28),
-      isSyntheticDemo: true,
-    },
-    {
-      schedId: 'demo-sch-2',
-      eqId: 'ML-03',
-      eqName: 'מערכת תפעולית ML-03',
-      department: 'תשתיות טכניות',
-      building: 'מבנה מרכזי',
-      title: 'טיפול מונע רבעוני באמצעות ספק חיצוני',
-      frequency: 'quarterly',
-      policy: 'fixed_calendar',
-      isExternalVendor: true,
-      anchorIso: addCalendarDaysIso(today, 4),
-      nextDueIso: addCalendarDaysIso(today, 4),
-      lastCompletedIso: addCalendarDaysIso(today, -88),
-    },
-    {
-      schedId: 'demo-sch-3',
-      eqId: 'ML-02',
-      eqName: 'מערכת תפעולית ML-02',
-      department: 'תשתיות טכניות',
-      building: 'מבנה מרכזי',
-      title: 'בדיקה תקופתית רבעונית (צוות פנימי)',
-      frequency: 'quarterly',
-      policy: 'fixed_calendar',
-      isExternalVendor: false,
-      anchorIso: addCalendarDaysIso(today, 9),
-      nextDueIso: addCalendarDaysIso(today, 9),
-      lastCompletedIso: addCalendarDaysIso(today, -82),
-    },
-    {
-      schedId: 'demo-sch-4',
-      eqId: 'US-80-1',
-      eqName: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 1',
-      department: 'אספקה סטרילית',
-      building: 'מבנה כירורגי',
-      title: 'בדיקה תלת־חודשית ואימות מחזור פעולה',
-      frequency: 'quarterly',
-      policy: 'fixed_calendar',
-      isExternalVendor: false,
-      anchorIso: addCalendarDaysIso(today, 14),
-      nextDueIso: addCalendarDaysIso(today, 14),
-      lastCompletedIso: addCalendarDaysIso(today, -77),
-    },
-    {
-      schedId: 'demo-sch-5',
-      eqId: 'US-80-2',
-      eqName: 'אמבטיית אולטרסוניק 80 ליטר — יחידה 2',
-      department: 'אספקה סטרילית',
-      building: 'מבנה כירורגי',
-      title: 'בדיקה תלת־חודשית ואימות מחזור פעולה',
-      frequency: 'quarterly',
-      policy: 'fixed_calendar',
-      isExternalVendor: false,
-      anchorIso: addCalendarDaysIso(today, 14),
-      nextDueIso: addCalendarDaysIso(today, 14),
-      lastCompletedIso: addCalendarDaysIso(today, -77),
-    },
-    {
-      schedId: 'demo-sch-6',
-      eqId: 'US-RED-1',
-      eqName: 'אמבטיית אולטרסוניק אדומה',
-      department: 'אספקה סטרילית',
-      building: 'מבנה כירורגי',
-      title: 'בדיקה תלת־חודשית לאמבטיה ייעודית',
-      frequency: 'quarterly',
-      policy: 'fixed_calendar',
-      isExternalVendor: false,
-      anchorIso: addCalendarDaysIso(today, 14),
-      nextDueIso: addCalendarDaysIso(today, 14),
-      lastCompletedIso: addCalendarDaysIso(today, -77),
-    },
-    {
-      schedId: 'demo-sch-7a',
-      eqId: 'AC-OR-01',
-      eqName: 'אוטוקלב גיבוי חדר ניתוח',
-      department: 'חדר ניתוח',
-      building: 'מבנה כירורגי',
-      title: 'בדיקה פנימית רבעונית (תזמון 1 מתוך 2 לציוד)',
-      frequency: 'quarterly',
-      policy: 'fixed_calendar',
-      isExternalVendor: false,
-      anchorIso: addCalendarDaysIso(today, 12),
-      nextDueIso: addCalendarDaysIso(today, 12),
-      lastCompletedIso: addCalendarDaysIso(today, -79),
-    },
-    {
-      schedId: 'demo-sch-7b',
-      eqId: 'AC-OR-01',
-      eqName: 'אוטוקלב גיבוי חדר ניתוח',
-      department: 'חדר ניתוח',
-      building: 'מבנה כירורגי',
-      title: 'טיפול שנתי מוסמך גורם חוץ (תזמון 2 מתוך 2 לציוד)',
-      frequency: 'annual',
-      policy: 'fixed_calendar',
-      isExternalVendor: true,
-      anchorIso: addCalendarDaysIso(today, 24),
-      nextDueIso: addCalendarDaysIso(today, 24),
-      lastCompletedIso: addCalendarDaysIso(today, -341),
-    },
-    {
-      schedId: 'sch-25',
-      eqId: 'ELV-MAIN',
-      eqName: 'מעלית ראשית',
-      department: 'תשתיות בניין',
-      building: 'מבנה אשפוז מרכזי',
-      title: 'בדיקה תקופתית שנתית — גורם חוץ',
-      frequency: 'annual',
-      policy: 'fixed_calendar',
-      isExternalVendor: true,
-      anchorIso: addCalendarDaysIso(today, 31),
-      nextDueIso: addCalendarDaysIso(today, 31),
-      templateNote: 'מקושר זמנית לתבנית hoists (sch-25) — ממתין לבדיקה מקצועית ואישור תבנית מעליות ייעודית',
-    },
-    {
-      schedId: 'demo-sch-8',
-      eqId: 'DEMO-CMP-02',
-      eqName: 'מדחס אוויר טכני (דוגמה)',
-      department: 'תשתיות טכניות',
-      building: 'חדר מכונות (הדגמה)',
-      title: 'ניקוז לחות ובדיקת מדחס חודשית (מדיניות צפה)',
-      frequency: 'monthly',
-      policy: 'floating',
-      isExternalVendor: false,
-      anchorIso: addCalendarDaysIso(today, -2),
-      nextDueIso: addCalendarDaysIso(today, -2),
-      lastCompletedIso: addCalendarDaysIso(today, -33),
-      isSyntheticDemo: true,
-    },
-  ];
-}
-
-export function buildDemoCorrectiveActions(): readonly import('@shared/types/domain').CorrectiveActionRecord[] {
-  const today = getTodayIso();
-
-  return [
-    {
-      actionId: 'CA-DEMO-101',
-      sourceInspectionId: 'INSP-DEMO-901',
-      eqId: 'DEMO-CMP-02',
-      eqName: 'מדחס אוויר טכני (דוגמה)',
-      locationLabel: 'חדר מכונות (הדגמה) · תשתיות טכניות',
-      title: 'ליקוי בלחץ עבודה — נדרש איטום ובדיקת שסתום כניסה (הדגמה)',
-      description: 'בביקורת הדגמה זוהתה ירידת לחץ הדרגתית. הציוד סומן כמושבת עד להשלמת התיקון והחזרה מאושרת לשירות.',
-      severity: 'high',
-      status: 'open',
-      createdIso: addCalendarDaysIso(today, -1),
-      dueIso: today,
-      reportedBy: 'טכנאי הדגמה',
-      assigneeName: 'טכנאי הדגמה',
-      linkedAlertId: 'ALRT-DEMO-1',
-      history: [
-        {
-          timestampIso: addCalendarDaysIso(today, -1),
-          actorName: 'טכנאי הדגמה',
-          actorRole: 'technician',
-          action: 'פתיחת פעולה מתקנת',
-          note: 'נוצרה בעקבות ממצא בביקורת INSP-DEMO-901.',
-        },
-      ],
-    },
-    {
-      actionId: 'CA-DEMO-102',
-      sourceInspectionId: 'INSP-DEMO-902',
-      eqId: 'ML-03',
-      eqName: 'מערכת תפעולית ML-03',
-      locationLabel: 'מבנה מרכזי · תשתיות טכניות',
-      title: 'בדיקת סגירת ליקוי חיישן חיווי לאחר טיפול (הדגמה)',
-      description: 'הטכנאי סיים טיפול מתקן ראשוני ודיווח על תקינות. ממתין לאישור סגירה מורשה של מנהל תחום או מנהל מערכת.',
-      severity: 'medium',
-      status: 'pending_approval',
-      createdIso: addCalendarDaysIso(today, -3),
-      dueIso: addCalendarDaysIso(today, 2),
-      reportedBy: 'טכנאי הדגמה',
-      assigneeName: 'מנהל תחום (הדגמה)',
-      resolutionNotes: 'הוחלף מחבר חיווי ונבדקה קריאה יציבה במצב הדגמה.',
-      history: [
-        {
-          timestampIso: addCalendarDaysIso(today, -3),
-          actorName: 'טכנאי הדגמה',
-          actorRole: 'technician',
-          action: 'פתיחת פעולה מתקנת',
-        },
-        {
-          timestampIso: addCalendarDaysIso(today, -1),
-          actorName: 'טכנאי הדגמה',
-          actorRole: 'technician',
-          action: 'שליחה לאישור סגירה',
-          note: 'הוחלף מחבר חיווי ונבדקה קריאה יציבה במצב הדגמה.',
-        },
-      ],
-    },
-    {
-      actionId: 'CA-DEMO-103',
-      eqId: 'DEMO-GRP-01',
-      eqName: 'שוטפי סירים — קבוצת הדגמה',
-      locationLabel: 'אגף אשפוז (הדגמה) · קומה 2',
-      title: 'החלפת אטם דלת ביחידה 3 בקבוצת ההדגמה',
-      description: 'טופל ונבדק בסבב האחרון ללא נזילות.',
-      severity: 'low',
-      status: 'closed',
-      createdIso: addCalendarDaysIso(today, -14),
-      dueIso: addCalendarDaysIso(today, -10),
-      reportedBy: 'טכנאי הדגמה',
-      assigneeName: 'טכנאי הדגמה',
-      resolutionNotes: 'אטם הוחלף ונבדקה אטימה מלאה.',
-      closureApprovedBy: 'מנהל תחום (הדגמה)',
-      closureApprovedRole: 'manager',
-      closureNote: 'נבדק לאחר החלפת אטם ואושרה סגירת הפעולה המתקנת.',
-      closedAtIso: addCalendarDaysIso(today, -10),
-      history: [
-        {
-          timestampIso: addCalendarDaysIso(today, -14),
-          actorName: 'טכנאי הדגמה',
-          actorRole: 'technician',
-          action: 'פתיחת פעולה מתקנת',
-        },
-        {
-          timestampIso: addCalendarDaysIso(today, -10),
-          actorName: 'מנהל תחום (הדגמה)',
-          actorRole: 'manager',
-          action: 'אישור סגירת פעולה מתקנת',
-          note: 'נבדק לאחר החלפת אטם ואושרה סגירת הפעולה המתקנת.',
-        },
-      ],
-    },
-  ];
-}
-
-export function buildDemoKnowledgeEntries(): readonly import('@shared/types/domain').KnowledgeEntry[] {
-  const today = getTodayIso();
-
-  return [
-    {
-      docId: 'KNW-DEMO-1',
-      code: 'FLT-DEMO-01',
-      errorCode: 'ERR-AIR-104',
-      title: 'רשומת תקלה לדוגמה — התראת לחץ אוויר נמוך',
-      relatedModel: 'DEMO-AIR-55',
-      equipmentFamily: 'אוויר דחוס',
-      linkedEquipmentIds: ['DEMO-CMP-02'],
-      partsNote: 'אטם שסתום כניסה (מק״ט דוגמה P-104)',
-      parts: 'אטם שסתום כניסה (מק״ט דוגמה P-104), מסנן קדם-יניקה (מק״ט דוגמה F-208)',
-      kind: 'fault',
-      summary: 'ירידת לחץ עבודה בקו האוויר הדחוס המלווה בהתראת לוח פיקוד (רשומת הדגמה סינתטית).',
-      symptoms: [
-        'זמן מילוי מיכל מתארך מעבר לרגיל',
-        'שמיעת דליפת אוויר סמוך לבית שסתום הכניסה',
-      ],
-      possibleCauses: [
-        'שחיקה הדרגתית של אטם שסתום הכניסה (דוגמה)',
-        'סתימה חלקית במסנן קדם־יניקה',
-      ],
-      diagnosticSteps: [
-        'אימות קריאת מד לחץ מקומי מול צג הבקר',
-        'בדיקה חזותית של חיבורי כניסה ואטם השסתום לאחר ניתוק מבוקר',
-        'פתיחת פעולה מתקנת נפרדת במידה והמערכת מושבתת',
-      ],
-      resolutionInstructions: [
-        'תיאום השבתה מבוקרת והחלפת רכיב אטימה בהתאם לתיעוד פנימי מאושר (דוגמה)',
-        'בדיקת אטימות ותיעוד ביקורת חוזרת לפני החזרה לשירות',
-      ],
-      documentReferences: ['תיק מערכת הדגמה AIR-55 · פרק תחזוקה פנימי'],
-      updatedIso: addCalendarDaysIso(today, -5),
-      isSyntheticDemo: true,
+      contactId: 'CNT-INT-ELECTRO',
+      name: 'יחידת אלקטרו־מכניקה',
+      roleTitle: 'יחידת תחזוקה מרכזית',
+      departmentOrVendor: 'יחידת אלקטרו־מכניקה',
+      phone: '',
+      kind: 'department',
+      linkedEquipmentIds: [],
+      notes: 'יחידת התחזוקה המרכזית של מרכז רפואי ברזילי.',
       isArchived: false,
     },
     {
-      docId: 'KNW-DEMO-2',
-      code: 'DOC-DEMO-02',
-      title: 'נוהל תיעוד החזרה לשירות (סיכום כללי המערכת)',
-      equipmentFamily: 'כללי — כל המערכות',
+      contactId: 'CNT-INT-CSSD',
+      name: 'אספקה סטרילית',
+      roleTitle: 'מחלקת ציוד עיקור ושטיפה',
+      departmentOrVendor: 'אספקה סטרילית',
+      phone: '',
+      kind: 'department',
+      linkedEquipmentIds: EQUIPMENT_MAPPING_RECORDS.filter((r) =>
+        r.location.includes('אספקה סטרילית'),
+      ).map((r) => buildEquipmentId(r.num)),
+      notes: 'תיאום תחזוקה לציוד עיקור, שטיפה, ייבוש ואולטרסוניק.',
+      isArchived: false,
+    },
+    {
+      contactId: 'CNT-INT-KITCHEN',
+      name: 'מטבח מרכזי',
+      roleTitle: 'ציוד מטבח ועגלות חימום',
+      departmentOrVendor: 'מטבח מרכזי',
+      phone: '',
+      kind: 'department',
+      linkedEquipmentIds: EQUIPMENT_MAPPING_RECORDS.filter((r) => r.location.includes('מטבח')).map(
+        (r) => buildEquipmentId(r.num),
+      ),
+      notes: 'תיאום טיפולים לסירי קיטור, תנורים, מדיחים, מיקסרים ומסועים.',
+      isArchived: false,
+    },
+  ];
+
+  const byVendor = new Map<string, string[]>();
+  for (const row of EQUIPMENT_MAPPING_RECORDS) {
+    const vendor = row.vendor.trim();
+    if (!vendor) continue;
+    const eqId = buildEquipmentId(row.num);
+    const list = byVendor.get(vendor) ?? [];
+    list.push(eqId);
+    byVendor.set(vendor, list);
+  }
+
+  // Also include scheduled external vendors from maintenance specs
+  const extraExternalVendors = [
+    {vendor: 'י. יניר', roleTitle: 'ניקוי כימי שנתי לאוטוקלבים'},
+    {vendor: 'טרייטל', roleTitle: 'ניקוי מסנני עמודות מים'},
+  ];
+  for (const ext of extraExternalVendors) {
+    if (!byVendor.has(ext.vendor)) {
+      byVendor.set(
+        ext.vendor,
+        EQUIPMENT_MAPPING_RECORDS.filter((r) => r.group === 'אוטוקלבים').map((r) =>
+          buildEquipmentId(r.num),
+        ),
+      );
+    }
+  }
+
+  let vendorIdx = 1;
+  for (const [vendor, eqIds] of Array.from(byVendor.entries()).sort(([a], [b]) =>
+    a.localeCompare(b, 'he'),
+  )) {
+    const extra = extraExternalVendors.find((e) => e.vendor === vendor);
+    contacts.push({
+      contactId: `CNT-VND-${String(vendorIdx).padStart(2, '0')}`,
+      name: vendor,
+      roleTitle: extra?.roleTitle ?? 'ספק / נותן שירות',
+      departmentOrVendor: vendor,
+      phone: '',
+      kind: 'vendor',
+      linkedEquipmentIds: eqIds,
+      notes: `מקושר ל־${eqIds.length} רשומות ציוד במפת הציוד.`,
+      isArchived: false,
+    });
+    vendorIdx += 1;
+  }
+
+  return contacts;
+}
+
+export const DEMO_CONTACTS: readonly ContactPreview[] = buildRealContacts();
+
+export function buildDemoKnowledgeEntries(): readonly KnowledgeEntry[] {
+  const today = getTodayIso();
+  return MAINTENANCE_SPECS.map((group) => {
+    const linkedEquipmentIds = EQUIPMENT_MAPPING_RECORDS.filter(
+      (row) => matchSpecGroup(row)?.id === group.id,
+    ).map((row) => buildEquipmentId(row.num));
+    const serialNote = EQUIPMENT_SERIAL_RECORDS.filter((s) =>
+      group.name.includes(s.type) || s.name.includes(group.searchKeyword),
+    )
+      .map((s) => `${s.name}: ${s.serial}`)
+      .join(' | ');
+
+    return {
+      docId: `KNW-SPEC-${group.id.toUpperCase()}`,
+      code: `SPEC-${String(group.order).padStart(2, '0')}`,
+      title: `מפרט תחזוקה — ${group.name}`,
+      equipmentFamily: group.name,
+      linkedEquipmentIds,
       kind: 'guide',
-      summary: 'מסכם את הפרדת האחריות במערכת MECHANIX בין חתימה על ביקורת, פעולה מתקנת והחזרה מפורשת לשירות.',
-      diagnosticSteps: [
-        'חתימה על ביקורת לעולם אינה משנה סטטוס ציוד ל־active אוטומטית',
-        'ציוד במצב מושבת (down) דורש אישור מפורש של מנהל תחום או מנהל מערכת בצירוף נימוק',
-        'ציוד במצב בתחזוקה (maintenance) דורש אישור מפורש של טכנאי, מנהל תחום או מנהל מערכת בצירוף נימוק',
-      ],
-      resolutionInstructions: [
-        'תיעוד נימוק ברור בממשק ההחזרה לשירות לפני הפעלת הציוד מחדש',
-      ],
-      documentReferences: ['נוהל הפעלה פנימי MECHANIX (דוגמה)'],
-      updatedIso: addCalendarDaysIso(today, -12),
-      isSyntheticDemo: true,
+      summary: group.duties
+        .map((d) => `${MAINTENANCE_SPEC_FREQUENCY_LABELS[d.frequency]}: ${d.text}`)
+        .join(' '),
+      diagnosticSteps: group.duties.map(
+        (d) => `[${MAINTENANCE_SPEC_FREQUENCY_LABELS[d.frequency]}] ${d.text}`,
+      ),
+      partsNote: cleanOpt(serialNote),
+      updatedIso: today,
       isArchived: false,
-    },
-    {
-      docId: 'KNW-DEMO-3',
-      code: 'FLT-DEMO-03',
-      errorCode: 'ERR-DR-310',
-      title: 'רשומת תקלה לדוגמה — חיווי דלת לא ננעלת בקבוצת שוטפים',
-      relatedModel: 'DEMO-W200',
-      equipmentFamily: 'שוטפי סירים',
-      linkedEquipmentIds: ['DEMO-GRP-01'],
-      partsNote: 'מיקרוסוויץ׳ נעילת דלת (מק״ט דוגמה SW-310)',
-      parts: 'מיקרוסוויץ׳ נעילת דלת (מק״ט דוגמה SW-310), אטם היקפי לדלת (מק״ט דוגמה G-415)',
-      kind: 'fault',
-      summary: 'מחזור שטיפה אינו מתחיל ומוצגת התראת דלת פתוחה למרות סגירה פיזית (רשומת הדגמה סינתטית).',
-      symptoms: [
-        'חיווי דלת פתוחה בלוח ההפעלה',
-        'נעילת דלת משוחררת או שחוקה',
-      ],
-      possibleCauses: [
-        'מפסק גבול דלת שאינו נלחץ כראוי',
-        'הצטברות לכלוך במסילת האטם',
-      ],
-      diagnosticSteps: [
-        'בדיקת מצב פיזי של האטם וניקוי מסילת הנעילה',
-        'בדיקת מגע מפסק הגבול של הדלת',
-        'רישום מספר היחידה הפגועה בתיעוד הסבב הקבוצתי',
-      ],
-      resolutionInstructions: [
-        'ניקוי מסילת הדלת וכיוון/החלפת מפסק גבול בהתאם לנוהל מקומי (דוגמה)',
-      ],
-      documentReferences: ['כרטיס שירות הדגמה DEMO-W200'],
-      updatedIso: addCalendarDaysIso(today, -9),
-      isSyntheticDemo: true,
-      isArchived: false,
-    },
-    {
-      docId: 'KNW-DEMO-4',
-      code: 'FLT-DEMO-04',
-      errorCode: 'ERR-ML-012',
-      title: 'רשומת תקלה לדוגמה — הפסקת חיווי תצוגה במערכת ML',
-      relatedModel: 'ML-SERIES (דוגמה)',
-      equipmentFamily: 'מערכות ML',
-      linkedEquipmentIds: ['ML-02', 'ML-03'],
-      partsNote: 'נתיך פיקוד מהיר (מק״ט דוגמה FS-012)',
-      parts: 'נתיך פיקוד מהיר (מק״ט דוגמה FS-012), מודול חיווי קדמי (מק״ט דוגמה DSP-04)',
-      kind: 'fault',
-      summary: 'לוח חיווי קדמי כבה בעוד המערכת מוזנת מתח (רשומת הדגמה סינתטית).',
-      symptoms: [
-        'אין תצוגה במסך הבקרה',
-        'נורית הזנה ראשית דולקת',
-      ],
-      possibleCauses: [
-        'נתיך פיקוד פנימי שרוף',
-        'תקלת מודול תצוגה המצריכה מעורבות ספק חוץ',
-      ],
-      diagnosticSteps: [
-        'בדיקת נתיך קו הפיקוד הפנימי',
-        'תיאום גורם חוץ במידה ומדובר במודול בקרה חתום',
-      ],
-      resolutionInstructions: [
-        'תיאום בדיקת ספק שירות במקרה של רכיב פיקוד חתום (דוגמה)',
-      ],
-      documentReferences: ['תרשים בלוקים סינתטי ML-SERIES'],
-      updatedIso: addCalendarDaysIso(today, -20),
-      isSyntheticDemo: true,
-      isArchived: false,
-    },
-  ];
+    };
+  });
 }
 
-export function buildDemoVendorCertificates(): readonly import('@shared/types/domain').VendorCertificateRecord[] {
-  const today = getTodayIso();
+export const DEMO_KNOWLEDGE: readonly KnowledgePreview[] = buildDemoKnowledgeEntries().map(
+  ({docId, code, title, equipmentFamily, partsNote, kind}) => ({
+    docId,
+    code,
+    title,
+    relatedModel: equipmentFamily,
+    partsNote,
+    kind,
+  }),
+);
 
-  return [
-    {
-      certId: 'CERT-DEMO-01',
-      vendorName: 'ספק שירות הדגמה',
-      contactId: 'CNT-DEMO-3',
-      certificateType: 'אישור שנתי לשירות ותחזוקת מערכות (הדגמה)',
-      certificateNumber: 'VND-2026-1042',
-      issuedIso: addCalendarDaysIso(today, -347),
-      expiresIso: addCalendarDaysIso(today, 18),
-      verificationStatus: 'verified',
-      verifiedBy: 'מנהל תחום (הדגמה)',
-      verifiedRole: 'manager',
-      verifiedAtIso: addCalendarDaysIso(today, -340),
-      notes: 'בתוך חלון התראת 45 הימים — יש לתאם חידוש מול הספק.',
-    },
-    {
-      certId: 'CERT-DEMO-02',
-      vendorName: 'ספק מערכות הרמה (הדגמה)',
-      certificateType: 'הסמכת שירות שנתית (הדגמה)',
-      certificateNumber: 'VND-2026-2088',
-      issuedIso: addCalendarDaysIso(today, -90),
-      expiresIso: addCalendarDaysIso(today, 275),
-      verificationStatus: 'verified',
-      verifiedBy: 'מנהל מערכת (הדגמה)',
-      verifiedRole: 'admin',
-      verifiedAtIso: addCalendarDaysIso(today, -88),
-      notes: 'מאומת ותקף לשנה הנוכחית.',
-    },
-    {
-      certId: 'CERT-DEMO-03',
-      vendorName: 'ספק עיקור וחיטוי (הדגמה)',
-      certificateType: 'אישור תחזוקה שנתי חדש (הדגמה)',
-      certificateNumber: 'VND-2026-3310',
-      issuedIso: addCalendarDaysIso(today, -5),
-      expiresIso: addCalendarDaysIso(today, 360),
-      verificationStatus: 'pending_verification',
-      notes: 'הוזן כמסמך חדש — ממתין לאימות מפורש של מנהל תחום או מנהל מערכת לפני סימון כמאומת.',
-    },
-    {
-      certId: 'CERT-DEMO-04',
-      vendorName: 'ספק גיבוי טכני (הדגמה)',
-      certificateType: 'אישור כשירות ספק חוץ (הדגמה)',
-      certificateNumber: 'VND-2025-0911',
-      issuedIso: addCalendarDaysIso(today, -377),
-      expiresIso: addCalendarDaysIso(today, -12),
-      verificationStatus: 'verified',
-      verifiedBy: 'מנהל תחום (הדגמה)',
-      verifiedRole: 'manager',
-      verifiedAtIso: addCalendarDaysIso(today, -370),
-      notes: 'פג תוקף — נדרשת קבלת אישור מעודכן ואימות מחודש.',
-    },
-  ];
+export function buildDemoCorrectiveActions(): readonly CorrectiveActionRecord[] {
+  return [];
 }
 
-export function buildDemoTechnicalDocuments(): readonly import('@shared/types/domain').TechnicalDocumentRecord[] {
-  const today = getTodayIso();
+export function buildDemoVendorCertificates(): readonly VendorCertificateRecord[] {
+  return [];
+}
 
-  return [
-    {
-      docId: 'TDOC-DEMO-01',
-      title: 'ספר הפעלה ואחזקה סינתטי — אוטוקלבים מסדרת DEMO-AC',
-      category: 'manual',
-      referenceCode: 'DOC-MAN-AC-2026',
-      version: '2.1',
-      documentDateIso: addCalendarDaysIso(today, -120),
-      description:
-        'מדריך הדגמה סינתטי הכולל סדר בדיקות יומיות, דרישות מרווחי גישה והפניות לסעיפי תחזוקה תקופתית.',
-      linkedEquipmentIds: ['AC-OR-01', 'AC-DN-01', 'AC-DN-02'],
-      linkedContactId: 'CNT-DEMO-3',
-      supplierName: 'ספק שירות הדגמה',
-      storageProvider: 'none',
-      fileName: 'DEMO-AC-Operator-Manual-v2.1.pdf',
-      isArchived: false,
-      createdAtIso: addCalendarDaysIso(today, -120),
-      updatedAtIso: addCalendarDaysIso(today, -30),
-      isSyntheticDemo: true,
-    },
-    {
-      docId: 'TDOC-DEMO-02',
-      title: 'תרשים חשמל ופנאומטיקה — מדחס אוויר DEMO-AIR-55',
-      category: 'schematic',
-      referenceCode: 'DOC-SCH-CMP-055',
-      version: '1.4',
-      documentDateIso: addCalendarDaysIso(today, -210),
-      description:
-        'שרטוט בלוקים טכני לדוגמה של קו הזנת מתח, חיישני לחץ ושסתומי פורקן.',
-      linkedEquipmentIds: ['DEMO-CMP-02'],
-      linkedContactId: 'CNT-DEMO-1',
-      supplierName: 'יחידת אלקטרו־מכניקה',
-      storageProvider: 'none',
-      fileName: 'DEMO-AIR-55-Schematic-v1.4.pdf',
-      isArchived: false,
-      createdAtIso: addCalendarDaysIso(today, -210),
-      updatedAtIso: addCalendarDaysIso(today, -210),
-      isSyntheticDemo: true,
-    },
-    {
-      docId: 'TDOC-DEMO-03',
-      title: 'נוהל תיעוד החזרה לשירות ובדיקת אימות (הדגמה)',
-      category: 'safety_procedure',
-      referenceCode: 'DOC-SOP-RTS-01',
-      version: '1.0',
-      documentDateIso: addCalendarDaysIso(today, -60),
-      description:
-        'נוהל עבודה פנימי המפרט הפרדה בין חתימת ביקורת, סגירת פעולה מתקנת ואישור החזרה לשירות בצירוף נימוק.',
-      linkedEquipmentIds: ['ML-02', 'ML-03', 'ELV-MAIN'],
-      linkedContactId: 'CNT-DEMO-4',
-      supplierName: 'ספק מערכות הרמה (הדגמה)',
-      storageProvider: 'none',
-      fileName: 'SOP-Return-To-Service-v1.0.pdf',
-      isArchived: false,
-      createdAtIso: addCalendarDaysIso(today, -60),
-      updatedAtIso: addCalendarDaysIso(today, -15),
-      isSyntheticDemo: true,
-    },
-    {
-      docId: 'TDOC-DEMO-04',
-      title: 'תעודת כיול ובדיקה תקופתית — יחידות אולטרסאונד US-80 (הדגמה)',
-      category: 'calibration_cert',
-      referenceCode: 'DOC-CAL-US80-2026',
-      version: '2026.1',
-      documentDateIso: addCalendarDaysIso(today, -45),
-      description:
-        'רשומת מטא־דאטה לתעודת כיול סינתטית עבור צמד מכשירי הניקוי האולטרסוני באספקה סטרילית.',
-      linkedEquipmentIds: ['US-80-1', 'US-80-2'],
-      linkedContactId: 'CNT-DEMO-2',
-      supplierName: 'אספקה סטרילית',
-      storageProvider: 'none',
-      fileName: 'US-80-Calibration-2026.pdf',
-      isArchived: false,
-      createdAtIso: addCalendarDaysIso(today, -45),
-      updatedAtIso: addCalendarDaysIso(today, -45),
-      isSyntheticDemo: true,
-    },
-  ];
+export function buildDemoTechnicalDocuments(): readonly TechnicalDocumentRecord[] {
+  return [];
 }

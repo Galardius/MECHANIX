@@ -69,8 +69,8 @@ export function AppearanceSettingsPage() {
 
               <div className="space-y-2 rounded-[var(--radius-dropdown)] border border-border bg-secondary/35 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-foreground">אוטוקלב גיבוי חדר ניתוח</span>
-                  <TechCode className="text-[length:var(--fs-badge)] text-[var(--interactive-fg)]">AC-OR-01</TechCode>
+                  <span className="font-medium text-foreground">אוטוקלב חדר ניתוח (85 ליטר)</span>
+                  <TechCode className="text-[length:var(--fs-badge)] text-[var(--interactive-fg)]">BZ-EQ-002</TechCode>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <EquipmentStatusBadge status="active" />

@@ -152,7 +152,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
       downloadJsonEnvelope(res.data, `mechanix-demo-backup-${getTodayIso()}.json`);
       setFeedback({
         tone: 'success',
-        text: `גיבוי הדגמה מקומי יוצא בהצלחה (חתימת שלמות: ${res.data.integrityChecksum.slice(0, 8)}…, ללא סודות או טוקנים).`,
+        text: `הגיבוי המקומי יוצא בהצלחה (חתימת שלמות: ${res.data.integrityChecksum.slice(0, 8)}…).`,
       });
     } finally {
       setIsBusy(false);
@@ -226,7 +226,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
       setResetDialogOpen(false);
       setFeedback({
         tone: 'success',
-        text: 'נתוני ההדגמה אופסו לברירת המחדל לאחר יצירת והורדת גיבוי בטיחות של המצב הקודם.',
+        text: 'הנתונים המקומיים אופסו לברירת המחדל לאחר יצירת והורדת גיבוי בטיחות של המצב הקודם.',
       });
     } finally {
       setIsBusy(false);
@@ -238,23 +238,16 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
       <CardHeader className="border-b border-border pb-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle>גיבוי ושחזור מקומי של נתוני הדגמה (Admin בלבד)</CardTitle>
+            <CardTitle>גיבוי ושחזור מקומי (Admin בלבד)</CardTitle>
             <CardDescription>
-              ייצוא ושחזור מאומתים של נתוני ההדגמה עם גיבוי אוטומטי לפני החלפה.
+              ייצוא ושחזור מאומתים של נתוני המערכת המקומיים עם גיבוי אוטומטי לפני החלפה.
             </CardDescription>
           </div>
-          <Badge variant="info">גיבוי הדגמה מקומי בלבד</Badge>
+          <Badge variant="info">גיבוי מקומי</Badge>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4 pt-4">
-        {/* Explicit Demo vs Production distinction */}
-        <div className="rounded-[var(--radius-nav)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] p-3 text-[length:var(--fs-badge)] text-[var(--status-info-fg)] space-y-1">
-          <div className="font-semibold">הבחנה בין גיבוי הדגמה מקומי לגיבוי ייצור:</div>
-          <p>
-            גיבוי ושחזור אלה פועלים על סביבת ההדגמה המקומית בדפדפן בלבד ואינם כוללים סיסמאות או מפתחות גישה.
-          </p>
-        </div>
 
         {/* Actions row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -289,7 +282,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
             onClick={() => setResetDialogOpen(true)}
           >
             <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
-            <span>איפוס נתוני הדגמה</span>
+            <span>איפוס נתונים מקומיים</span>
           </Button>
         </div>
 
@@ -409,7 +402,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
                     className="mt-1"
                   />
                   <span>
-                    אני מאשר/ת החלפה אטומית של נתוני ההדגמה המקומיים בקובץ הגיבוי שנבדק, ומבין/ה
+                    אני מאשר/ת החלפה אטומית של הנתונים המקומיים בקובץ הגיבוי שנבדק, ומבין/ה
                     כי ייווצר וירד גיבוי בטיחות של המצב הנוכחי לפני ההחלפה.
                   </span>
                 </label>
@@ -479,9 +472,9 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
       <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
         <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
-            <DialogTitle>איפוס נתוני הדגמה לברירת מחדל</DialogTitle>
+            <DialogTitle>איפוס נתונים מקומיים לברירת מחדל</DialogTitle>
             <DialogDescription>
-              פעולה זו תחזיר את כל רשומות ההדגמה המקומיות למצב הפתיחה המאושר. לפני האיפוס יורד קובץ גיבוי בטיחות אוטומטי של המצב הנוכחי.
+              פעולה זו תחזיר את כל הרשומות המקומיות לנתוני הבסיס. לפני האיפוס יורד קובץ גיבוי בטיחות אוטומטי של המצב הנוכחי.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -500,7 +493,7 @@ export function BackupRestoreSection({currentUser}: {readonly currentUser: DemoU
               disabled={isBusy}
               onClick={() => void handleConfirmResetDemo()}
             >
-              {isBusy ? 'מאפס…' : 'גיבוי ואיפוס נתוני הדגמה'}
+              {isBusy ? 'מאפס…' : 'גיבוי ואיפוס נתונים'}
             </Button>
           </DialogFooter>
         </DialogContent>

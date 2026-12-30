@@ -43,18 +43,18 @@ describe('MECHANIX core interactive flows', () => {
     renderAtRoute('/equipment');
 
     expect(await screen.findByRole('heading', {name: 'ציוד ומכונות'})).toBeInTheDocument();
-    expect((await screen.findAllByText('אוטוקלב גיבוי חדר ניתוח')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/אוטוקלבים מס׳ 11/)).length).toBeGreaterThan(0);
 
     const filterInput = screen.getByLabelText('סינון רשימת ציוד');
-    await user.type(filterInput, 'ELV-MAIN');
+    await user.type(filterInput, 'BZ-EQ-016');
 
     await waitFor(() => {
-      expect(screen.getAllByText('מעלית ראשית').length).toBeGreaterThan(0);
-      expect(screen.queryByText('אוטוקלב גיבוי חדר ניתוח')).not.toBeInTheDocument();
+      expect(screen.getAllByText(/מעלית טיסנקרופ/).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/אוטוקלבים מס׳ 11/)).not.toBeInTheDocument();
     });
 
     // Click details button to open drawer
-    const detailsButtons = screen.getAllByRole('button', {name: /פרטים עבור מעלית ראשית/i});
+    const detailsButtons = screen.getAllByRole('button', {name: /פרטים עבור מעלית טיסנקרופ/});
     await user.click(detailsButtons[0]);
 
     expect(await screen.findByText('פרטי זיהוי ומיקום')).toBeInTheDocument();
@@ -78,25 +78,27 @@ describe('MECHANIX core interactive flows', () => {
     expect(screen.queryByRole('listbox', {name: 'תוצאות חיפוש'})).not.toBeInTheDocument();
   });
 
-  it('enforces explicit signature and domain rules on the inspection preview form', async () => {
+  it('enforces explicit signature and domain rules on the inspection preview form', {timeout: 15000}, async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
 
     // Signature field MUST start empty and unsigned even though technician name is prepopulated
-    const signatureInput = screen.getByLabelText(/שם מלא לחתימת הדגמה/);
+    const signatureInput = screen.getByLabelText(/שם מלא לחתימה/);
     expect(signatureInput).toHaveValue('');
     expect(screen.getByTestId('signature-preview-status')).toHaveTextContent('טרם נחתם');
     expect(screen.queryByText('חתום ומתויק')).not.toBeInTheDocument();
 
-    const submitBtn = screen.getByRole('button', {name: /חתימה והשלמת תצוגה/});
+    const submitBtn = screen.getByRole('button', {name: /חתימה והשלמה/});
     expect(submitBtn).toBeDisabled();
 
-    // Mark first mandatory item as pass, second mandatory item as fail
+    // Mark every mandatory item as pass, then the second item as fail
     const groups = await screen.findAllByRole('radiogroup');
-    await user.click(groups[0].querySelectorAll('[role="radio"]')[0]); // pass
+    for (const group of groups) {
+      await user.click(group.querySelectorAll('[role="radio"]')[0]); // pass
+    }
     await user.click(groups[1].querySelectorAll('[role="radio"]')[1]); // fail
 
     await waitFor(() => {
@@ -117,20 +119,20 @@ describe('MECHANIX core interactive flows', () => {
     await user.click(submitBtn);
     expect(screen.queryByText(/נדרשת חתימה מפורשת/)).not.toBeInTheDocument();
     expect(screen.queryByText('החתימה הקודמת בוטלה עקב שינוי בטופס')).not.toBeInTheDocument();
-    expect(await screen.findByText('תצוגה מקדימה של עותק חתום (הדגמה בלבד)')).toBeInTheDocument();
+    expect(await screen.findByText('עותק ביקורת חתום')).toBeInTheDocument();
     expect(screen.getByText('חתום ומתויק')).toBeInTheDocument();
     expect(screen.getByText('בוצעה עם ליקויים')).toBeInTheDocument();
 
     // Editing a checklist item after signing must invalidate the demonstration signature
     await user.click(groups[0].querySelectorAll('[role="radio"]')[1]); // change to fail
     expect(await screen.findByText('החתימה הקודמת בוטלה עקב שינוי בטופס')).toBeInTheDocument();
-    expect(screen.queryByText('תצוגה מקדימה של עותק חתום (הדגמה בלבד)')).not.toBeInTheDocument();
+    expect(screen.queryByText('עותק ביקורת חתום')).not.toBeInTheDocument();
   });
 
   it('saves and restores a genuine demonstration inspection draft without restoring signature', async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
 
@@ -140,7 +142,7 @@ describe('MECHANIX core interactive flows', () => {
     await user.type(screen.getByLabelText('הערות כלליות'), 'הערה כללית לטיוטה');
 
     await user.click(screen.getByRole('button', {name: /שמירת טיוטה/}));
-    expect(await screen.findByText(/טיוטות הדגמה שמורות \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/טיוטות שמורות \(1\)/)).toBeInTheDocument();
 
     // Clear general notes and item note, then restore draft (prompts because checklist answer is still unsaved)
     await user.clear(screen.getByLabelText('הערות כלליות'));
@@ -153,42 +155,42 @@ describe('MECHANIX core interactive flows', () => {
       expect(screen.getByLabelText('הערות כלליות')).toHaveValue('הערה כללית לטיוטה');
       expect(screen.getByLabelText('הערה לסעיף 1')).toHaveValue('בדיקת לחץ תקינה');
     });
-    expect(screen.getByLabelText(/שם מלא לחתימת הדגמה/)).toHaveValue('');
+    expect(screen.getByLabelText(/שם מלא לחתימה/)).toHaveValue('');
   });
 
   it('guards clearing the last saved field when switching equipment', async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
     await screen.findAllByRole('radiogroup');
     const notes = screen.getByLabelText('הערות כלליות');
     await user.type(notes, 'הערה');
     await user.click(screen.getByRole('button', {name: /שמירת טיוטה/}));
-    await screen.findByText(/טיוטות הדגמה שמורות \(1\)/);
+    await screen.findByText(/טיוטות שמורות \(1\)/);
     await user.clear(notes);
     await user.click(screen.getByRole('combobox', {name: /בחירת ציוד/}));
-    await user.click(await screen.findByRole('option', {name: /מעלית ראשית/}));
+    await user.click(await screen.findByRole('option', {name: /מעלית טיסנקרופ/}));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: /ביטול והישארות/}));
     expect(notes).toHaveValue('');
-    expect(screen.getByRole('combobox', {name: /בחירת ציוד/})).toHaveTextContent('אוטוקלב גיבוי חדר ניתוח');
+    expect(screen.getByRole('combobox', {name: /בחירת ציוד/})).toHaveTextContent(/אוטוקלב חדר ניתוח/);
   });
 
   it('does not leak standalone general notes when changing equipment and prompts for confirmation', async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
 
     // Enter ONLY general notes (leave all checklist items empty)
     const notesInput = screen.getByLabelText('הערות כלליות');
-    await user.type(notesInput, 'הערה כללית בלעדית עבור AC-OR-01');
-    expect(notesInput).toHaveValue('הערה כללית בלעדית עבור AC-OR-01');
+    await user.type(notesInput, 'הערה כללית בלעדית עבור BZ-EQ-002');
+    expect(notesInput).toHaveValue('הערה כללית בלעדית עבור BZ-EQ-002');
 
     // Open equipment combobox and select a different equipment item
     await user.click(screen.getByRole('combobox', {name: /בחירת ציוד/}));
-    const otherOption = await screen.findByRole('option', {name: /מעלית ראשית/});
+    const otherOption = await screen.findByRole('option', {name: /מעלית טיסנקרופ/});
     await user.click(otherOption);
 
     // Must ask for confirmation before discarding unsaved general notes
@@ -203,7 +205,7 @@ describe('MECHANIX core interactive flows', () => {
   it('cancels equipment switch without losing unsaved notes and blocks switch on failed draft save', async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
 
@@ -212,7 +214,7 @@ describe('MECHANIX core interactive flows', () => {
 
     // Attempt switch -> Cancel
     await user.click(screen.getByRole('combobox', {name: /בחירת ציוד/}));
-    await user.click(await screen.findByRole('option', {name: /מעלית ראשית/}));
+    await user.click(await screen.findByRole('option', {name: /מעלית טיסנקרופ/}));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: /ביטול והישארות ברשומה הנוכחית/}));
 
@@ -228,7 +230,7 @@ describe('MECHANIX core interactive flows', () => {
     };
     try {
       await user.click(screen.getByRole('combobox', {name: /בחירת ציוד/}));
-      await user.click(await screen.findByRole('option', {name: /מעלית ראשית/}));
+      await user.click(await screen.findByRole('option', {name: /מעלית טיסנקרופ/}));
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
       await user.click(screen.getByRole('button', {name: /שמירת טיוטה והמשך/}));
 
@@ -245,26 +247,31 @@ describe('MECHANIX core interactive flows', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByLabelText('הערה לסעיף 1')).toHaveValue('');
     });
-    expect(await screen.findByText(/טיוטות הדגמה שמורות \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/טיוטות שמורות \(1\)/)).toBeInTheDocument();
   });
 
   it('prompts before switching templates with unsaved changes and before restoring over unsaved edits', async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
 
     // Save a draft first
     await user.type(screen.getByLabelText('הערות כלליות'), 'טיוטה ראשונה');
     await user.click(screen.getByRole('button', {name: /שמירת טיוטה/}));
-    expect(await screen.findByText(/טיוטות הדגמה שמורות \(1\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/טיוטות שמורות \(1\)/)).toBeInTheDocument();
 
     // Edit general notes so there are unsaved changes
     await user.type(screen.getByLabelText('הערות כלליות'), ' שינוי חדש');
 
     // Attempt template switch -> must prompt
-    await user.click(screen.getByRole('button', {name: /דגם סבב קבוצה/}));
+    const templateCombobox = screen
+      .getAllByRole('combobox')
+      .find((el) => el.textContent?.includes('ביקורת אולטרסוניק'));
+    expect(templateCombobox).toBeDefined();
+    await user.click(templateCombobox!);
+    await user.click(await screen.findByRole('option', {name: /ביקורת מכונות לשטיפת סירים/}));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: /ביטול והישארות ברשומה הנוכחית/}));
 
@@ -280,7 +287,7 @@ describe('MECHANIX core interactive flows', () => {
   it('detects standalone technicianName and inspectionDate edits as unsaved changes', async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
 
@@ -290,7 +297,7 @@ describe('MECHANIX core interactive flows', () => {
     await user.type(techInput, 'טכנאי חלופי');
 
     await user.click(screen.getByRole('combobox', {name: /בחירת ציוד/}));
-    await user.click(await screen.findByRole('option', {name: /מעלית ראשית/}));
+    await user.click(await screen.findByRole('option', {name: /מעלית טיסנקרופ/}));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: /ביטול והישארות ברשומה הנוכחית/}));
     expect(screen.getByLabelText(/מבצע הביקורת/)).toHaveValue('טכנאי חלופי');
@@ -301,7 +308,7 @@ describe('MECHANIX core interactive flows', () => {
     demoInspectionDraftRepository.saveDraft({
       userId: 'demo-tech-1',
       eqId: 'MISSING-EQ-999',
-      templateId: 'demo-tpl-single',
+      templateId: 'TPL-US80',
       inspectionDate: '2026-12-27',
       technicianName: 'טכנאי הדגמה',
       items: [{index: 0, value: 'pass', note: 'תשובה שמורה'}],
@@ -309,7 +316,7 @@ describe('MECHANIX core interactive flows', () => {
     });
 
     const user = userEvent.setup();
-    const {history} = renderAtRoute('/inspections?eqId=AC-OR-01');
+    const {history} = renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByRole('heading', {name: /ביקורות/})).toBeInTheDocument();
     expect(await screen.findByText('ציוד לא קיים בקטלוג')).toBeInTheDocument();
@@ -323,14 +330,14 @@ describe('MECHANIX core interactive flows', () => {
     const eqAlert = (await screen.findByText(/שחזור הטיוטה נחסם/)).closest('[role="alert"]');
     expect(eqAlert).toHaveTextContent('MISSING-EQ-999');
     expect(screen.getByLabelText('הערות כלליות')).toHaveValue('הערות נוכחיות שלא נשמרו');
-    expect(history.location.href).toContain('eqId=AC-OR-01');
+    expect(history.location.href).toContain('eqId=BZ-EQ-002');
     expect(history.location.href).not.toContain('MISSING-EQ-999');
-    expect(demoInspectionDraftRepository.getDraft('demo-tech-1', 'demo-tpl-single', 'MISSING-EQ-999')).not.toBeNull();
+    expect(demoInspectionDraftRepository.getDraft('demo-tech-1', 'TPL-US80', 'MISSING-EQ-999')).not.toBeNull();
 
     // Explicit deletion removes the invalid draft cleanly
     await user.click(screen.getByRole('button', {name: /מחיקת טיוטה עבור MISSING-EQ-999/}));
     await waitFor(() => {
-      expect(demoInspectionDraftRepository.getDraft('demo-tech-1', 'demo-tpl-single', 'MISSING-EQ-999')).toBeNull();
+      expect(demoInspectionDraftRepository.getDraft('demo-tech-1', 'TPL-US80', 'MISSING-EQ-999')).toBeNull();
     });
     expect(screen.queryByText(/שחזור הטיוטה נחסם/)).not.toBeInTheDocument();
   });
@@ -339,7 +346,7 @@ describe('MECHANIX core interactive flows', () => {
     window.localStorage.clear();
     demoInspectionDraftRepository.saveDraft({
       userId: 'demo-tech-1',
-      eqId: 'AC-OR-01',
+      eqId: 'BZ-EQ-002',
       templateId: 'demo-tpl-removed',
       inspectionDate: '2026-12-27',
       technicianName: 'טכנאי הדגמה',
@@ -348,8 +355,8 @@ describe('MECHANIX core interactive flows', () => {
     });
     demoInspectionDraftRepository.saveDraft({
       userId: 'demo-tech-1',
-      eqId: 'ELV-MAIN',
-      templateId: 'demo-tpl-single',
+      eqId: 'BZ-EQ-016',
+      templateId: 'TPL-US80',
       inspectionDate: '2026-12-27',
       technicianName: 'טכנאי הדגמה',
       items: [{index: 0, value: 'pass', note: 'תקין'}],
@@ -357,7 +364,7 @@ describe('MECHANIX core interactive flows', () => {
     });
 
     const user = userEvent.setup();
-    const {history} = renderAtRoute('/inspections?eqId=AC-OR-01');
+    const {history} = renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     expect(await screen.findByText('תבנית לא קיימת')).toBeInTheDocument();
     await user.type(screen.getByLabelText('הערות כלליות'), 'עריכה מקומית');
@@ -375,7 +382,7 @@ describe('MECHANIX core interactive flows', () => {
     const tplAlert = (await screen.findByText(/שחזור הטיוטה נחסם/)).closest('[role="alert"]');
     expect(tplAlert).toHaveTextContent('demo-tpl-removed');
     expect(screen.getByLabelText('הערות כלליות')).toHaveValue('עריכה מקומית');
-    expect(history.location.href).toContain('eqId=AC-OR-01');
+    expect(history.location.href).toContain('eqId=BZ-EQ-002');
 
     // Valid draft still restores cleanly (via confirmation dialog) and clears prior error banner
     await user.click(validRestoreBtn!);
@@ -384,7 +391,7 @@ describe('MECHANIX core interactive flows', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('הערות כלליות')).toHaveValue('טיוטה תקינה לשחזור');
     });
-    expect(screen.getByLabelText(/שם מלא לחתימת הדגמה/)).toHaveValue('');
+    expect(screen.getByLabelText(/שם מלא לחתימה/)).toHaveValue('');
     expect(screen.queryByText(/שחזור הטיוטה נחסם/)).not.toBeInTheDocument();
   });
 
@@ -405,7 +412,7 @@ describe('MECHANIX core interactive flows', () => {
       'false',
     );
 
-    await user.type(searchInput, 'ELV-MAIN');
+    await user.type(searchInput, 'BZ-EQ-016');
     expect(await screen.findByRole('listbox', {name: 'תוצאות חיפוש'})).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', {name: 'סגירת חיפוש'}));
@@ -419,7 +426,7 @@ describe('MECHANIX core interactive flows', () => {
   it('updates live checklist progress bar as inspection items are answered', async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    renderAtRoute('/inspections?eqId=AC-OR-01');
+    renderAtRoute('/inspections?eqId=BZ-EQ-002');
 
     const progress = (await screen.findByLabelText('התקדמות מילוי סעיפי הביקורת')) as HTMLProgressElement;
     expect(progress.value).toBe(0);

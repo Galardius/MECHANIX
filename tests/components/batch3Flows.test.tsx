@@ -52,9 +52,9 @@ describe('MECHANIX Batch 3 UI Flows & RBAC', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/תשתית אחסון מוכנה ל־Cloudflare R2/)).toBeInTheDocument();
     // Default technician can add documents
-    expect(screen.getByRole('button', {name: /הוספת מסמך/})).toBeInTheDocument();
-    // Seed documents appear
-    expect(screen.getByText(/DOC-DEMO-01/)).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'הוספת מסמך'})).toBeInTheDocument();
+    // No seed documents: honest empty state appears
+    expect(screen.getByText('לא נמצאו מסמכים טכניים בסינון הנוכחי')).toBeInTheDocument();
   });
 
   it('enforces Admin-only RBAC on Settings Import and Local Backup sections', async () => {
@@ -82,13 +82,13 @@ describe('MECHANIX Batch 3 UI Flows & RBAC', () => {
     expect(
       await screen.findByText(/ייבוא נתונים מבוקר \(Admin בלבד\)/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/גיבוי ושחזור מקומי של נתוני הדגמה \(Admin בלבד\)/)).toBeInTheDocument();
+    expect(screen.getByText(/גיבוי ושחזור מקומי \(Admin בלבד\)/)).toBeInTheDocument();
     expect(screen.getByRole('button', {name: /ייצוא גיבוי JSON מקומי/})).toBeInTheDocument();
   });
 
   it('opens printable QR label dialog from Equipment Detail page', async () => {
     const user = userEvent.setup();
-    renderAtRoute('/equipment/AC-OR-01');
+    renderAtRoute('/equipment/BZ-EQ-002');
 
     const qrButton = await screen.findByRole('button', {name: /תווית QR/});
     await user.click(qrButton);

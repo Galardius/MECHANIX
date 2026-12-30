@@ -5,7 +5,7 @@ import {expect, test, type Page} from '@playwright/test';
 
 const candidatesDir = path.resolve('visual-review/candidates');
 const VIEWPORT_WIDTHS = [320, 360, 390, 430, 768, 1366, 1440, 1920] as const;
-const PALETTES = ['mechanix-blue', 'ice-blue', 'graphite', 'neutral'] as const;
+const PALETTES = ['barzilai'] as const;
 
 async function stabilize(page: Page) {
   await page.clock.setFixedTime(new Date('2026-12-27T08:00:00Z'));
@@ -32,7 +32,7 @@ async function applyAppearance(
     },
     {
       mode: options.mode,
-      palette: options.palette ?? 'mechanix-blue',
+      palette: options.palette ?? 'barzilai',
       textSize: options.textSize ?? 'default',
     },
   );

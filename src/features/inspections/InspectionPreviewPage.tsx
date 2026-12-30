@@ -56,6 +56,7 @@ import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {ActionBar} from '@/components/common/ActionBar';
 import {DialogLayout} from '@/components/common/DialogLayout';
+import {ProgressBar} from '@/components/common/OperationalGauges';
 import {
   EquipmentStatusBadge,
   TechCode,
@@ -1252,22 +1253,18 @@ export function InspectionPreviewPage() {
                 value={checklistProgress.answered}
                 max={Math.max(checklistProgress.total, 1)}
               />
-              <div
-                aria-hidden="true"
-                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
-              >
-                <div
-                  className={cn(
-                    'h-full transition-all duration-[var(--duration-default)]',
-                    checklistProgress.failed > 0
-                      ? 'bg-[var(--status-warning)]'
-                      : checklistProgress.percent === 100
-                        ? 'bg-[var(--status-success)]'
-                        : 'bg-primary',
-                  )}
-                  style={{width: `${checklistProgress.percent}%`}}
-                />
-              </div>
+              <ProgressBar
+                decorative
+                size="md"
+                value={checklistProgress.percent}
+                tone={
+                  checklistProgress.failed > 0
+                    ? 'warning'
+                    : checklistProgress.percent === 100
+                      ? 'success'
+                      : 'dual'
+                }
+              />
             </div>
 
             <div className="divide-y divide-border rounded-[var(--radius-dropdown)] border border-border bg-card">

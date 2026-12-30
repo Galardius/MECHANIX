@@ -152,12 +152,14 @@ test('desktop sidebar collapse, equipment drawer, global search, and theme switc
   await expect(page.getByLabel('סינון רשימת ציוד')).toHaveValue('AC-OR-01');
 
   await page.goto('/settings/appearance');
-  await page.getByRole('radio', {name: /Ice Blue/}).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'ice-blue');
+  await page.getByRole('radio', {name: 'כהה'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'barzilai');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   await page.getByRole('radio', {name: 'גדול'}).click();
   await expect(page.locator('html')).toHaveAttribute('data-text-size', 'large');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'ice-blue');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'barzilai');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   await expect(page.locator('html')).toHaveAttribute('data-text-size', 'large');
 });
 

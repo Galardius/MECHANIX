@@ -10,9 +10,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'mech-btn-primary',
+        accent: 'mech-btn-accent',
         secondary: 'mech-btn-secondary',
         outline:
-          'border border-border bg-card text-foreground shadow-[var(--shadow-xs)] hover:bg-secondary/70 hover:border-input transition-colors duration-[var(--duration-fast)]',
+          'border border-border bg-card/75 text-foreground shadow-[var(--shadow-xs)] hover:border-[var(--interactive-fg)]/60 hover:bg-secondary/75 transition-all duration-[var(--duration-fast)]',
         ghost:
           'text-foreground hover:bg-secondary/80 active:bg-secondary transition-colors duration-[var(--duration-fast)]',
         destructive: 'mech-btn-destructive',

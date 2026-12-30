@@ -6,10 +6,7 @@
 @import "./shadows.css";
 @import "./animations.css";
 @import "./status.css";
-@import "./themes/mechanix-blue.css";
-@import "./themes/ice-blue.css";
-@import "./themes/graphite.css";
-@import "./themes/neutral.css";
+@import "./themes/barzilai.css";
 
 @theme inline {
   --font-sans: var(--font-sans);
@@ -29,6 +26,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-secondary: var(--accent-secondary);
+  --color-accent-secondary-foreground: var(--accent-secondary-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -41,7 +40,7 @@
 }
 
 /* ==========================================================================
-   Level 3: Base & Component Surface Treatments
+   Level 3: Base & Component Surface Treatments (Barzilai Design System)
    Base resets live inside @layer base so Tailwind v4 utility classes
    (e.g. border-transparent, border-sidebar-border) win cleanly in the cascade.
    ========================================================================== */
@@ -80,7 +79,7 @@
   }
 
   ::selection {
-    background-color: color-mix(in srgb, var(--primary) 24%, transparent);
+    background-color: color-mix(in srgb, var(--interactive-fg) 26%, transparent);
     color: var(--foreground);
   }
 
@@ -153,10 +152,10 @@
 
 /* Floating translucent glass control (top bell, back pill, compact triggers) */
 .mech-floating-btn {
-  background-color: color-mix(in srgb, var(--card) 78%, transparent);
+  background-color: color-mix(in srgb, var(--card) 80%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 92%, transparent);
   box-shadow: var(--shadow-xs);
   transition:
     background-color var(--duration-fast) var(--ease-standard),
@@ -168,7 +167,7 @@
 
 .mech-floating-btn:hover:not(:disabled) {
   background-color: var(--card);
-  border-color: var(--input);
+  border-color: color-mix(in srgb, var(--interactive-fg) 55%, var(--border));
   box-shadow: var(--shadow-card);
 }
 
@@ -200,7 +199,7 @@
   animation: none;
 }
 
-/* Subtle physical depth surfaces */
+/* Subtle physical depth surfaces — crisp 1px Velvet Navy outline */
 .mech-card {
   background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
   border: 1px solid var(--border);
@@ -211,7 +210,7 @@
     box-shadow var(--duration-default) var(--ease-out);
 }
 
-/* Luminous 1px top specular rim for hero / key metric cards */
+/* Luminous 1px dual-tone (Cyan -> Magenta) top specular rim for hero / key metric cards */
 .mech-card-luminous {
   position: relative;
   overflow: hidden;
@@ -221,16 +220,17 @@
   content: "";
   position: absolute;
   inset-block-start: 0;
-  inset-inline: 10%;
+  inset-inline: 8%;
   height: 1px;
   pointer-events: none;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--luminous-rim) 50%,
+    var(--luminous-rim) 36%,
+    var(--luminous-rim-accent) 68%,
     transparent 100%
   );
-  opacity: 0.85;
+  opacity: 0.92;
   transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
@@ -262,6 +262,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .mech-spotlight-card:hover {
+    border-color: color-mix(in srgb, var(--interactive-fg) 42%, var(--border));
     box-shadow: var(--shadow-card-hover);
   }
 
@@ -270,7 +271,7 @@
   }
 }
 
-/* Subtle architectural precision dot-grid + ambient top glow spanning full seamless canvas */
+/* Subtle architectural precision dot-grid + dual-tone ambient horizon */
 .mech-canvas-grid {
   position: relative;
 }
@@ -280,14 +281,15 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
-  height: 300px;
+  height: 320px;
   pointer-events: none;
   background-image:
-    radial-gradient(ellipse 68% 90% at 50% -10%, var(--hero-ambient) 0%, transparent 74%),
+    radial-gradient(ellipse 56% 85% at 62% -14%, var(--hero-ambient) 0%, transparent 72%),
+    radial-gradient(ellipse 46% 75% at 24% -18%, var(--hero-ambient-accent) 0%, transparent 72%),
     radial-gradient(circle, var(--grid-dot-color) 1px, transparent 1px);
-  background-size: 100% 100%, 22px 22px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.4) 60%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.4) 60%, transparent 100%);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.36) 62%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.36) 62%, transparent 100%);
   z-index: 0;
 }
 
@@ -296,11 +298,12 @@
   z-index: 1;
 }
 
+/* Primary Action — Electric Sky-Cyan Gradient */
 .mech-btn-primary {
   position: relative;
   overflow: hidden;
   background: linear-gradient(180deg, var(--primary-top) 0%, var(--primary-bottom) 100%);
-  border: 1px solid var(--primary-border);
+  border: 1px solid color-mix(in srgb, var(--primary-border) 72%, transparent);
   color: var(--primary-foreground);
   box-shadow: var(--shadow-button-primary);
   transition:
@@ -310,7 +313,8 @@
     opacity var(--duration-fast) var(--ease-standard);
 }
 
-.mech-btn-primary::after {
+.mech-btn-primary::after,
+.mech-btn-accent::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -318,7 +322,7 @@
   background: linear-gradient(
     110deg,
     transparent 28%,
-    oklch(1 0 0 / 20%) 50%,
+    oklch(1 0 0 / 22%) 50%,
     transparent 72%
   );
   transform: translateX(-115%);
@@ -331,26 +335,51 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .mech-btn-primary:hover:not(:disabled)::after {
+  .mech-btn-primary:hover:not(:disabled)::after,
+  .mech-btn-accent:hover:not(:disabled)::after {
     transform: translateX(115%);
   }
 }
 
-.mech-btn-primary:active:not(:disabled) {
+.mech-btn-primary:active:not(:disabled),
+.mech-btn-accent:active:not(:disabled) {
   box-shadow: var(--shadow-button-primary-active);
   transform: translateY(0.5px) scale(0.985);
 }
 
+/* Secondary Brand Accent — Barzilai Rose-Magenta Gradient */
+.mech-btn-accent {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--accent-secondary-top) 0%, var(--accent-secondary-bottom) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent-secondary-border) 72%, transparent);
+  color: var(--accent-secondary-foreground);
+  box-shadow: var(--shadow-button-accent);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.mech-btn-accent:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--accent-secondary-hover-top) 0%, var(--accent-secondary-hover-bottom) 100%);
+  box-shadow: var(--shadow-button-accent-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mech-btn-primary::after {
+  .mech-btn-primary::after,
+  .mech-btn-accent::after {
     display: none;
   }
 }
 
-:root[data-reduced-motion='true'] .mech-btn-primary::after {
+:root[data-reduced-motion='true'] .mech-btn-primary::after,
+:root[data-reduced-motion='true'] .mech-btn-accent::after {
   display: none;
 }
 
+/* Secondary / Outlined Glass Navy Button */
 .mech-btn-secondary {
   background: linear-gradient(180deg, var(--secondary-top) 0%, var(--secondary-bottom) 100%);
   border: 1px solid var(--border);
@@ -365,7 +394,7 @@
 
 .mech-btn-secondary:hover:not(:disabled) {
   background: var(--secondary-hover);
-  border-color: var(--input);
+  border-color: color-mix(in srgb, var(--interactive-fg) 48%, var(--input));
 }
 
 .mech-btn-secondary:active:not(:disabled) {
@@ -373,6 +402,7 @@
   transform: translateY(0.5px) scale(0.985);
 }
 
+/* Destructive — Strict Crimson Red (distinct from Barzilai Magenta) */
 .mech-btn-destructive {
   background: linear-gradient(180deg, var(--destructive-top) 0%, var(--destructive-bottom) 100%);
   border: 1px solid var(--destructive-border);
@@ -393,6 +423,32 @@
   transform: translateY(0.5px) scale(0.985);
 }
 
+/* Switch Controls — Barzilai Rose-Magenta Pill Gradient (Primary Cyan optional) */
+.mech-switch[data-state='checked'] {
+  border-color: color-mix(in srgb, var(--accent-secondary-border) 75%, transparent);
+  background: linear-gradient(90deg, var(--accent-secondary-bottom) 0%, var(--accent-secondary-top) 100%);
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--accent-secondary) 48%, transparent);
+}
+
+.mech-switch-primary[data-state='checked'] {
+  border-color: color-mix(in srgb, var(--primary-border) 75%, transparent);
+  background: linear-gradient(90deg, var(--primary-bottom) 0%, var(--primary-top) 100%);
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--interactive-fg) 48%, transparent);
+}
+
+/* Dual-Tone Progress Fill */
+.mech-progress-fill {
+  background: linear-gradient(90deg, var(--gauge-start) 0%, var(--gauge-end) 100%);
+}
+
+.mech-progress-fill-primary {
+  background: linear-gradient(90deg, var(--primary-bottom) 0%, var(--interactive-fg) 100%);
+}
+
+.mech-progress-fill-accent {
+  background: linear-gradient(90deg, var(--accent-secondary-bottom) 0%, var(--accent-secondary-top) 100%);
+}
+
 /* Recessed input field treatment */
 .mech-field {
   background-color: var(--input-bg);
@@ -407,7 +463,7 @@
 }
 
 .mech-field:hover:not(:disabled):not(:focus):not(:focus-visible) {
-  border-color: var(--ring);
+  border-color: color-mix(in srgb, var(--ring) 70%, var(--input));
 }
 
 .mech-field:focus,
@@ -424,36 +480,40 @@
   border-color: var(--status-error);
 }
 
-/* Sliding active tab thumb indicator (GPU transform) */
+/* Sleek Underlined Luminous Tabs (GPU sliding Cyan -> Magenta indicator) */
 .mech-tabs-indicator {
   position: absolute;
-  inset-block-start: 0;
+  inset-block-end: -1px;
   inset-inline-start: 0;
+  height: 2px;
   pointer-events: none;
-  border-radius: var(--radius-nav);
-  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
-  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--gauge-start) 0%, var(--gauge-end) 100%);
   box-shadow: var(--shadow-tab-active);
   transition:
     transform var(--duration-default) var(--ease-out),
     width var(--duration-default) var(--ease-out),
-    height var(--duration-default) var(--ease-out),
     opacity var(--duration-fast) var(--ease-standard);
-  z-index: 0;
+  z-index: 2;
 }
 
-/* Elevated active tab (fallback when sliding indicator is not active, e.g. SSR/jsdom) */
 .mech-tab-trigger[data-state='active'] {
   color: var(--foreground);
+  font-weight: 600;
 }
 
-.mech-tabs-list:not([data-indicator-ready='true']) .mech-tab-trigger[data-state='active'] {
-  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bottom) 100%);
-  border-color: var(--border);
-  box-shadow: var(--shadow-tab-active);
+/* Fallback active underline when sliding indicator is not measured (e.g. SSR/jsdom) */
+.mech-tabs-list:not([data-indicator-ready='true']) .mech-tab-trigger[data-state='active']::after {
+  content: "";
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline: 0.25rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--gauge-start) 0%, var(--gauge-end) 100%);
 }
 
-/* Active sidebar item (borderless tinted surface, no heavy outline) */
+/* Active sidebar item (crisp tinted navy surface, zero heavy outline) */
 .mech-nav-active {
   background-color: var(--sidebar-active-bg);
   color: var(--sidebar-active-fg);
@@ -473,8 +533,8 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px);
   background-size: 44px 44px;
   background-position: center center;
   mask-image: radial-gradient(ellipse 66% 58% at 50% 48%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.28) 54%, transparent 100%);
@@ -482,7 +542,7 @@
   z-index: 0;
 }
 
-/* Hairline crisp top horizon accent (1px sharp line, zero banding) */
+/* Hairline crisp dual-tone (Cyan -> Magenta) top horizon accent */
 .mech-auth-surface::after {
   content: "";
   position: absolute;
@@ -492,9 +552,10 @@
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    transparent 12%,
-    color-mix(in srgb, var(--primary) 55%, transparent) 50%,
-    transparent 88%
+    transparent 10%,
+    color-mix(in srgb, var(--gauge-start) 72%, transparent) 38%,
+    color-mix(in srgb, var(--gauge-end) 64%, transparent) 64%,
+    transparent 90%
   );
   z-index: 1;
 }
@@ -509,7 +570,7 @@
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-dialog);
-  background: color-mix(in srgb, var(--card) 84%, transparent);
+  background: color-mix(in srgb, var(--card) 86%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid color-mix(in srgb, var(--border) 95%, transparent);
@@ -517,15 +578,15 @@
 }
 
 .dark .mech-auth-card {
-  background: color-mix(in srgb, var(--card) 78%, transparent);
-  border-color: color-mix(in srgb, var(--foreground) 11%, var(--border));
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  border-color: color-mix(in srgb, var(--interactive-fg) 18%, var(--border));
 }
 
 .mech-auth-emblem {
   background: linear-gradient(180deg, var(--secondary-top) 0%, var(--secondary-bottom) 100%);
-  border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--interactive-fg) 34%, var(--border));
   box-shadow:
-    inset 0 1px 0 0 color-mix(in srgb, var(--foreground) 8%, transparent),
+    inset 0 1px 0 0 color-mix(in srgb, var(--foreground) 10%, transparent),
     var(--shadow-xs);
 }
 

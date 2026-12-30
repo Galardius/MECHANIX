@@ -24,11 +24,9 @@ export async function renderReview(
   }, shellOnly);
 }
 
-const palettes = [
-  {id: 'mechanix-blue', label: /Mechanix Blue/},
-  {id: 'ice-blue', label: /Ice Blue/},
-  {id: 'graphite', label: /Graphite/},
-  {id: 'neutral', label: /Neutral/},
+const modes = [
+  {id: 'light', label: 'בהיר'},
+  {id: 'dark', label: 'כהה'},
 ] as const;
 
 async function desktop(page: Page, capture: Capture, shellOnly: boolean) {
@@ -94,17 +92,11 @@ async function desktop(page: Page, capture: Capture, shellOnly: boolean) {
   await page.goto('/inspections?eqId=AC-OR-01');
   await capture(page, 'inspection-preview-desktop-dark');
 
-  for (const palette of palettes) {
+  for (const mode of modes) {
     await page.goto('/settings/appearance');
-    await page.getByRole('radio', {name: palette.label}).click();
-    await page.getByRole('radio', {name: 'בהיר'}).click();
+    await page.getByRole('radio', {name: mode.label}).click();
     await page.goto('/');
-    await capture(page, `palette-${palette.id}-desktop-light`);
-
-    await page.goto('/settings/appearance');
-    await page.getByRole('radio', {name: 'כהה'}).click();
-    await page.goto('/');
-    await capture(page, `palette-${palette.id}-desktop-dark`);
+    await capture(page, `palette-barzilai-desktop-${mode.id}`);
   }
 }
 
@@ -147,14 +139,10 @@ export async function mobile(page: Page, capture: Capture, shellOnly: boolean) {
   await page.goto('/');
   await capture(page, 'dashboard-mobile-dark');
 
-  for (const palette of palettes.slice(1)) {
+  for (const mode of modes) {
     await page.goto('/settings/appearance');
-    await page.getByRole('radio', {name: palette.label}).click();
-    for (const mode of ['light', 'dark'] as const) {
-      await page.goto('/settings/appearance');
-      await page.getByRole('radio', {name: mode === 'light' ? 'בהיר' : 'כהה'}).click();
-      await page.goto('/');
-      await capture(page, `palette-${palette.id}-mobile-${mode}`);
-    }
+    await page.getByRole('radio', {name: mode.label}).click();
+    await page.goto('/');
+    await capture(page, `palette-barzilai-mobile-${mode.id}`);
   }
 }

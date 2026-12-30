@@ -2,7 +2,7 @@ import React, {createContext, useCallback, useContext, useEffect, useMemo, useSt
 import {useMediaQuery} from '@/hooks/useMediaQuery';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
-export type ThemePalette = 'mechanix-blue' | 'ice-blue' | 'graphite' | 'neutral';
+export type ThemePalette = 'barzilai';
 export type InterfaceDensity = 'compact' | 'default' | 'comfortable';
 export type TextSizeScale = 'small' | 'default' | 'large';
 
@@ -27,46 +27,19 @@ export interface PaletteMeta {
 
 export const THEME_PALETTES: readonly PaletteMeta[] = [
   {
-    id: 'mechanix-blue',
-    name: 'Mechanix Blue',
-    subtitle: 'ברירת מחדל',
-    primarySeed: '#0066FF',
-    secondarySeed: '#00B8D9',
-    lightSurface: '#F5F7FB',
-    darkSurface: '#0B1120',
-  },
-  {
-    id: 'ice-blue',
-    name: 'Ice Blue',
-    subtitle: 'תכלת קליני',
+    id: 'barzilai',
+    name: 'Barzilai Navy',
+    subtitle: 'תכלת חשמלי ומג׳נטה על נייבי עמוק',
     primarySeed: '#0284C7',
-    secondarySeed: '#22D3EE',
-    lightSurface: '#F4F8FB',
-    darkSurface: '#09131D',
-  },
-  {
-    id: 'graphite',
-    name: 'Graphite',
-    subtitle: 'גרפיט טכני',
-    primarySeed: '#475569',
-    secondarySeed: '#94A3B8',
-    lightSurface: '#F4F6F8',
-    darkSurface: '#0F131A',
-  },
-  {
-    id: 'neutral',
-    name: 'Neutral',
-    subtitle: 'ניטרלי מאוזן',
-    primarySeed: '#27272A',
-    secondarySeed: '#A1A1AA',
-    lightSurface: '#F6F6F7',
-    darkSurface: '#101012',
+    secondarySeed: '#EC4899',
+    lightSurface: '#F5F8FC',
+    darkSurface: '#0B1120',
   },
 ];
 
 export const DEFAULT_APPEARANCE_PREFS: UserAppearancePreferences = {
   mode: 'system',
-  palette: 'mechanix-blue',
+  palette: 'barzilai',
   density: 'default',
   textSize: 'default',
   sidebarCollapsed: false,
@@ -99,7 +72,7 @@ function isValidMode(val: unknown): val is ThemeMode {
 }
 
 function isValidPalette(val: unknown): val is ThemePalette {
-  return val === 'mechanix-blue' || val === 'ice-blue' || val === 'graphite' || val === 'neutral';
+  return val === 'barzilai';
 }
 
 function isValidDensity(val: unknown): val is InterfaceDensity {
@@ -230,7 +203,11 @@ export function ThemeProvider({
     (patch: Partial<UserAppearancePreferences>) => {
       setPayload((prev) => {
         const current = normalizeUserPrefs(prev.byUser[prev.currentUserId], prev.theme);
-        const updated: UserAppearancePreferences = {...current, ...patch};
+        const updated: UserAppearancePreferences = {
+          ...current,
+          ...patch,
+          palette: 'barzilai',
+        };
         const next: StoredUiPrefsPayload = {
           currentUserId: prev.currentUserId,
           theme: updated.mode,

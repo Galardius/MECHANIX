@@ -1,110 +1,127 @@
 /* ==========================================================================
-   Physical Depth & Elevation Shadows (UI-SDK-DJ Nova Neutral Language)
-   Soft external shadows, subtle top bevel highlights, recessed inputs.
+   Physical Depth, Elevation & Dual-Tone Luminous Surface Tokens (Barzilai)
+   Crisp Velvet Navy 1px outlines in Dark; clean precision bevels in Light.
    ========================================================================== */
 
 :root {
-  --shadow-xs: 0 1px 2px 0 oklch(0.18 0.015 255 / 5%);
-  --shadow-header-scrolled: 0 2px 10px -2px oklch(0.18 0.02 255 / 8%);
-  --shadow-bottom-nav: 0 -2px 10px -3px oklch(0.18 0.02 255 / 7%);
+  --shadow-xs: 0 1px 2px 0 oklch(0.18 0.025 250 / 6%);
+  --shadow-header-scrolled: 0 2px 10px -2px oklch(0.18 0.025 250 / 9%);
+  --shadow-bottom-nav: 0 -2px 10px -3px oklch(0.18 0.025 250 / 8%);
   --shadow-card:
-    0 1px 2px 0 oklch(0.18 0.02 255 / 4%),
-    0 2px 8px -2px oklch(0.18 0.02 255 / 4%),
-    inset 0 1px 0 0 oklch(1 0 0 / 85%);
+    0 1px 2px 0 oklch(0.18 0.025 250 / 5%),
+    0 4px 12px -4px oklch(0.18 0.03 250 / 5%),
+    inset 0 1px 0 0 oklch(1 0 0 / 88%);
   --shadow-card-hover:
-    0 4px 12px -3px oklch(0.18 0.02 255 / 9%),
-    0 2px 4px -1px oklch(0.18 0.02 255 / 4%),
-    inset 0 1px 0 0 oklch(1 0 0 / 92%);
+    0 6px 16px -4px oklch(0.18 0.03 250 / 10%),
+    0 2px 5px -1px oklch(0.18 0.025 250 / 5%),
+    inset 0 1px 0 0 oklch(1 0 0 / 95%);
   --shadow-popover:
-    0 4px 12px -2px oklch(0.16 0.02 255 / 10%),
-    0 12px 28px -6px oklch(0.16 0.02 255 / 8%),
-    inset 0 1px 0 0 oklch(1 0 0 / 75%);
+    0 6px 16px -2px oklch(0.16 0.03 250 / 11%),
+    0 14px 32px -6px oklch(0.16 0.03 250 / 9%),
+    inset 0 1px 0 0 oklch(1 0 0 / 80%);
   --shadow-dialog:
-    0 18px 44px -8px oklch(0.16 0.025 255 / 18%),
-    0 4px 14px -2px oklch(0.16 0.025 255 / 8%);
+    0 20px 46px -8px oklch(0.16 0.03 250 / 18%),
+    0 4px 14px -2px oklch(0.16 0.03 250 / 8%);
   --shadow-button-primary:
-    0 1px 2px 0 oklch(0.15 0.04 255 / 22%),
-    0 2px 6px -1px color-mix(in srgb, var(--primary) 26%, transparent),
-    inset 0 1px 0 0 oklch(1 0 0 / 26%);
+    0 1px 2px 0 oklch(0.15 0.05 235 / 22%),
+    0 3px 10px -2px color-mix(in srgb, var(--primary) 30%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 28%);
   --shadow-button-primary-hover:
-    0 2px 6px 0 oklch(0.15 0.04 255 / 22%),
-    0 6px 16px -4px color-mix(in srgb, var(--primary) 34%, transparent),
-    inset 0 1px 0 0 oklch(1 0 0 / 32%);
+    0 2px 6px 0 oklch(0.15 0.05 235 / 22%),
+    0 7px 18px -4px color-mix(in srgb, var(--primary) 40%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 34%);
   --shadow-button-primary-active:
-    0 1px 1px 0 oklch(0.15 0.04 255 / 16%),
-    inset 0 2px 4px 0 oklch(0.1 0.04 255 / 22%);
+    0 1px 1px 0 oklch(0.15 0.05 235 / 16%),
+    inset 0 2px 4px 0 oklch(0.1 0.05 235 / 22%);
+  --shadow-button-accent:
+    0 1px 2px 0 oklch(0.18 0.06 350 / 22%),
+    0 3px 10px -2px color-mix(in srgb, var(--accent-secondary) 28%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 28%);
+  --shadow-button-accent-hover:
+    0 2px 6px 0 oklch(0.18 0.06 350 / 22%),
+    0 7px 18px -4px color-mix(in srgb, var(--accent-secondary) 38%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 34%);
   --shadow-button-secondary:
-    0 1px 2px 0 oklch(0.18 0.02 255 / 5%),
-    inset 0 1px 0 0 oklch(1 0 0 / 90%);
+    0 1px 2px 0 oklch(0.18 0.025 250 / 6%),
+    inset 0 1px 0 0 oklch(1 0 0 / 92%);
   --shadow-button-secondary-active:
-    inset 0 1px 2px 0 oklch(0.18 0.02 255 / 10%);
+    inset 0 1px 2px 0 oklch(0.18 0.025 250 / 10%);
   --shadow-field-inset:
-    inset 0 1px 2px 0 oklch(0.18 0.02 255 / 6%),
-    0 1px 0 0 oklch(1 0 0 / 68%);
+    inset 0 1px 2px 0 oklch(0.18 0.025 250 / 6%),
+    0 1px 0 0 oklch(1 0 0 / 70%);
   --shadow-tab-active:
-    0 1px 3px 0 oklch(0.18 0.02 255 / 9%),
-    0 1px 1px 0 oklch(0.18 0.02 255 / 4%),
-    inset 0 1px 0 0 oklch(1 0 0 / 90%);
+    0 1px 3px 0 oklch(0.18 0.025 250 / 8%),
+    0 0 8px -2px color-mix(in srgb, var(--primary) 26%, transparent);
   --shadow-nav-active:
-    0 1px 2px 0 oklch(0.18 0.02 255 / 5%),
-    inset 0 1px 0 0 oklch(1 0 0 / 75%);
+    0 1px 2px 0 oklch(0.18 0.025 250 / 6%),
+    inset 0 1px 0 0 oklch(1 0 0 / 78%);
 
-  /* Luminous Precision Surface Tokens (Light) */
+  /* Luminous Precision Surface Tokens (Clinical Day Light) */
   --spotlight-color: color-mix(in srgb, var(--primary) 8%, transparent);
-  --luminous-rim: color-mix(in srgb, var(--primary) 26%, transparent);
-  --grid-dot-color: oklch(0.32 0.03 255 / 9%);
-  --hero-ambient: color-mix(in srgb, var(--primary) 6%, transparent);
+  --luminous-rim: color-mix(in srgb, var(--primary) 34%, transparent);
+  --luminous-rim-accent: color-mix(in srgb, var(--accent-secondary) 28%, transparent);
+  --grid-dot-color: oklch(0.32 0.04 248 / 9%);
+  --hero-ambient: color-mix(in srgb, var(--primary) 7%, transparent);
+  --hero-ambient-accent: color-mix(in srgb, var(--accent-secondary) 5%, transparent);
 }
 
 .dark {
-  --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 38%);
-  --shadow-header-scrolled: 0 6px 18px -4px oklch(0 0 0 / 56%);
-  --shadow-bottom-nav: 0 -4px 16px -4px oklch(0 0 0 / 52%);
+  --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 42%);
+  --shadow-header-scrolled: 0 8px 22px -4px oklch(0 0 0 / 62%);
+  --shadow-bottom-nav: 0 -4px 18px -4px oklch(0 0 0 / 56%);
   --shadow-card:
-    0 1px 2px 0 oklch(0 0 0 / 48%),
-    0 4px 12px -2px oklch(0 0 0 / 32%),
-    inset 0 1px 0 0 oklch(1 0 0 / 7%);
+    0 1px 2px 0 oklch(0 0 0 / 52%),
+    0 6px 18px -4px oklch(0.06 0.03 260 / 46%),
+    inset 0 1px 0 0 oklch(0.88 0.04 245 / 8%);
   --shadow-card-hover:
-    0 6px 20px -4px oklch(0 0 0 / 54%),
-    0 0 0 1px color-mix(in srgb, var(--primary) 24%, transparent),
-    inset 0 1px 0 0 oklch(1 0 0 / 11%);
+    0 8px 24px -6px oklch(0.04 0.03 260 / 60%),
+    0 0 0 1px color-mix(in srgb, var(--interactive-fg) 30%, transparent),
+    inset 0 1px 0 0 oklch(0.92 0.04 235 / 12%);
   --shadow-popover:
-    0 10px 24px -4px oklch(0 0 0 / 60%),
-    0 18px 42px -8px oklch(0 0 0 / 48%),
-    inset 0 1px 0 0 oklch(1 0 0 / 9%);
+    0 12px 28px -4px oklch(0.04 0.03 260 / 64%),
+    0 20px 44px -8px oklch(0.04 0.03 260 / 54%),
+    inset 0 1px 0 0 oklch(0.9 0.04 245 / 10%);
   --shadow-dialog:
-    0 24px 56px -8px oklch(0 0 0 / 70%),
-    0 8px 18px -4px oklch(0 0 0 / 48%),
-    inset 0 1px 0 0 oklch(1 0 0 / 9%);
+    0 26px 58px -8px oklch(0.04 0.03 260 / 74%),
+    0 8px 20px -4px oklch(0.04 0.03 260 / 52%),
+    inset 0 1px 0 0 oklch(0.9 0.04 245 / 10%);
   --shadow-button-primary:
-    0 1px 2px 0 oklch(0 0 0 / 46%),
-    0 4px 12px -3px color-mix(in srgb, var(--primary) 34%, transparent),
-    inset 0 1px 0 0 oklch(1 0 0 / 24%);
+    0 1px 2px 0 oklch(0 0 0 / 48%),
+    0 4px 14px -3px color-mix(in srgb, var(--interactive-fg) 42%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 26%);
   --shadow-button-primary-hover:
-    0 2px 6px 0 oklch(0 0 0 / 50%),
-    0 8px 22px -4px color-mix(in srgb, var(--primary) 46%, transparent),
-    inset 0 1px 0 0 oklch(1 0 0 / 30%);
+    0 2px 8px 0 oklch(0 0 0 / 52%),
+    0 8px 24px -4px color-mix(in srgb, var(--interactive-fg) 56%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 34%);
   --shadow-button-primary-active:
-    inset 0 2px 4px 0 oklch(0 0 0 / 40%);
+    inset 0 2px 4px 0 oklch(0 0 0 / 42%);
+  --shadow-button-accent:
+    0 1px 2px 0 oklch(0 0 0 / 48%),
+    0 4px 14px -3px color-mix(in srgb, var(--accent-secondary) 44%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 26%);
+  --shadow-button-accent-hover:
+    0 2px 8px 0 oklch(0 0 0 / 52%),
+    0 8px 24px -4px color-mix(in srgb, var(--accent-secondary) 58%, transparent),
+    inset 0 1px 0 0 oklch(1 0 0 / 34%);
   --shadow-button-secondary:
-    0 1px 2px 0 oklch(0 0 0 / 36%),
-    inset 0 1px 0 0 oklch(1 0 0 / 7%);
+    0 1px 2px 0 oklch(0 0 0 / 40%),
+    inset 0 1px 0 0 oklch(0.9 0.04 245 / 9%);
   --shadow-button-secondary-active:
-    inset 0 2px 3px 0 oklch(0 0 0 / 36%);
+    inset 0 2px 3px 0 oklch(0 0 0 / 40%);
   --shadow-field-inset:
-    inset 0 1px 2px 0 oklch(0 0 0 / 44%),
-    0 1px 0 0 oklch(1 0 0 / 5%);
+    inset 0 1px 2px 0 oklch(0 0 0 / 46%),
+    0 1px 0 0 oklch(0.9 0.04 245 / 6%);
   --shadow-tab-active:
-    0 1px 3px 0 oklch(0 0 0 / 44%),
-    0 0 0 1px oklch(1 0 0 / 5%),
-    inset 0 1px 0 0 oklch(1 0 0 / 10%);
+    0 2px 10px -1px color-mix(in srgb, var(--interactive-fg) 42%, transparent);
   --shadow-nav-active:
-    0 1px 2px 0 oklch(0 0 0 / 34%),
-    inset 0 1px 0 0 oklch(1 0 0 / 8%);
+    0 1px 3px 0 oklch(0 0 0 / 38%),
+    inset 0 1px 0 0 oklch(0.9 0.05 235 / 9%);
 
-  /* Luminous Precision Surface Tokens (Deep Obsidian Dark) */
-  --spotlight-color: color-mix(in srgb, var(--primary) 18%, transparent);
-  --luminous-rim: color-mix(in srgb, var(--primary) 54%, transparent);
-  --grid-dot-color: oklch(0.82 0.04 255 / 11%);
-  --hero-ambient: color-mix(in srgb, var(--primary) 14%, transparent);
+  /* Luminous Precision Surface Tokens (Barzilai Velvet Navy Dark) */
+  --spotlight-color: color-mix(in srgb, var(--interactive-fg) 16%, transparent);
+  --luminous-rim: color-mix(in srgb, var(--interactive-fg) 62%, transparent);
+  --luminous-rim-accent: color-mix(in srgb, var(--accent-secondary) 52%, transparent);
+  --grid-dot-color: oklch(0.82 0.05 245 / 12%);
+  --hero-ambient: color-mix(in srgb, var(--interactive-fg) 13%, transparent);
+  --hero-ambient-accent: color-mix(in srgb, var(--accent-secondary) 9%, transparent);
 }

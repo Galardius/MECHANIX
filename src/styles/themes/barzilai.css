@@ -1,0 +1,158 @@
+/* ==========================================================================
+   Unified MECHANIX Theme: Barzilai Velvet Navy (Dark) & Clinical Day (Light)
+   Primary: Electric Sky-Cyan | Secondary: Barzilai Rose-Magenta
+   Operational status & frequency tokens live exclusively in status.css.
+   ========================================================================== */
+
+:root,
+[data-theme='barzilai'],
+html.dark [data-preview-mode='light'] {
+  --background: #F5F8FC;
+  --foreground: #0F172A;
+
+  --card: #FFFFFF;
+  --card-top: #FFFFFF;
+  --card-bottom: #F9FBFF;
+  --card-foreground: #0F172A;
+
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+
+  --primary: #0277BD;
+  --primary-top: #0891D8;
+  --primary-bottom: #0369A1;
+  --primary-hover-top: #0EA5E9;
+  --primary-hover-bottom: #025E92;
+  --primary-border: #0369A1;
+  --primary-foreground: #FFFFFF;
+  --interactive-fg: #0369A1;
+
+  --secondary: #EDF2F9;
+  --secondary-top: #FFFFFF;
+  --secondary-bottom: #F1F6FC;
+  --secondary-hover: #E4ECF7;
+  --secondary-foreground: #1E293B;
+
+  --muted: #ECF1F8;
+  --muted-foreground: #475569;
+
+  --accent: #E6F4FE;
+  --accent-foreground: #035E91;
+
+  --accent-secondary: #BE185D;
+  --accent-secondary-top: #DB2777;
+  --accent-secondary-bottom: #BE185D;
+  --accent-secondary-hover-top: #EC4899;
+  --accent-secondary-hover-bottom: #9D174D;
+  --accent-secondary-border: #9D174D;
+  --accent-secondary-foreground: #FFFFFF;
+  --accent-secondary-fg: #BE185D;
+  --accent-secondary-soft: #FCE7F3;
+
+  --destructive: #DC2626;
+  --destructive-top: #DC2B2B;
+  --destructive-bottom: #B91C1C;
+  --destructive-border: #991B1B;
+  --destructive-foreground: #FFFFFF;
+
+  --border: #D5DFEE;
+  --border-subtle: #E6EDF7;
+  --input: #B9C8DF;
+  --input-bg: #F8FAFD;
+  --ring: #0284C7;
+  --ring-alpha: oklch(0.58 0.16 232 / 24%);
+
+  --sidebar: #FAFBFD;
+  --sidebar-foreground: #1E293B;
+  --sidebar-border: #D5DFEE;
+  --sidebar-active-bg: #E6F4FE;
+  --sidebar-active-border: #BAE6FD;
+  --sidebar-active-fg: #0369A1;
+  --sidebar-active-indicator: #0284C7;
+  --sidebar-hover-bg: #EFF5FC;
+
+  --overlay: oklch(0.14 0.03 255 / 42%);
+  --surface-elevated: #FFFFFF;
+  --surface-footer: #F6F9FD;
+
+  --gauge-track: #DCE6F4;
+  --gauge-start: #0284C7;
+  --gauge-end: #DB2777;
+}
+
+.dark,
+.dark[data-theme='barzilai'],
+.dark [data-theme='barzilai'],
+[data-preview-mode='dark'] {
+  --background: #0B1120;
+  --foreground: #F3F6FC;
+
+  --card: #131C31;
+  --card-top: #18233C;
+  --card-bottom: #111A2E;
+  --card-foreground: #F3F6FC;
+
+  --popover: #17223B;
+  --popover-foreground: #F3F6FC;
+
+  --primary: #027BC7;
+  --primary-top: #0891D8;
+  --primary-bottom: #026CB5;
+  --primary-hover-top: #10A3EE;
+  --primary-hover-bottom: #0279C9;
+  --primary-border: #38BDF8;
+  --primary-foreground: #FFFFFF;
+  --interactive-fg: #38BDF8;
+
+  --secondary: #1A2642;
+  --secondary-top: #202F50;
+  --secondary-bottom: #162038;
+  --secondary-hover: #243459;
+  --secondary-foreground: #E5ECF8;
+
+  --muted: #152038;
+  --muted-foreground: #93A4C3;
+
+  --accent: #12294A;
+  --accent-foreground: #7DD3FC;
+
+  --accent-secondary: #DB2777;
+  --accent-secondary-top: #EC3B8D;
+  --accent-secondary-bottom: #BE185D;
+  --accent-secondary-hover-top: #F44E9B;
+  --accent-secondary-hover-bottom: #D01E69;
+  --accent-secondary-border: #F472B6;
+  --accent-secondary-foreground: #FFFFFF;
+  --accent-secondary-fg: #F472B6;
+  --accent-secondary-soft: #2D1633;
+
+  --destructive: #DC2626;
+  --destructive-top: #E02E2E;
+  --destructive-bottom: #B91C1C;
+  --destructive-border: #991B1B;
+  --destructive-foreground: #FFFFFF;
+
+  --border: #283757;
+  --border-subtle: #1E2B45;
+  --input: #364970;
+  --input-bg: #0E1628;
+  --ring: #38BDF8;
+  --ring-alpha: oklch(0.75 0.15 228 / 34%);
+
+  --sidebar: #0D1526;
+  --sidebar-foreground: #CBD6EC;
+  --sidebar-border: #22304D;
+  --sidebar-active-bg: #13294B;
+  --sidebar-active-border: #26538A;
+  --sidebar-active-fg: #7DD3FC;
+  --sidebar-active-indicator: #38BDF8;
+  --sidebar-hover-bg: #15213A;
+
+  --overlay: oklch(0.05 0.03 258 / 74%);
+  --surface-elevated: #17223B;
+  --surface-footer: #0E1628;
+
+  --gauge-track: #223150;
+  --gauge-start: #38BDF8;
+  --gauge-end: #EC4899;
+}

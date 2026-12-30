@@ -143,6 +143,7 @@ export function DashboardPage() {
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {quickActions.map((action, index) => {
               const Icon = action.icon;
+              const isAccentTile = action.id === 'qa-tasks' || action.id === 'qa-contacts';
               return (
                 <button
                   key={action.id}
@@ -150,9 +151,16 @@ export function DashboardPage() {
                   onClick={action.onClick}
                   onPointerMove={handleSpotlightPointerMove}
                   style={{'--stagger-index': index} as React.CSSProperties}
-                  className="mech-card mech-spotlight-card mech-stagger-item group flex min-h-[48px] cursor-pointer items-center gap-2 px-2.5 py-2 text-start transition-all duration-[var(--duration-fast)] hover:border-input focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99] sm:min-h-[68px] sm:gap-3 sm:px-4 sm:py-3"
+                  className="mech-card mech-spotlight-card mech-stagger-item group flex min-h-[48px] cursor-pointer items-center gap-2 px-2.5 py-2 text-start transition-all duration-[var(--duration-fast)] hover:border-[var(--interactive-fg)]/45 focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.99] sm:min-h-[68px] sm:gap-3 sm:px-4 sm:py-3"
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-border bg-secondary/75 text-[var(--interactive-fg)] transition-colors duration-[var(--duration-fast)] group-hover:border-primary/40 group-hover:bg-accent group-hover:text-accent-foreground sm:h-10 sm:w-10">
+                  <div
+                    className={cn(
+                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-border bg-secondary/75 transition-colors duration-[var(--duration-fast)] sm:h-10 sm:w-10',
+                      isAccentTile
+                        ? 'text-[var(--accent-secondary-fg)] group-hover:border-[var(--accent-secondary-border)]/60 group-hover:bg-[var(--accent-secondary-soft)]'
+                        : 'text-[var(--interactive-fg)] group-hover:border-[var(--interactive-fg)]/50 group-hover:bg-accent group-hover:text-accent-foreground',
+                    )}
+                  >
                     <Icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
@@ -181,8 +189,9 @@ export function DashboardPage() {
                   onPointerMove={handleSpotlightPointerMove}
                   style={{'--stagger-index': metric.stagger} as React.CSSProperties}
                   className={cn(
-                    'mech-card mech-spotlight-card mech-stagger-item flex min-h-[56px] min-w-0 cursor-pointer flex-col items-center justify-center px-1.5 py-2 text-center transition-all duration-[var(--duration-fast)] hover:border-input active:scale-[0.99] sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
-                    isSelected && 'mech-card-luminous border-primary/70 bg-accent/25 ring-1 ring-primary/25',
+                    'mech-card mech-spotlight-card mech-stagger-item flex min-h-[56px] min-w-0 cursor-pointer flex-col items-center justify-center px-1.5 py-2 text-center transition-all duration-[var(--duration-fast)] hover:border-[var(--interactive-fg)]/45 active:scale-[0.99] sm:min-h-[84px] sm:items-start sm:px-4 sm:py-3 sm:text-start',
+                    isSelected &&
+                      'mech-card-luminous border-[var(--interactive-fg)]/65 bg-accent/25 ring-1 ring-[var(--interactive-fg)]/25',
                   )}
                 >
                   <div className="truncate text-[length:var(--fs-badge)] text-muted-foreground">
@@ -275,7 +284,7 @@ export function DashboardPage() {
             >
               <TabsList
                 aria-label="טווח זמן למשימות"
-                className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto"
+                className="grid w-full grid-cols-4 border-b-0 sm:inline-flex sm:w-auto"
               >
                 {TIME_RANGES.map((range) => (
                   <TabsTrigger

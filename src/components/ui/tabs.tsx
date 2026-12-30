@@ -39,19 +39,20 @@ export const TabsList = React.forwardRef<
       const listRect = listEl.getBoundingClientRect();
       const tabRect = activeTab.getBoundingClientRect();
       if (tabRect.width === 0 || tabRect.height === 0) {
-        // Non-layout environments (e.g. jsdom tests) fall back to CSS active styling
+        // Non-layout environments (e.g. jsdom tests) fall back to CSS active underline
         indicatorEl.style.opacity = '0';
         delete listEl.dataset.indicatorReady;
         return;
       }
 
-      const offsetX = tabRect.left - listRect.left;
-      const offsetY = tabRect.top - listRect.top;
+      const inset = Math.min(8, Math.round(tabRect.width * 0.1));
+      const offsetX = tabRect.left - listRect.left + inset;
+      const offsetY = tabRect.bottom - listRect.top - 1;
       indicatorEl.style.left = '0px';
       indicatorEl.style.right = 'auto';
       indicatorEl.style.top = '0px';
-      indicatorEl.style.width = `${tabRect.width}px`;
-      indicatorEl.style.height = `${tabRect.height}px`;
+      indicatorEl.style.bottom = 'auto';
+      indicatorEl.style.width = `${Math.max(12, tabRect.width - inset * 2)}px`;
       indicatorEl.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0)`;
       indicatorEl.style.opacity = '1';
       listEl.dataset.indicatorReady = 'true';
@@ -83,7 +84,7 @@ export const TabsList = React.forwardRef<
     <TabsPrimitive.List
       ref={setRefs}
       className={cn(
-        'mech-tabs-list relative inline-flex max-w-full flex-wrap items-center gap-1 rounded-[var(--radius-btn)] border border-border bg-muted p-1 text-muted-foreground shadow-[var(--shadow-field-inset)]',
+        'mech-tabs-list relative inline-flex max-w-full flex-wrap items-center gap-1 border-b border-border text-muted-foreground',
         className,
       )}
       {...props}
@@ -102,7 +103,7 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'mech-tab-trigger relative z-10 inline-flex min-h-[var(--control-h-sm)] items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-nav)] border border-transparent px-3 py-1 text-[length:var(--fs-button)] font-medium text-muted-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
+      'mech-tab-trigger relative z-10 inline-flex min-h-[var(--control-h-sm)] items-center justify-center gap-1.5 whitespace-nowrap rounded-t-[var(--radius-nav)] px-3 py-1.5 text-[length:var(--fs-button)] font-medium text-muted-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50',
       className,
     )}
     {...props}

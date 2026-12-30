@@ -38,6 +38,7 @@ import {
   FrequencyBadge,
   TechCode,
 } from '@/components/common/StatusIndicators';
+import {ProgressBar, RadialGauge} from '@/components/common/OperationalGauges';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
@@ -841,23 +842,40 @@ export function ReportsPage() {
         </SpotlightCard>
 
         <SpotlightCard luminous staggerIndex={1}>
-          <CardContent className="p-4">
-            <div className="text-[length:var(--fs-badge)] text-muted-foreground">כשירות ציוד</div>
-            <div className="mech-metric mt-1 text-[var(--status-success-fg)]">
-              <AnimatedNumber
+          <CardContent className="flex items-center justify-between gap-3 p-4">
+            <div className="min-w-0">
+              <div className="text-[length:var(--fs-badge)] text-muted-foreground">כשירות ציוד</div>
+              <div className="mech-metric mt-1 text-[var(--status-success-fg)]">
+                <AnimatedNumber
+                  value={
+                    report.operationalStatusBreakdown.find((s) => s.status === 'active')
+                      ?.recordCount ?? 0
+                  }
+                />
+              </div>
+              <div className="text-[length:var(--fs-badge)] text-muted-foreground">
+                {report.operationalStatusBreakdown.find((s) => s.status === 'maintenance')
+                  ?.recordCount ?? 0}{' '}
+                בתחזוקה ·{' '}
+                {report.operationalStatusBreakdown.find((s) => s.status === 'down')?.recordCount ??
+                  0}{' '}
+                מושבתים
+              </div>
+            </div>
+            {report.physicalVsRecords.totalRecords > 0 ? (
+              <RadialGauge
+                size={56}
+                strokeWidth={5}
+                tone="dual"
+                label="שיעור ציוד פעיל"
                 value={
-                  report.operationalStatusBreakdown.find((s) => s.status === 'active')?.recordCount ??
-                  0
+                  ((report.operationalStatusBreakdown.find((s) => s.status === 'active')
+                    ?.recordCount ?? 0) /
+                    report.physicalVsRecords.totalRecords) *
+                  100
                 }
               />
-            </div>
-            <div className="text-[length:var(--fs-badge)] text-muted-foreground">
-              {report.operationalStatusBreakdown.find((s) => s.status === 'maintenance')
-                ?.recordCount ?? 0}{' '}
-              בתחזוקה ·{' '}
-              {report.operationalStatusBreakdown.find((s) => s.status === 'down')?.recordCount ?? 0}{' '}
-              מושבתים
-            </div>
+            ) : null}
           </CardContent>
         </SpotlightCard>
 
@@ -878,17 +896,33 @@ export function ReportsPage() {
         </SpotlightCard>
 
         <SpotlightCard luminous staggerIndex={3}>
-          <CardContent className="p-4">
-            <div className="text-[length:var(--fs-badge)] text-muted-foreground">
-              ביקורות ואישורי ספקים
+          <CardContent className="flex items-center justify-between gap-3 p-4">
+            <div className="min-w-0">
+              <div className="text-[length:var(--fs-badge)] text-muted-foreground">
+                ביקורות ואישורי ספקים
+              </div>
+              <div className="mech-metric mt-1 text-foreground">
+                <AnimatedNumber value={report.completedInspections.length} />
+              </div>
+              <div className="text-[length:var(--fs-badge)] text-muted-foreground">
+                {report.inspectionsWithDeficiencies.length} בוצעו עם ליקויים ·{' '}
+                {report.certificatesApproachingOrExpired.length} אישורים לטיפול
+              </div>
             </div>
-            <div className="mech-metric mt-1 text-foreground">
-              <AnimatedNumber value={report.completedInspections.length} />
-            </div>
-            <div className="text-[length:var(--fs-badge)] text-muted-foreground">
-              {report.inspectionsWithDeficiencies.length} בוצעו עם ליקויים ·{' '}
-              {report.certificatesApproachingOrExpired.length} אישורים לטיפול
-            </div>
+            {report.completedInspections.length > 0 ? (
+              <RadialGauge
+                size={56}
+                strokeWidth={5}
+                tone="accent"
+                label="שיעור ביקורות ללא ליקויים"
+                value={
+                  ((report.completedInspections.length -
+                    report.inspectionsWithDeficiencies.length) /
+                    report.completedInspections.length) *
+                  100
+                }
+              />
+            ) : null}
           </CardContent>
         </SpotlightCard>
       </div>
@@ -993,22 +1027,46 @@ export function ReportsPage() {
                         <th scope="col" className="px-4 py-2 text-start font-semibold">
                           יחידות פיזיות
                         </th>
+                        <th scope="col" className="px-4 py-2 text-start font-semibold">
+                          התפלגות
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)]">
-                      {report.operationalStatusBreakdown.map((row) => (
-                        <tr key={row.status}>
-                          <td className="px-4 py-2.5">
-                            <EquipmentStatusBadge status={row.status} />
-                          </td>
-                          <td className="px-4 py-2.5 font-medium">
-                            <TechCode>{row.recordCount}</TechCode>
-                          </td>
-                          <td className="px-4 py-2.5">
-                            <TechCode>{row.physicalUnits}</TechCode>
-                          </td>
-                        </tr>
-                      ))}
+                      {report.operationalStatusBreakdown.map((row) => {
+                        const pct =
+                          report.physicalVsRecords.totalRecords > 0
+                            ? (row.recordCount / report.physicalVsRecords.totalRecords) * 100
+                            : 0;
+                        const barTone =
+                          row.status === 'active'
+                            ? 'success'
+                            : row.status === 'maintenance'
+                              ? 'warning'
+                              : row.status === 'down'
+                                ? 'error'
+                                : 'primary';
+                        return (
+                          <tr key={row.status}>
+                            <td className="px-4 py-2.5">
+                              <EquipmentStatusBadge status={row.status} />
+                            </td>
+                            <td className="px-4 py-2.5 font-medium">
+                              <TechCode>{row.recordCount}</TechCode>
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <TechCode>{row.physicalUnits}</TechCode>
+                            </td>
+                            <td className="min-w-[110px] px-4 py-2.5">
+                              <ProgressBar
+                                value={pct}
+                                tone={barTone}
+                                label={`התפלגות ${EQUIPMENT_STATUS_LABELS[row.status]}`}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                     <tfoot className="border-t-2 border-border bg-secondary/35 font-semibold">
                       <tr>
@@ -1018,6 +1076,9 @@ export function ReportsPage() {
                         </td>
                         <td className="px-4 py-2.5">
                           <TechCode>{report.physicalVsRecords.totalPhysicalUnits}</TechCode>
+                        </td>
+                        <td className="px-4 py-2.5 text-muted-foreground">
+                          <TechCode>{report.physicalVsRecords.totalRecords > 0 ? '100%' : '—'}</TechCode>
                         </td>
                       </tr>
                     </tfoot>

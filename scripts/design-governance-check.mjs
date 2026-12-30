@@ -256,7 +256,7 @@ if (exists('src/styles/status.css')) {
   errors.push('Missing src/styles/status.css');
 }
 
-// 6. All 4 theme palettes define identical light/dark semantic contracts and never override operational tokens
+// 6. Unified Barzilai theme defines identical light/dark semantic contracts and never overrides operational tokens
 const requiredThemeTokens = [
   'background', 'foreground', 'card', 'card-foreground', 'card-top', 'card-bottom',
   'primary', 'primary-foreground', 'primary-top', 'primary-bottom', 'primary-border',
@@ -264,10 +264,13 @@ const requiredThemeTokens = [
   'sidebar', 'sidebar-foreground', 'sidebar-border', 'sidebar-active-bg',
   'sidebar-active-fg', 'sidebar-active-indicator', 'interactive-fg',
   'popover', 'popover-foreground', 'muted', 'muted-foreground', 'accent',
-  'accent-foreground', 'overlay', 'surface-elevated', 'destructive', 'destructive-foreground',
+  'accent-foreground', 'accent-secondary', 'accent-secondary-top', 'accent-secondary-bottom',
+  'accent-secondary-foreground', 'accent-secondary-fg', 'accent-secondary-soft',
+  'gauge-track', 'gauge-start', 'gauge-end',
+  'overlay', 'surface-elevated', 'destructive', 'destructive-foreground',
 ];
 const paletteTokenSets = {};
-for (const palette of ['mechanix-blue', 'ice-blue', 'graphite', 'neutral']) {
+for (const palette of ['barzilai']) {
   const rel = `src/styles/themes/${palette}.css`;
   if (!exists(rel)) {
     errors.push(`Missing theme palette file: ${rel}`);
@@ -279,8 +282,12 @@ for (const palette of ['mechanix-blue', 'ice-blue', 'graphite', 'neutral']) {
   }
   const blocks = parseCssBlocks(source);
   for (const mode of ['light', 'dark']) {
-    const parts = blocks.filter(({selector}) =>
-      selector.includes(`[data-theme='${palette}']`) && selector.includes('.dark') === (mode === 'dark'));
+    const parts = blocks.filter(({selector}) => {
+      const selectors = selector.split(',').map(s => s.trim());
+      return mode === 'dark'
+        ? selectors.includes(`.dark[data-theme='${palette}']`)
+        : selectors.includes(`[data-theme='${palette}']`);
+    });
     const names = new Set(
       parts.flatMap(({body}) =>
         [...body.matchAll(/--([\w-]+)\s*:\s*[^;\s][^;]*;/g)].map(match => match[1])),
@@ -292,24 +299,18 @@ for (const palette of ['mechanix-blue', 'ice-blue', 'graphite', 'neutral']) {
   }
 }
 
-// Verify cross-palette token symmetry per mode
-const refLight = paletteTokenSets['mechanix-blue:light'];
-const refDark = paletteTokenSets['mechanix-blue:dark'];
-if (refLight && refDark) {
-  for (const palette of ['ice-blue', 'graphite', 'neutral']) {
-    for (const [mode, refSet] of [['light', refLight], ['dark', refDark]]) {
-      const current = paletteTokenSets[`${palette}:${mode}`];
-      if (!current) continue;
-      for (const token of refSet) {
-        if (!current.has(token)) {
-          errors.push(`Inconsistent theme contract: ${palette} ${mode} missing --${token} (defined in mechanix-blue)`);
-        }
-      }
-      for (const token of current) {
-        if (!refSet.has(token)) {
-          errors.push(`Inconsistent theme contract: ${palette} ${mode} defines extra --${token} (missing in mechanix-blue)`);
-        }
-      }
+// Verify exact light/dark token symmetry on the unified Barzilai theme
+const barzilaiLight = paletteTokenSets['barzilai:light'];
+const barzilaiDark = paletteTokenSets['barzilai:dark'];
+if (barzilaiLight && barzilaiDark) {
+  for (const token of barzilaiLight) {
+    if (!barzilaiDark.has(token)) {
+      errors.push(`Inconsistent theme contract: barzilai dark missing --${token} (defined in light)`);
+    }
+  }
+  for (const token of barzilaiDark) {
+    if (!barzilaiLight.has(token)) {
+      errors.push(`Inconsistent theme contract: barzilai light missing --${token} (defined in dark)`);
     }
   }
 }

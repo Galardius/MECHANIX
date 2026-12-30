@@ -92,7 +92,7 @@ describe('design-governance-check.mjs', () => {
 
   it('rejects operational token overrides inside a theme palette', () => {
     const dir = createFixtureCopy();
-    const palette = path.join(dir, 'src/styles/themes/graphite.css');
+    const palette = path.join(dir, 'src/styles/themes/barzilai.css');
     writeFileSync(
       palette,
       readFileSync(palette, 'utf8').replace(
@@ -102,7 +102,7 @@ describe('design-governance-check.mjs', () => {
     );
     const result = runGovernance(dir);
     expect(result.ok).toBe(false);
-    expect(result.output).toContain('Palette overrides operational colors: graphite');
+    expect(result.output).toContain('Palette overrides operational colors: barzilai');
   });
 
   it('rejects external font CDNs and private docs in public/ or dist/', () => {

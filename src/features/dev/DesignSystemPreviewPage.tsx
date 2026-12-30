@@ -22,6 +22,7 @@ import {
   TaskStatusBadge,
   TechCode,
 } from '@/components/common/StatusIndicators';
+import {ProgressBar, RadialGauge} from '@/components/common/OperationalGauges';
 import {AppearanceControls} from '@/features/settings/AppearanceControls';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -188,23 +189,23 @@ export function DesignSystemPreviewPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>ערכות צבעים זמינות (Seeds)</CardTitle>
+              <CardTitle>מערכת העיצוב המאוחדת (Barzilai)</CardTitle>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-2.5">
+            <CardContent className="space-y-3">
               {THEME_PALETTES.map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between rounded-[var(--radius-nav)] border border-border bg-secondary/35 px-3 py-2"
+                  className="flex items-center justify-between rounded-[var(--radius-nav)] border border-border bg-secondary/35 px-3 py-2.5"
                 >
                   <div className="min-w-0">
                     <div className="mech-code truncate text-[length:var(--fs-secondary)] font-semibold">
                       {p.name}
                     </div>
-                    <div className="mech-code text-[11px] text-muted-foreground">
-                      {p.primarySeed}
+                    <div className="text-[length:var(--fs-badge)] text-muted-foreground">
+                      {p.subtitle}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <span
                       className="h-4 w-4 rounded-full border border-border"
                       style={{backgroundColor: p.primarySeed}}
@@ -216,6 +217,15 @@ export function DesignSystemPreviewPage() {
                   </div>
                 </div>
               ))}
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <RadialGauge value={74} label="מדד דוגמה" tone="dual" size={62} />
+                <RadialGauge value={88} label="מדד משני" tone="accent" size={62} />
+                <div className="min-w-[140px] flex-1 space-y-2">
+                  <ProgressBar value={74} tone="dual" label="התקדמות דו-גוונית" size="md" />
+                  <ProgressBar value={56} tone="primary" label="התקדמות תכלת" />
+                  <ProgressBar value={82} tone="accent" label="התקדמות מג׳נטה" />
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -226,7 +236,8 @@ export function DesignSystemPreviewPage() {
         <Card>
           <CardContent className="space-y-4 p-[var(--card-padding)]">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Button>ראשי (Default)</Button>
+              <Button>ראשי (Primary Cyan)</Button>
+              <Button variant="accent">הדגשה (Barzilai Magenta)</Button>
               <Button variant="secondary">משני (Secondary)</Button>
               <Button variant="outline">מסגרת (Outline)</Button>
               <Button variant="ghost">שקוף (Ghost)</Button>
@@ -348,7 +359,7 @@ export function DesignSystemPreviewPage() {
         <div className="grid grid-cols-1 gap-[var(--card-gap)] lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>טאבים מוגבהים</CardTitle>
+              <CardTitle>טאבים עם קו אור מחליק</CardTitle>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="t1">
@@ -361,7 +372,7 @@ export function DesignSystemPreviewPage() {
                 </TabsList>
                 <TabsContent value="t1">
                   <p className="mech-secondary text-muted-foreground">
-                    הטאב הפעיל מוגבה בעדינות מעל המסילה השקועה.
+                    הטאב הפעיל מודגש בקו גרדיאנט תכלת-מג׳נטה המחליק בצורה חלקה.
                   </p>
                 </TabsContent>
                 <TabsContent value="t2">

@@ -13,7 +13,7 @@ describe('equipment catalog', () => {
     expect(equipmentCatalogSchema.parse(rows)).toEqual(rows);
     for (const bad of [
       [first, {...first, eqId: first.eqId.toLowerCase()}],
-      [{...first, quantity: 2}], [{...first, recordKind: 'group', quantity: 0}],
+      [{...first, recordKind: 'individual', quantity: 2}], [{...first, recordKind: 'group', quantity: 0}],
       [{...first, isUnscheduled: true}], [{...first, eqId: ' '}],
     ]) expect(equipmentCatalogSchema.safeParse(bad).success).toBe(false);
   });
@@ -22,13 +22,13 @@ describe('equipment catalog', () => {
     expect(locationKey(first)).not.toBe(locationKey(other));
     expect(familyKey(first)).not.toBe(familyKey(other));
     const summary = catalogSummary(rows);
-    expect(summary.units).toBe(16);
-    expect(summary.departments.reduce((sum, d) => sum + d.totalUnits, 0)).toBe(16);
-    expect(summary.families.reduce((sum, f) => sum + f.equipmentCount, 0)).toBe(11);
+    expect(summary.units).toBe(690);
+    expect(summary.departments.reduce((sum, d) => sum + d.totalUnits, 0)).toBe(690);
+    expect(summary.families.reduce((sum, f) => sum + f.equipmentCount, 0)).toBe(138);
   });
   it('matches global and list search across technical fields', async () => {
     const service = new DemoMechanixService();
-    for (const q of ['MECH:US-80-2', 'demo-w200', 'SN-DEMO-2026-GRP', 'חדר ניתוח AC-OR']) {
+    for (const q of ['MECH:BZ-EQ-002', '18030131', '0000016009', 'חדר ניתוח BZ-EQ-002']) {
       const found = (await service.searchGlobal(q)).equipment;
       expect(found).toHaveLength(1);
       expect(found).toEqual(rows.filter(e => matchesEquipment(e, q)));
@@ -36,7 +36,7 @@ describe('equipment catalog', () => {
     expect(matchesEquipment({...first, assetNumber: 'T-0001'}, 't-0001')).toBe(true);
   });
   it('preserves exact ties and never guesses a QR match', () => {
-    expect(lookupCode(rows, 'US-80')).toHaveLength(2);
+    expect(lookupCode(rows, 'BZ-EQ-01')).toHaveLength(10);
     expect(lookupCode(rows, 'UNKNOWN-999')).toHaveLength(0);
     const similar = {...first, eqId: first.eqId + '-2', qrCode: undefined};
     expect(lookupCode([similar, first], first.eqId)).toEqual([first]);

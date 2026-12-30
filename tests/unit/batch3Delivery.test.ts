@@ -48,7 +48,7 @@ describe('Batch 3 — QR Scanning, Lookup & Non-Sensitive Identifiers', () => {
 
   it('resolves exact matches by eqId, qrCode, assetNumber, serialNumber, and handles zero & ambiguous matches explicitly', async () => {
     const list = await mechanixService.getEquipmentList();
-    const target = list.find((e) => e.eqId === 'AC-OR-01')!;
+    const target = list.find((e) => e.eqId === 'BZ-EQ-002')!;
 
     // Exact matches
     expect(lookupCode(list, target.eqId)).toHaveLength(1);
@@ -66,10 +66,10 @@ describe('Batch 3 — QR Scanning, Lookup & Non-Sensitive Identifiers', () => {
     expect(lookupCode(list, 'NON-EXISTENT-CODE-9999')).toHaveLength(0);
 
     // Ambiguous partial match — returns multiple matches requiring explicit user selection
-    const ambiguous = lookupCode(list, 'AC-DN');
+    const ambiguous = lookupCode(list, 'BZ-EQ-01');
     expect(ambiguous.length).toBeGreaterThanOrEqual(2);
-    expect(ambiguous.map((e) => e.eqId)).toContain('AC-DN-01');
-    expect(ambiguous.map((e) => e.eqId)).toContain('AC-DN-02');
+    expect(ambiguous.map((e) => e.eqId)).toContain('BZ-EQ-010');
+    expect(ambiguous.map((e) => e.eqId)).toContain('BZ-EQ-011');
   });
 });
 
@@ -183,7 +183,7 @@ describe('Batch 3 — Controlled Data Import, Validation & Atomic Rollback', () 
     // 1. Duplicate equipment ID is blocked (no silent overwrite)
     const dupCsv = [
       'מזהה ציוד,שם ציוד,משפחת ציוד,קטגוריה,מבנה,מחלקה',
-      'AC-OR-01,ניסיון דריסה,אוטוקלבים,עיקור,בניין כירורגי,חדרי ניתוח',
+      'BZ-EQ-002,ניסיון דריסה,אוטוקלבים,עיקור ושטיפה,מבנה כירורגי,חדר ניתוח',
     ].join('\n');
     const dupTable = parseCsvText(dupCsv);
     const dupPreview = validateImportRows(
@@ -230,7 +230,7 @@ describe('Batch 3 — Controlled Data Import, Validation & Atomic Rollback', () 
     const adminRes = await mechanixService.executeAtomicImport(adminUser, validPreview);
     expect(adminRes.ok).toBe(true);
 
-    const eqAfter = await mechanixService.getEquipmentById('DEMO-IMP-01');
+    const eqAfter = await mechanixService.getEquipmentById('BZ-EQ-115');
     expect(eqAfter).not.toBeNull();
     expect(eqAfter?.isUnscheduled).toBe(true);
 
@@ -292,9 +292,9 @@ describe('Batch 3 — Local Demo Backup, Secret Stripping & Backward Compatibili
     // Add a signed inspection first to prove historical data preservation across backup & restore
     const templates = await mechanixService.getDemoInspectionTemplates();
     const inspRes = await mechanixService.submitSignedInspection({
-      eqId: 'AC-OR-01',
-      eqName: 'אוטוקלב גיבוי חדר ניתוח',
-      locationLabel: 'בניין כירורגי · חדרי ניתוח',
+      eqId: 'BZ-EQ-002',
+      eqName: 'אוטוקלב חדר ניתוח (85 ליטר) — חדר ניתוח',
+      locationLabel: 'מבנה כירורגי · חדר ניתוח',
       templateId: templates[0].templateId,
       inspectionDate: '2026-04-10',
       technicianName: techUser.fullName,
@@ -388,7 +388,7 @@ describe('Batch 3 — Document Management Foundation, Preferences & Architecture
       category: 'manual',
       version: '1.0',
       documentDateIso: '2026-04-10',
-      linkedEquipmentIds: ['AC-OR-01'],
+      linkedEquipmentIds: ['BZ-EQ-002'],
     });
     expect(viewerCreate.ok).toBe(false);
 
@@ -400,7 +400,7 @@ describe('Batch 3 — Document Management Foundation, Preferences & Architecture
       version: '2.0',
       documentDateIso: '2026-04-10',
       description: 'הפניה טכנית למדריך יצרן',
-      linkedEquipmentIds: ['AC-OR-01'],
+      linkedEquipmentIds: ['BZ-EQ-002'],
       fileName: 'manual-900.pdf',
     });
     expect(created.ok).toBe(true);

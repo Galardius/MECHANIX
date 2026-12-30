@@ -52,34 +52,40 @@ describe('inspection domain rules', () => {
   });
 
   it('blocks completion when mandatory template items are missing', () => {
-    const result = evaluateInspectionCompletion(singleTemplate, [
-      {index: 0, value: '', note: ''},
-      {index: 1, value: 'pass', note: ''},
-      {index: 2, value: 'pass', note: ''},
-      {index: 3, value: 'pass', note: ''},
-    ]);
+    const result = evaluateInspectionCompletion(
+      singleTemplate,
+      singleTemplate.items.map((item) => ({
+        index: item.index,
+        value: item.index === 0 ? '' : 'pass',
+        note: '',
+      })),
+    );
     expect(result.canComplete).toBe(false);
     expect(result.missingRequiredIndices).toContain(0);
   });
 
   it('blocks completion when NA lacks justification under requireNaJustification', () => {
-    const result = evaluateInspectionCompletion(singleTemplate, [
-      {index: 0, value: 'pass', note: ''},
-      {index: 1, value: 'pass', note: ''},
-      {index: 2, value: 'na', note: ''},
-      {index: 3, value: 'pass', note: ''},
-    ]);
+    const result = evaluateInspectionCompletion(
+      singleTemplate,
+      singleTemplate.items.map((item) => ({
+        index: item.index,
+        value: item.index === 2 ? 'na' : 'pass',
+        note: '',
+      })),
+    );
     expect(result.canComplete).toBe(false);
     expect(result.missingNaJustificationIndices).toContain(2);
   });
 
   it('produces passed_with_issues and requires CorrectiveAction on any failed item', () => {
-    const result = evaluateInspectionCompletion(singleTemplate, [
-      {index: 0, value: 'pass', note: ''},
-      {index: 1, value: 'fail', note: 'ליקוי הדגמה'},
-      {index: 2, value: 'pass', note: ''},
-      {index: 3, value: 'pass', note: ''},
-    ]);
+    const result = evaluateInspectionCompletion(
+      singleTemplate,
+      singleTemplate.items.map((item) => ({
+        index: item.index,
+        value: item.index === 1 ? 'fail' : 'pass',
+        note: item.index === 1 ? 'ליקוי הדגמה' : '',
+      })),
+    );
     expect(result.canComplete).toBe(true);
     expect(result.result).toBe('passed_with_issues');
     expect(result.requiresCorrectiveAction).toBe(true);
@@ -87,12 +93,14 @@ describe('inspection domain rules', () => {
   });
 
   it('produces passed when all required items pass and no failures exist', () => {
-    const result = evaluateInspectionCompletion(singleTemplate, [
-      {index: 0, value: 'pass', note: ''},
-      {index: 1, value: 'pass', note: ''},
-      {index: 2, value: 'na', note: 'לא נדרש בהדגמה'},
-      {index: 3, value: 'pass', note: ''},
-    ]);
+    const result = evaluateInspectionCompletion(
+      singleTemplate,
+      singleTemplate.items.map((item) => ({
+        index: item.index,
+        value: item.index === 2 ? 'na' : 'pass',
+        note: item.index === 2 ? 'לא נדרש בהדגמה' : '',
+      })),
+    );
     expect(result.canComplete).toBe(true);
     expect(result.result).toBe('passed');
     expect(result.requiresCorrectiveAction).toBe(false);

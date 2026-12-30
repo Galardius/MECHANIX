@@ -454,6 +454,7 @@ function hydrateEquipmentList(state: DemoOperationalState): readonly EquipmentRe
       status: effectiveStatus,
       isUnscheduled: false,
       scheduleSummary: {
+        schedId: primary.schedId,
         frequency: primary.frequency,
         policy: primary.policy,
         isExternalVendor: primary.isExternalVendor,
@@ -2125,7 +2126,7 @@ export const demoOperationalStore = {
 
     const today = getTodayIso();
     const record: ContactPreview = {
-      contactId: nextId('CNT-DEMO', state.contacts.length),
+      contactId: nextId('CNT-BZ', state.contacts.length),
       name: data.name,
       roleTitle: data.roleTitle,
       departmentOrVendor: data.departmentOrVendor,

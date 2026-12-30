@@ -421,6 +421,7 @@ export function buildDemoUpcomingInspections(): readonly UpcomingInspectionPrevi
       eqName: s.eqName,
       locationLabel: `${s.building} · ${s.department}`,
       frequency: s.frequency,
+      policy: s.policy,
       dueIso: s.nextDueIso,
       isExternalVendor: s.isExternalVendor,
     }));

@@ -15,7 +15,6 @@ import {
 import {ROLE_LABELS} from '@shared/constants/labels';
 import {hasPermission} from '@shared/domain/permissions';
 import {clampCertificateAlertDays} from '@shared/domain/vendorCertificates';
-import type {NotificationPreferences} from '@shared/types/domain';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {
   useContactsPreview,
@@ -25,11 +24,10 @@ import {
   useMaintenanceSchedules,
   useManagedCategories,
   useManagedLocations,
-  useNotificationPreferences,
   useTechnicalDocuments,
   useVendorCertificates,
 } from '@/hooks/useMechanixData';
-import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
+import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {TechCode} from '@/components/common/StatusIndicators';
@@ -53,7 +51,6 @@ export function SettingsPage() {
   const {data: contacts = []} = useContactsPreview({includeArchived: false});
   const {data: documents = []} = useTechnicalDocuments({includeArchived: false});
   const {data: certData} = useVendorCertificates({includeArchived: false});
-  const {data: notificationPrefs} = useNotificationPreferences();
 
   const isAdmin = canManage && currentUser
     ? hasPermission(currentUser.role, 'manage_users_and_base_data')
@@ -63,49 +60,25 @@ export function SettingsPage() {
     : false;
 
   const [alertDaysOverride, setAlertDaysOverride] = React.useState<string | null>(null);
-  const [prefsOverride, setPrefsOverride] = React.useState<NotificationPreferences | null>(null);
   const [settingsFeedback, setSettingsFeedback] = React.useState<string | null>(null);
-  const [isSavingPrefs, setIsSavingPrefs] = React.useState(false);
+  const [isSavingAlertWindow, setIsSavingAlertWindow] = React.useState(false);
 
-  const defaultPrefs: NotificationPreferences = notificationPrefs ?? {
-    overdueMaintenanceAlerts: true,
-    inspectionDeficiencyAlerts: true,
-    certificateExpiryAlerts: true,
-    returnToServiceNotifications: true,
-  };
   const alertDaysInput =
     alertDaysOverride ?? String(certData?.alertWindowDays ?? 45);
-  const prefsDraft = prefsOverride ?? defaultPrefs;
 
-  const handleSavePreferences = async (event: React.FormEvent) => {
+  const handleSaveAlertWindow = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!currentUser) return;
-    setIsSavingPrefs(true);
+    setIsSavingAlertWindow(true);
     setSettingsFeedback(null);
     try {
       const clampedDays = clampCertificateAlertDays(Number(alertDaysInput));
       await getMechanixDataService().setCertificateAlertDays(clampedDays);
       setAlertDaysOverride(null);
-
-      if (resolveDataProviderMode() === 'api') {
-        setSettingsFeedback(
-          `חלון תזכורת אישורי ספקים (${clampedDays} ימים) נשמר. העדפות ההתראות טרם חוברו לשרת במצב המחובר — ההעדפות לא נשמרו.`,
-        );
-        return;
-      }
-
-      const res = await getMechanixDataService().updateNotificationPreferences(currentUser, prefsDraft);
-      if (!res.ok) {
-        setSettingsFeedback(res.error);
-        return;
-      }
-      setPrefsOverride(null);
       invalidateAll(['settings', 'contacts', 'dashboard']);
-      setSettingsFeedback(
-        `העדפות ההתראות וחלון תזכורת אישורי ספקים (${clampedDays} ימים) נשמרו וסונכרנו לכל המודולים.`,
-      );
+      setSettingsFeedback(`חלון תזכורת אישורי ספקים (${clampedDays} ימים) נשמר.`);
     } finally {
-      setIsSavingPrefs(false);
+      setIsSavingAlertWindow(false);
     }
   };
 
@@ -183,7 +156,7 @@ export function SettingsPage() {
         }
       />
 
-      {/* Row 1: Appearance + Notification & Certificate Reminder Preferences */}
+      {/* Row 1: Appearance + Certificate Reminder Window */}
       <div className="grid grid-cols-1 gap-[var(--card-gap)] lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader>
@@ -217,9 +190,9 @@ export function SettingsPage() {
                   <Bell className="h-5 w-5" strokeWidth={1.75} />
                 </div>
                 <div>
-                  <CardTitle>העדפות התראות ותזכורות אישורי ספקים</CardTitle>
+                  <CardTitle>תזכורות אישורי ספקים</CardTitle>
                   <CardDescription>
-                    הגדרת חלון התראת פקיעה (1–365 ימים, ברירת מחדל 45) וסינון התראות תפעוליות.
+                    הגדרת חלון התראת פקיעה (1–365 ימים, ברירת מחדל 45).
                   </CardDescription>
                 </div>
               </div>
@@ -229,7 +202,7 @@ export function SettingsPage() {
             </div>
           </CardHeader>
           <CardContent className="pt-4">
-            <form onSubmit={(e) => void handleSavePreferences(e)} className="space-y-4">
+            <form onSubmit={(e) => void handleSaveAlertWindow(e)} className="space-y-4">
               {settingsFeedback ? (
                 <output
                   className="block rounded-[var(--radius-nav)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3 py-2 text-[length:var(--fs-secondary)] text-[var(--status-info-fg)]"
@@ -238,100 +211,34 @@ export function SettingsPage() {
                 </output>
               ) : null}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="settings-cert-alert-days"
-                    className="block text-[length:var(--fs-badge)] font-medium"
-                  >
-                    חלון התראת פקיעת אישורי ספקים (ימים)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="settings-cert-alert-days"
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={alertDaysInput}
-                      disabled={!canConfigureAlerts}
-                      onChange={(e) => setAlertDaysOverride(e.target.value)}
-                      className="w-[120px]"
-                    />
-                    <span className="text-[length:var(--fs-badge)] text-muted-foreground">
-                      טווח מותר: <TechCode>1–365</TechCode> ימים
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-[length:var(--fs-badge)] font-medium">
-                    קטגוריות התראות פעילות בממשק
-                  </div>
-                  <div className="space-y-1.5 text-[length:var(--fs-secondary)]">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        disabled={!canConfigureAlerts}
-                        checked={prefsDraft.overdueMaintenanceAlerts}
-                        onChange={(e) =>
-                          setPrefsOverride({
-                            ...prefsDraft,
-                            overdueMaintenanceAlerts: e.target.checked,
-                          })
-                        }
-                      />
-                      <span>התראות תחזוקה מונעת באיחור</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        disabled={!canConfigureAlerts}
-                        checked={prefsDraft.inspectionDeficiencyAlerts}
-                        onChange={(e) =>
-                          setPrefsOverride({
-                            ...prefsDraft,
-                            inspectionDeficiencyAlerts: e.target.checked,
-                          })
-                        }
-                      />
-                      <span>התראות ביקורות עם ליקויים ופעולות מתקנות</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        disabled={!canConfigureAlerts}
-                        checked={prefsDraft.certificateExpiryAlerts}
-                        onChange={(e) =>
-                          setPrefsOverride({
-                            ...prefsDraft,
-                            certificateExpiryAlerts: e.target.checked,
-                          })
-                        }
-                      />
-                      <span>התראות פקיעת אישורי ספקים</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        disabled={!canConfigureAlerts}
-                        checked={prefsDraft.returnToServiceNotifications}
-                        onChange={(e) =>
-                          setPrefsOverride({
-                            ...prefsDraft,
-                            returnToServiceNotifications: e.target.checked,
-                          })
-                        }
-                      />
-                      <span>עדכוני החזרה לשירות ואישור סגירה</span>
-                    </label>
-                  </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="settings-cert-alert-days"
+                  className="block text-[length:var(--fs-badge)] font-medium"
+                >
+                  חלון התראת פקיעת אישורי ספקים (ימים)
+                </label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="settings-cert-alert-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={alertDaysInput}
+                    disabled={!canConfigureAlerts}
+                    onChange={(e) => setAlertDaysOverride(e.target.value)}
+                    className="w-[120px]"
+                  />
+                  <span className="text-[length:var(--fs-badge)] text-muted-foreground">
+                    טווח מותר: <TechCode>1–365</TechCode> ימים
+                  </span>
                 </div>
               </div>
 
               {canConfigureAlerts ? (
                 <div className="flex justify-end">
-                  <Button type="submit" size="sm" disabled={isSavingPrefs}>
-                    {isSavingPrefs ? 'שומר…' : 'שמירת העדפות התראות'}
+                  <Button type="submit" size="sm" disabled={isSavingAlertWindow}>
+                    {isSavingAlertWindow ? 'שומר…' : 'שמירת חלון התזכורת'}
                   </Button>
                 </div>
               ) : null}

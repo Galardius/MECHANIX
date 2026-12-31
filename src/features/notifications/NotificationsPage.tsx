@@ -16,7 +16,6 @@ import {evaluateVendorCertificate} from '@shared/domain/vendorCertificates';
 import {
   useInvalidateDemoOperationalData,
   useMaintenanceSchedules,
-  useNotificationPreferences,
   useOperationalAlerts,
   useVendorCertificates,
 } from '@/hooks/useMechanixData';
@@ -36,25 +35,18 @@ import {TechCode} from '@/components/common/StatusIndicators';
 export function NotificationsPage() {
   const {data: alerts = [], isLoading, isError, refetch} = useOperationalAlerts();
   const {data: certData} = useVendorCertificates({includeArchived: false});
-  const {data: notificationPrefs} = useNotificationPreferences();
   const invalidateDemoData = useInvalidateDemoOperationalData();
 
   const alertWindowDays = certData?.alertWindowDays ?? 45;
-  const showCertAlerts = notificationPrefs?.certificateExpiryAlerts ?? true;
-  const certAttentionItems = showCertAlerts
-    ? (certData?.items ?? [])
-        .map((cert) => ({
-          cert,
-          evaluation: evaluateVendorCertificate(cert, alertWindowDays),
-        }))
-        .filter((item) => item.evaluation.requiresAttention)
-    : [];
+  const certAttentionItems = (certData?.items ?? [])
+    .map((cert) => ({
+      cert,
+      evaluation: evaluateVendorCertificate(cert, alertWindowDays),
+    }))
+    .filter((item) => item.evaluation.requiresAttention);
 
   const {data: schedules} = useMaintenanceSchedules({includeArchived: false});
-  const showOverdueAlerts = notificationPrefs?.overdueMaintenanceAlerts ?? true;
-  const overdueItems = showOverdueAlerts
-    ? getOverdueInspections(schedules ?? [], getTodayIso())
-    : [];
+  const overdueItems = getOverdueInspections(schedules ?? [], getTodayIso());
 
   const unreadAlertsCount = alerts.filter((a) => a.unread).length;
 

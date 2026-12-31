@@ -377,7 +377,7 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
         ) : (
           <div className="space-y-2">
             <div>
-              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground/80">
+              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground">
                 תפעול
               </div>
               <BranchedMenu
@@ -394,7 +394,7 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
             <Separator className="bg-sidebar-border/70" />
 
             <div>
-              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground/80">
+              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground">
                 מידע מקצועי
               </div>
               <BranchedMenu
@@ -411,7 +411,7 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
             <Separator className="bg-sidebar-border/70" />
 
             <div>
-              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground/80">
+              <div className="mb-1 px-2.5 text-[11.5px] font-semibold text-muted-foreground">
                 ניהול
               </div>
               <BranchedMenu
@@ -448,7 +448,6 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label={`פרופיל משתמש ${userInitials}`}
                   className={cn(
                     'group flex items-center rounded-[var(--radius-nav)] transition-colors hover:bg-[var(--sidebar-hover-bg)] focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
                     collapsed ? 'justify-center p-0.5' : 'min-w-0 flex-1 gap-2 px-1.5 py-1 text-start',

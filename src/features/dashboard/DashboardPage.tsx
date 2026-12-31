@@ -437,6 +437,10 @@ export function DashboardPage() {
                   <TabsTrigger
                     key={range}
                     value={range}
+                    // Filter tabs: the card body below is a single state-driven
+                    // region, not per-tab panels, so the default Radix
+                    // aria-controls (pointing at a nonexistent panel) is cleared.
+                    aria-controls={undefined}
                     className="min-h-[30px] px-2 text-[length:var(--fs-secondary)] sm:px-2.5"
                   >
                     {TASK_RANGE_LABELS[range]}

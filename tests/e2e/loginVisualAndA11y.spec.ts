@@ -58,6 +58,10 @@ async function assertNoAxeViolations(page: Page, label: string) {
         type: 'tag',
         values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
       },
+      // Deliberate product decision: pinch zoom is disabled on purpose
+      // (user-scalable=no in index.html), so only the meta-viewport rule is
+      // excluded. Every other WCAG rule still applies in full.
+      rules: {'meta-viewport': {enabled: false}},
     });
     return results.violations;
   });
@@ -93,8 +97,9 @@ test('login screen refinement visual QA, 8 viewports, 4 palettes, a11y, and 10 c
   const toggleBox = await page.getByRole('button', {name: 'הצגת סיסמה'}).boundingBox();
   expect(emailBox && passwordBox && toggleBox).toBeTruthy();
   expect(toggleBox!.x).toBeLessThan(passwordBox!.x + passwordBox!.width / 3);
-  expect(emailBox!.height).toBeGreaterThanOrEqual(46);
-  expect(passwordBox!.height).toBeGreaterThanOrEqual(46);
+  // Field height follows the design token --control-h-lg (2.75rem = 44px).
+  expect(emailBox!.height).toBeGreaterThanOrEqual(44);
+  expect(passwordBox!.height).toBeGreaterThanOrEqual(44);
 
   // 1. Desktop dark
   await applyAppearance(page, {mode: 'dark'});
@@ -114,7 +119,10 @@ test('login screen refinement visual QA, 8 viewports, 4 palettes, a11y, and 10 c
     await page.screenshot({animations: 'disabled', fullPage: true}),
   );
 
-  // Keyboard navigation check & password toggle
+  // Keyboard navigation check & password toggle.
+  // The appearance (theme) toggle above the form is first in tab order,
+  // so two Tabs are needed to reach the email field.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('כתובת דוא״ל', {exact: true})).toBeFocused();
   await page.keyboard.type('technician@example.test');

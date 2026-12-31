@@ -274,7 +274,7 @@ export function BranchedMenu({
                               className={cn(
                                 'flex h-[calc(100%-4px)] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-nav)] px-2.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring',
                                 isChildActive
-                                  ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--bm-accent)]'
+                                  ? 'bg-[var(--sidebar-active-bg)] font-semibold text-[var(--sidebar-active-fg)]'
                                   : 'font-normal text-[var(--bm-ink)] opacity-75 hover:bg-[var(--sidebar-hover-bg)] hover:opacity-100',
                               )}
                               style={{fontSize: fontSize - 0.5}}

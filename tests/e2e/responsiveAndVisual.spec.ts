@@ -38,6 +38,10 @@ async function runAxe(page: import('@playwright/test').Page) {
         type: 'tag',
         values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
       },
+      // Deliberate product decision: pinch zoom is disabled on purpose
+      // (user-scalable=no in index.html), so only the meta-viewport rule is
+      // excluded. Every other WCAG rule still applies in full.
+      rules: {'meta-viewport': {enabled: false}},
     });
   });
   return results.violations;

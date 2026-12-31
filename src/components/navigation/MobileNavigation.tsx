@@ -323,7 +323,7 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
             <div dir="rtl" aria-label="תפריט ניווט נייד" className="flex flex-1 flex-col">
               <div className="space-y-2.5">
                 <div>
-                  <div className="mb-1 px-2.5 text-[11px] font-semibold text-muted-foreground/80">
+                  <div className="mb-1 px-2.5 text-[11px] font-semibold text-muted-foreground">
                     תפעול
                   </div>
                   <BranchedMenu
@@ -342,7 +342,7 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                 <Separator className="bg-sidebar-border/70" />
 
                 <div>
-                  <div className="mb-1 px-2.5 text-[11px] font-semibold text-muted-foreground/80">
+                  <div className="mb-1 px-2.5 text-[11px] font-semibold text-muted-foreground">
                     מידע מקצועי
                   </div>
                   <BranchedMenu
@@ -361,7 +361,7 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                 <Separator className="bg-sidebar-border/70" />
 
                 <div>
-                  <div className="mb-1 px-2.5 text-[11px] font-semibold text-muted-foreground/80">
+                  <div className="mb-1 px-2.5 text-[11px] font-semibold text-muted-foreground">
                     ניהול
                   </div>
                   <BranchedMenu

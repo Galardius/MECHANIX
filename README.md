@@ -1,38 +1,64 @@
+<div align="center">
+  <img src="./public/icon.svg" alt="MECHANIX" width="96" />
+
 # MECHANIX
 
-מערכת לניהול תחזוקה מונעת וביקורות ציוד (עברית RTL, דסקטופ ומובייל).
+פורטל ניהול ותחזוקת מערכות אלקטרו-מכניות — מערכת לניהול תחזוקה מונעת וביקורות ציוד, בעברית (RTL), לדסקטופ ולמובייל.
+</div>
 
-## הרצה מהירה
+**האתר החי:** https://mechanix.barzilai.workers.dev/
+
+## מסכים ותכונות עיקריות
+
+- **דף בית** — תמונת מצב תפעולית: משימות להיום, ביקורות קרובות והתראות פתוחות.
+- **לוח טיפולים** — תוכנית התחזוקה המונעת לפי תדירות (חודשי, רבעוני, שנתי), עם סימון איחורים.
+- **ציוד ומכונות** — קטלוג הציוד המלא, כרטיס ציוד עם היסטוריית ביקורות ומסמכים משויכים.
+- **ביקורות** — ביצוע וחתימת ביקורות לפי תבניות; ביקורת חתומה נשמרת כצילום מצב בלתי משתנה וניתנת להדפסה ב־A4.
+- **מסמכים** — מסמכים טכניים ותיקי ציוד: חוברות, סכמות, תעודות כיול ודוחות שירות, עם גרסאות וארכוב.
+- **התראות** — ריכוז התראות תפעוליות, כולל סעיף ייעודי לביקורות שלא בוצעו בזמן.
+- **אנשי קשר** — ספקים ואנשי קשר מקצועיים, כולל מעקב אחר אישורי ספקים ותוקפם.
+- **משימות ודוחות** — פעולות מתקנות ומעקב ביצוע, ודוחות תחזוקה להדפסה.
+- **הגדרות** — העדפות מערכת, חלונות התראה והרשאות לפי תפקיד.
+
+המערכת תומכת בהתחברות מאובטחת (Clerk, בהזמנה בלבד) ובמצב הדגמה נפרד בבירור מנתוני האמת.
+
+## מחסנית טכנולוגית
+
+- **Frontend:** React 19, TypeScript (strict), Vite 8, Tailwind CSS v4, shadcn/ui ו־Radix UI, TanStack Router / Query / Table, React Hook Form, Zod.
+- **Backend:** Cloudflare Workers, Hono, Drizzle ORM, מסד נתונים D1.
+- **אימות:** Clerk.
+- **מנהל חבילות:** Bun בלבד (`bun.lock`).
+
+## הרצה מקומית
 
 ```bash
 bun install --frozen-lockfile
 bun run dev        # פיתוח (http://localhost:3000)
-bun run typecheck  # בדיקת טיפוסים מהירה
+bun run typecheck  # בדיקת טיפוסים
+bun run test       # טסטי יחידה וקומפוננטות
 bun run build      # בנייה לייצור
 ```
 
-בדיקות מלאות (lint, css, design governance, drizzle, unit, recovery, build) רצות אוטומטית ב־GitHub Actions (`.github/workflows/ci.yml`) בכל push ובכל PR ל־`main`. ה־CI מתקין את Bun בגרסה העדכנית (`bun-version: latest`).
+בדיקת שער מלאה מקומית: `bun run check`.
+השער המלא (lint, CSS, design governance, מיגרציות, טסטים, שחזור ובנייה) רץ אוטומטית ב־GitHub Actions (`.github/workflows/ci.yml`) בכל push ובכל PR ל־`main`.
 
-## מחסנית טכנולוגית
-- **Frontend:** React 19, TypeScript (strict), Vite 8, Tailwind CSS v4, shadcn/ui (`src/components/ui/`), Radix UI, Lucide React (`strokeWidth={1.75}`), TanStack Router / Query / Table, React Hook Form, Zod, date-fns.
-- **Backend:** Cloudflare Workers, Hono, Drizzle ORM, D1, מתאם Clerk (`@clerk/backend`, `@clerk/hono`, `@clerk/react`).
-- **מנהל חבילות:** `bun` בלבד (`bun.lock`).
+## מבנה המאגר
 
-## מבנה תיקיות עיקרי
-- `src/` — אפליקציית ה־Frontend (מסכים, רכיבי UI משותפים תחת `src/components/`, טוקנים תחת `src/styles/`, שירותי דמו תחת `src/services/demoFixtures.ts`).
-- `shared/` — לוגיקת דומיין משותפת: הרשאות (`shared/domain/permissions.ts`) ושעון מערכת יחיד (`shared/domain/clock.ts`, אזור זמן `Asia/Jerusalem`).
-- `server/` — שרת Hono + Workers + שכבת DB (Drizzle).
+- `src/` — אפליקציית ה־Frontend: מסכים תחת `src/features/`, רכיבי UI משותפים תחת `src/components/`, טוקני עיצוב תחת `src/styles/`.
+- `shared/` — לוגיקת דומיין וסכמות משותפות ללקוח ולשרת (הרשאות, שעון מערכת — `Asia/Jerusalem`).
+- `server/` — שרת Hono על Cloudflare Workers ושכבת ה־DB (Drizzle).
 - `drizzle/` — מיגרציות SQL.
 - `tests/` — בדיקות Vitest ו־Playwright.
-- `docs/` — תיעוד מקצועי (לא נכלל ב־`dist/`).
+- `docs/` — תיעוד מקצועי: אימות, נתונים ומערכת העיצוב.
+- `public/` — נכסים סטטיים ואייקוני PWA.
 
 ## עקרונות עיצוב וממשק
-- כיוון: **RTL** מלא, תמיכה ב־`320px–1920px` ו־`WCAG 2.2 AA`.
-- צבעים, טיפוגרפיה (`--fs-*`) ומידות מעטפת נלקחים מטוקנים סמנטיים קיימים תחת `src/styles/` ורכיבים משותפים תחת `src/components/ui/`.
-- אין להציג מספרי גרסה של האפליקציה ב־UI.
-- כללי עבודה ועקרונות עסקיים מחייבים מפורטים ב־[`AGENTS.md`](./AGENTS.md).
 
-## סביבות ו־Git
-- ענף ראשי: `main` (פריסה אוטומטית ב־Cloudflare Workers).
-- ענף גיבוי מוגן: `backup/pre-rebuild-7630c97`.
-- אחסון מקומי מבודד: `mechanix_2_ui_prefs_v1` (העדפות UI), `mechanix_2_demo_inspection_drafts_v1` (טיוטות ביקורת בדמו), ו־`mechanix_2_demo_ops_v1` (מצב תפעולי בדמו).
+- RTL מלא, טווח רוחב `320px–1920px`, נגישות WCAG 2.2 AA.
+- פלטת צבעים יחידה (Barzilai) וטוקנים סמנטיים תחת `src/styles/`; החוזה המלא ב־`docs/design-system/DESIGN_CONTRACT.md`.
+- לוחות וטפסים להדפסה ב־A4 לרוחב, בשחור־לבן.
+- כללי עבודה מחייבים לסוכנים ולמפתחים: [`AGENTS.md`](./AGENTS.md).
+
+## סטטוס
+
+המערכת חיה ומחוברת לנתוני אמת בכתובת https://mechanix.barzilai.workers.dev/ — פריסה אוטומטית מ־`main` ל־Cloudflare Workers, עם שער CI ירוק על כל שינוי.

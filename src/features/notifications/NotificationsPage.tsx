@@ -1,11 +1,21 @@
 import {Link} from '@tanstack/react-router';
-import {ArrowLeft, Bell, Check, CheckCheck, FileBadge2, Settings} from 'lucide-react';
+import {
+  ArrowLeft,
+  Bell,
+  CalendarDays,
+  Check,
+  CheckCheck,
+  FileBadge2,
+  Settings,
+} from 'lucide-react';
 import {toast} from 'sonner';
 import {CERTIFICATE_STATUS_LABELS} from '@shared/constants/labels';
-import {formatDisplayDate} from '@shared/domain/clock';
+import {formatDisplayDate, getRelativeDueLabel, getTodayIso} from '@shared/domain/clock';
+import {getOverdueInspections} from '@shared/domain/overdueInspections';
 import {evaluateVendorCertificate} from '@shared/domain/vendorCertificates';
 import {
   useInvalidateDemoOperationalData,
+  useMaintenanceSchedules,
   useNotificationPreferences,
   useOperationalAlerts,
   useVendorCertificates,
@@ -38,6 +48,12 @@ export function NotificationsPage() {
           evaluation: evaluateVendorCertificate(cert, alertWindowDays),
         }))
         .filter((item) => item.evaluation.requiresAttention)
+    : [];
+
+  const {data: schedules} = useMaintenanceSchedules({includeArchived: false});
+  const showOverdueAlerts = notificationPrefs?.overdueMaintenanceAlerts ?? true;
+  const overdueItems = showOverdueAlerts
+    ? getOverdueInspections(schedules ?? [], getTodayIso())
     : [];
 
   const unreadAlertsCount = alerts.filter((a) => a.unread).length;
@@ -88,7 +104,7 @@ export function NotificationsPage() {
         </Card>
       ) : isError ? (
         <ErrorState title="טעינת ההתראות נכשלה" onRetry={() => void refetch()} />
-      ) : alerts.length === 0 && certAttentionItems.length === 0 ? (
+      ) : alerts.length === 0 && certAttentionItems.length === 0 && overdueItems.length === 0 ? (
         <Card>
           <EmptyState icon={Bell} title="אין התראות פעילות" />
         </Card>
@@ -139,6 +155,45 @@ export function NotificationsPage() {
                               <Link to={alert.targetRoute}>
                                 <span>צפייה ברשומה</span>
                                 <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+                              </Link>
+                            </Button>
+                          </div>
+                        </div>
+                      </Alert>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </PageSection>
+          ) : null}
+
+          {overdueItems.length > 0 ? (
+            <PageSection title={`ביקורות שלא בוצעו בזמן (${overdueItems.length})`}>
+              <div className="space-y-3">
+                {overdueItems.map((item) => (
+                  <Card key={item.schedId}>
+                    <CardContent className="p-4">
+                      <Alert variant="error" title={item.eqName}>
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
+                          <div className="space-y-1 text-[length:var(--fs-secondary)]">
+                            <div>
+                              {item.locationLabel} (<TechCode>{item.eqId}</TechCode>)
+                            </div>
+                            <div className="text-[length:var(--fs-badge)] opacity-85">
+                              מועד ביקורת: <TechCode>{formatDisplayDate(item.dueIso)}</TechCode>{' '}
+                              · {getRelativeDueLabel(item.dueIso)}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button asChild variant="ghost" size="sm">
+                              <Link to="/equipment/$id" params={{id: item.eqId}}>
+                                כרטיס ציוד ({item.eqId})
+                              </Link>
+                            </Button>
+                            <Button asChild variant="secondary" size="sm">
+                              <Link to="/maintenance">
+                                <CalendarDays className="h-4 w-4" strokeWidth={1.75} />
+                                <span>לוח טיפולים</span>
                               </Link>
                             </Button>
                           </div>

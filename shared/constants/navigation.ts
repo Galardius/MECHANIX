@@ -1,5 +1,6 @@
 export type NavIconKey =
   | 'home'
+  | 'inbox'
   | 'calendar'
   | 'clipboard-check'
   | 'list-checks'
@@ -83,6 +84,7 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
   {id: 'documents', label: 'מסמכים', to: '/documents', icon: 'file-text', group: 2},
 
   // Group 3 — Bottom-anchored Reports & Administration
+  {id: 'notifications', label: 'התראות', to: '/notifications', icon: 'inbox', group: 3},
   {id: 'reports', label: 'דוחות', to: '/reports', icon: 'bar-chart-3', group: 3},
   {
     id: 'settings',

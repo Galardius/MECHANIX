@@ -7,6 +7,7 @@ import {
   ContactRound,
   FileText,
   House,
+  Inbox,
   ListChecks,
   Menu,
   ScanLine,
@@ -25,6 +26,7 @@ export const NAV_ICON_MAP: Record<
   React.ComponentType<{className?: string; strokeWidth?: number}>
 > = {
   home: House,
+  inbox: Inbox,
   calendar: CalendarDays,
   'clipboard-check': ClipboardCheck,
   'list-checks': ListChecks,

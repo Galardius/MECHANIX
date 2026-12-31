@@ -1,16 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-  <defs>
-    <linearGradient id="mxSilver" gradientUnits="userSpaceOnUse" x1="40" y1="30" x2="150" y2="215">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="0.45" stop-color="#D7E0E8"/>
-      <stop offset="1" stop-color="#8FA2B2"/>
-    </linearGradient>
-  </defs>
-  <rect width="240" height="240" rx="52" fill="#15181D"/>
-  <g transform="translate(21.6,21.6) scale(0.82)">
-
-  <polyline points="204,32 120,132 200,204" fill="none" stroke="url(#mxSilver)" stroke-width="28" stroke-linejoin="miter" stroke-linecap="butt"/>
-  <polyline points="40,36 120,108 36,208" fill="none" stroke="url(#mxSilver)" stroke-width="28" stroke-linejoin="miter" stroke-linecap="butt"/>
-  <polyline points="120,132 200,204" fill="none" stroke="url(#mxSilver)" stroke-width="28" stroke-linejoin="miter" stroke-linecap="butt"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="MECHANIX">
+  <rect width="512" height="512" rx="112" fill="#0066FF"/>
+  <rect x="44" y="44" width="424" height="424" rx="84" fill="none" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="10"/>
+  <path d="M126 368V154h46l84 114 84-114h46v214h-46V228l-76 102h-16l-76-102v140h-46Z" fill="#FFFFFF"/>
+  <circle cx="256" cy="118" r="16" fill="#93C5FD"/>
 </svg>

@@ -29,7 +29,7 @@ import {
   useTechnicalDocuments,
   useVendorCertificates,
 } from '@/hooks/useDemoData';
-import {getMechanixDataService} from '@/services/providerFactory';
+import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {TechCode} from '@/components/common/StatusIndicators';
@@ -86,6 +86,13 @@ export function SettingsPage() {
       const clampedDays = clampCertificateAlertDays(Number(alertDaysInput));
       await getMechanixDataService().setCertificateAlertDays(clampedDays);
       setAlertDaysOverride(null);
+
+      if (resolveDataProviderMode() === 'api') {
+        setSettingsFeedback(
+          `חלון תזכורת אישורי ספקים (${clampedDays} ימים) נשמר. העדפות ההתראות טרם חוברו לשרת במצב המחובר — ההעדפות לא נשמרו.`,
+        );
+        return;
+      }
 
       const res = await getMechanixDataService().updateNotificationPreferences(currentUser, prefsDraft);
       if (!res.ok) {

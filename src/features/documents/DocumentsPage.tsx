@@ -24,7 +24,7 @@ import {
   useInvalidateDemoOperationalData,
   useTechnicalDocuments,
 } from '@/hooks/useDemoData';
-import {getMechanixDataService} from '@/services/providerFactory';
+import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
 import {documentStorageAdapter} from '@/services/documentStorage';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
@@ -253,6 +253,11 @@ export function DocumentsPage() {
       return;
     }
 
+    if (resolveDataProviderMode() === 'api') {
+      setFormError('מסמכים טכניים טרם חוברו לשרת במצב המחובר — הפעולה לא בוצעה והמסמך לא נשמר.');
+      return;
+    }
+
     const selectedSupplier = supplierContacts.find(
       (c) => c.contactId === formState.linkedContactId,
     );
@@ -307,6 +312,10 @@ export function DocumentsPage() {
 
   const handleToggleArchive = async (doc: TechnicalDocumentRecord) => {
     if (!currentUser) return;
+    if (resolveDataProviderMode() === 'api') {
+      setStatusMessage('מסמכים טכניים טרם חוברו לשרת במצב המחובר — פעולת הארכוב לא בוצעה.');
+      return;
+    }
     const res = await getMechanixDataService().setTechnicalDocumentArchived(
       currentUser,
       doc.docId,

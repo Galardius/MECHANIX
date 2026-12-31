@@ -144,7 +144,7 @@ function toManagedLocationRecord(dto: ApiLocationRecord): ManagedLocationRecord 
 }
 
 function notImplementedEndpoint(name: string): never {
-  throw new ApiClientError(501, 'NOT_IMPLEMENTED', `הממשק ${name} מתוכנן ל־Batch 5B וטרם חובר ל־API הייצור.`);
+  throw new ApiClientError(501, 'NOT_IMPLEMENTED', `הממשק ${name} טרם חובר ל־API.`);
 }
 
 /**

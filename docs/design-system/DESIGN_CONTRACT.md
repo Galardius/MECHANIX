@@ -5,7 +5,7 @@ Hebrew description: **פורטל ניהול ותחזוקת מערכות אלקט
 
 This contract captures the approved Milestone 1.2 implementation decisions for the application shell, design tokens, typography, icons, soft elevation, color palettes, responsive behavior, and governance rules.
 
-> Historical AI Studio documents (including the original `DESIGN_TOKENS` snapshot) are preserved unmodified under `docs/archive/aistudio/`. This contract is the authoritative design reference aligned with `src/styles/` and `scripts/design-governance-check.mjs`.
+> This contract is the authoritative design reference aligned with `src/styles/` and `scripts/design-governance-check.mjs`. The historical AI Studio documents formerly kept under `docs/archive/aistudio/` were removed on 31 December 2026.
 
 ---
 

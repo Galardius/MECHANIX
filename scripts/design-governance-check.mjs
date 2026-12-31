@@ -375,7 +375,7 @@ for (const dir of ['features', 'components', 'layouts']) {
 
 // 10. Guard against private documentation or dev-only pages leaking into public/ or dist/
 if (exists('public/assets/aistudio')) {
-  errors.push('Private historical docs must not reside under public/assets/aistudio (archive under docs/archive/)');
+  errors.push('Private historical docs must not reside under public/assets/aistudio');
 }
 for (const mdFile of listFiles('public', file => /\.md$/i.test(file))) {
   errors.push(`Private/documentation Markdown file exposed in public/: ${mdFile}`);

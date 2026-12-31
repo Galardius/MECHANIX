@@ -18,7 +18,7 @@ This contract captures the approved Milestone 1.2 implementation decisions for t
 
 ## 2. Three-Layer Token Architecture
 1. **Primitive tokens** (`src/styles/tokens.css`): spacing (`4, 8, 12, 16, 20, 24, 32, 48px`), radii, icon sizes, shell dimensions, motion durations (`140ms / 220ms / 240ms`), z-index scale.
-2. **Semantic tokens** (`src/styles/themes/*.css`, `src/styles/status.css`): `--background`, `--foreground`, `--card`, `--primary`, `--secondary`, `--muted`, `--accent`, `--border`, `--input`, `--ring`, `--sidebar*`, operational status & frequency colors.
+2. **Semantic tokens** (`src/styles/themes/barzilai.css`, `src/styles/status.css`): `--background`, `--foreground`, `--card`, `--primary`, `--secondary`, `--muted`, `--accent`, `--border`, `--input`, `--ring`, `--sidebar*`, operational status & frequency colors.
 3. **Component tokens** (`src/styles/globals.css`, `src/styles/shadows.css`, `src/styles/typography.css`): `.mech-card`, `.mech-btn-primary`, `.mech-btn-secondary`, `.mech-field`, `.mech-wordmark`, `.mech-code`, elevation levels 0–4.
 
 ## 3. Approved Shell Dimensions
@@ -46,10 +46,10 @@ This contract captures the approved Milestone 1.2 implementation decisions for t
 - Centralized size tokens: inline `14px`, small `16px`, buttons `18px`, nav/header `20px`, mobile nav `22px`, quick actions `24px`, empty states `40px`.
 - Navigation icons: `House`, `CalendarDays`, `ClipboardCheck`, `ListChecks`, `Cpu`, `BookOpen`, `FileText`, `Users`, `BarChart3`, `Settings`.
 
-## 6. Approved Color Palettes & Independence
-- **Default palette**: `mechanix-blue`, **default mode**: `system`, persisted under `mechanix_2_ui_prefs_v1`.
-- Four approved palettes: `mechanix-blue`, `ice-blue`, `graphite`, `neutral` (Light + Dark).
-- Palette selection **never** changes geometry or operational status/frequency semantics (`success`, `warning`, `error`, `info`, `archived`; monthly/quarterly/annual/exceptional/vendor).
+## 6. Approved Color Palette & Independence
+- **Single approved palette**: `barzilai` (Barzilai Navy), **default mode**: `system`, persisted under `mechanix_2_ui_prefs_v1`.
+- The palette defines Light + Dark token sets in the single theme file `src/styles/themes/barzilai.css`; `ThemeProvider` (`src/app/providers/ThemeProvider.tsx`) accepts `barzilai` only and normalizes any other stored value to it.
+- The palette **never** changes geometry or operational status/frequency semantics (`success`, `warning`, `error`, `info`, `archived`; monthly/quarterly/annual/exceptional/vendor). Operational status & frequency tokens live exclusively in `src/styles/status.css`.
 
 ## 7. Change-Scope Protocol
 Every visual modification must declare the smallest valid scope:
@@ -61,18 +61,19 @@ Before changing UI:
 3. Inspect existing tokens (`src/styles/`).
 4. Identify affected routes and responsive consequences (`320–1920px`).
 5. Preserve domain rules, accessibility (`WCAG 2.2 AA`), and tests.
-6. Run `bun run check`, `bun run test:e2e`, and `bun run check:design`.
+6. Run only a focused local check on what changed (`bun run typecheck` or the single relevant test), per `AGENTS.md`. The full suite runs in CI on every push and PR to `main`. Do not run `test:e2e`, visual tests, `check:recovery`, or `build` automatically unless the user explicitly asks.
 
 ## 8. Automated Safeguards
 Enforced by `scripts/design-governance-check.mjs` (`bun run check:design`):
 - No global `overflow-x: clip` / `overflow-x: hidden` on `html` or `body`.
-- All 4 theme files define required light & dark semantic tokens.
+- The single theme file (`src/styles/themes/barzilai.css`) defines the required light & dark semantic tokens, with exact light/dark token symmetry, and never overrides operational tokens.
 - No hardcoded hex colors in `src/features/`, `src/components/` and `src/layouts/` TSX files (including `AppearanceControls.tsx`, which renders miniature previews directly from semantic CSS tokens).
 - No external Google Fonts CDN references in `index.html` or `src/styles/`.
 
 ## 9. Visual Approval Workflow
 - Unapproved review candidates are generated under `visual-review/candidates/` via `bun run test:visual`.
-- Approved baselines live separately under `visual-review/approved/` and are **never** overwritten automatically.
+- The active approved baselines are the four technical reference crops under `visual-review/shell/` (see §10).
+- `visual-review/approved/` does not exist yet; it will be created with the first explicitly approved full-screen baseline. Approved baselines are **never** overwritten automatically.
 - `bun run test:visual:compare` compares live renders against shell references and explicitly approved screen baselines.
 
 ## 10. Engineering checkpoint 1.2.3

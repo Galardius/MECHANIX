@@ -24,7 +24,7 @@ bun run build      # בנייה לייצור
 - `server/` — שרת Hono + Workers + שכבת DB (Drizzle).
 - `drizzle/` — מיגרציות SQL.
 - `tests/` — בדיקות Vitest ו־Playwright.
-- `docs/` — תיעוד היסטורי/מקצועי (לא נכלל ב־`dist/`).
+- `docs/` — תיעוד מקצועי (לא נכלל ב־`dist/`).
 
 ## עקרונות עיצוב וממשק
 - כיוון: **RTL** מלא, תמיכה ב־`320px–1920px` ו־`WCAG 2.2 AA`.

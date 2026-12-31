@@ -2,7 +2,7 @@
 
 מסמך זה מתאר את הארכיטקטורה, משתני הסביבה, והצעדים המדויקים שבעל המוצר צריך לבצע ב־Clerk Dashboard עבור סביבת הפיתוח (**Development instance**, מסלול חינמי) של **MECHANIX**.
 
-> **הערת סטטוס (עודכן 31 בדצמבר 2026):** מסמך זה מתאר את שילוב Clerk כפי שהוא ממומש כיום בקוד (`server/auth/`, באמצעות `@clerk/backend` ו־`@clerk/hono`), והוא מעודכן מול המימוש הנוכחי. ההגדרות להלן הן הצעדים שבעל המוצר מבצע ב־Clerk Dashboard; המסמך עצמו אינו מהווה אישור לאימות מול instance חי של Clerk.
+> **הערת סטטוס (עודכן 31 בדצמבר 2026):** מסמך זה מתאר את שילוב Clerk כפי שהוא ממומש כיום בקוד (`server/auth/`, באמצעות `@clerk/backend` ו־`@clerk/hono`), והוא מעודכן מול המימוש הנוכחי. האתר החי (`https://mechanix.barzilai.workers.dev`) מחובר ועובד עם נתוני API — אומת בבדיקת האתר החי ב־31 בדצמבר 2026 (פרופיל משתמש אמיתי ו־161 רשומות ציוד מהשרת). ההגדרות להלן הן הצעדים שבעל המוצר מבצע ב־Clerk Dashboard; הגדרות ה־Dashboard עצמן אינן ניתנות לאימות מהמאגר, והמסמך עצמו אינו מהווה אישור לאימות מול instance חי של Clerk.
 
 ---
 
@@ -146,19 +146,25 @@
 
 ## 9. ממצאי בדיקה לקריאה בלבד של Clerk Development instance וצעדים שנותרו לבעל המוצר
 
+> **סטטוס (31 בדצמבר 2026):** האתר החי מחובר ועובד עם נתוני API (ראה הערת הסטטוס בראש המסמך). הממצאים שלהלן נאספו מבדיקת ה־Development instance בעבר; צעדים התלויים בהגדרות Clerk Dashboard לא אומתו מהמאגר, ויש לאמת אותם ב־Dashboard עצמו לפני שמסמנים אותם כסגורים.
+
 בבדיקה לקריאה בלבד של אפליקציית ה־Development ב־Clerk (מזהים מנוהלים מחוץ ל־Git):
 - **תקין:** כל ספקי OAuth החברתיים מושבתים (`enabled: false`), סיסמה מופעלת ונדרשת (`min_length: 15`), `device_trust` פעיל.
 - **נדרשת פעולת בעל מוצר (לא שונה מרחוק ללא אישור):**
-  1. **מצב גישה (`auth_access_control.sign_up_mode`):** יש לוודא העברה מ־`public` ל־**Invite-only / Restricted** ב־Clerk Dashboard.
-  2. **אסטרטגיות דוא״ל (`auth_email.sign_in_strategies`):** `email_code` פעיל לצד סיסמה — מומלץ לאמת אם להשאיר סיסמה בלבד או גם קוד חד־פעמי.
+  1. **מצב גישה (`auth_access_control.sign_up_mode`):** יש לוודא העברה מ־`public` ל־**Invite-only / Restricted** ב־Clerk Dashboard. (לא אומת מהמאגר — הגדרת Dashboard.)
+  2. **אסטרטגיות דוא״ל (`auth_email.sign_in_strategies`):** `email_code` פעיל לצד סיסמה — מומלץ לאמת אם להשאיר סיסמה בלבד או גם קוד חד־פעמי. (לא אומת מהמאגר — הגדרת Dashboard.)
   3. **הוספת מפתחות מקומיים:** הזנת `VITE_CLERK_PUBLISHABLE_KEY` ב־`.env.local` ו־`CLERK_SECRET_KEY`/`CLERK_PUBLISHABLE_KEY`/`CLERK_ISSUER`/`CLERK_AUTHORIZED_PARTIES` ב־`.dev.vars`.
   4. **משתמש בדיקה סינתטי ומיפוי מפורש:** יצירת משתמש סינתטי אחד (ללא פרטים אמיתיים) ומיפויו באמצעות `bun run db:map-identity`.
   5. **אימות חי מקצה לקצה:** בדיקת כניסה, רענון דף, שחזור סיסמה, אתגר מכשיר חדש (`needs_client_trust`), יציאה, ודחיית זהות לא ממופה מול השרת המקומי.
 
-## 10. מה עדיין פתוח לפני חיבור לייצור
+## 10. מה עדיין פתוח
 
-1. השלמת הקשחת Clerk Development instance ואימות חי מקצה לקצה (סעיף 9 לעיל).
-2. חשיפת נתיב Webhook מאומת Svix (`POST /api/v1/auth/webhooks/clerk`) + Rate Limiting ב־Workers (לוודא שהנתיב ציבורי ומאומת אך ורק ע״י `verifyWebhook` + `CLERK_WEBHOOK_SIGNING_SECRET`).
-3. הקמת סביבת staging / D1 / R2 מרוחקות ב־Cloudflare, הרצת מיגרציות ותרגול שחזור מרוחק.
-4. שם ה־Worker ב־`wrangler.jsonc` עודכן כבר ל־`"mechanix"` — יש לוודא התאמה מול הגדרות הפריסה ב־Cloudflare לפני מעבר לייצור.
-5. החלטה עסקית על אכיפת MFA למשתמשים פריווילגיים (`admin`, `manager`) ומסלול תשלום מתאים לפני עלייה לייצור.
+האתר החי מחובר ועובד עם נתוני API (אומת ב־31 בדצמבר 2026), ולכן סעיף זה אינו מתאר עוד מצב "לפני חיבור לייצור". הפריט הפתוח היחיד שניתן לאמת מהמאגר:
+
+1. **נתיב Webhook של Clerk עדיין לא קיים:** `POST /api/v1/auth/webhooks/clerk` אינו מוגדר ב־`server/routes/authRoutes.ts` (הנתיבים הקיימים הם health, ‏`auth/clerk/exchange`, ‏`auth/clerk/logout`, ‏`me`, ‏`team`). המתודות `AuthService.syncProviderSessionRevoked` ו־`AuthService.syncProviderUserDisabled` מוכנות לחיבור (סעיף 3). בעת החיבור: לחשוף נתיב Webhook מאומת Svix + Rate Limiting ב־Workers, ולוודא שהנתיב ציבורי ומאומת אך ורק ע״י `verifyWebhook` + `CLERK_WEBHOOK_SIGNING_SECRET`.
+
+פריטים התלויים בהגדרות חוץ־מאגר, שלא אומתו מהמאגר (לאמת ב־Clerk Dashboard / Cloudflare):
+
+- מצב הגישה Invite-only ושאר הקשחות ה־instance ב־Clerk Dashboard (סעיף 9 לעיל), וכן אימות חי מלא מקצה לקצה (שחזור סיסמה, אתגר מכשיר חדש, דחיית זהות לא ממופה).
+- התאמת שם ה־Worker ב־`wrangler.jsonc` (`"mechanix"`) מול הגדרות הפריסה ב־Cloudflare.
+- החלטה עסקית על אכיפת MFA למשתמשים פריווילגיים (`admin`, `manager`) ומסלול תשלום מתאים.

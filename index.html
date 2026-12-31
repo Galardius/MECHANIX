@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl" data-theme="mechanix-blue" data-density="default" data-text-size="default">
+<html lang="he" dir="rtl" data-theme="barzilai" data-density="default" data-text-size="default">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -33,7 +33,7 @@
           var activeUserId = (prefs && prefs.currentUserId) || 'demo-tech-1';
           var userPrefs = (prefs && prefs.byUser && prefs.byUser[activeUserId]) || {};
           var mode = userPrefs.mode || (prefs && prefs.theme === 'dark' ? 'dark' : prefs && prefs.theme === 'light' ? 'light' : 'system');
-          var palette = userPrefs.palette || 'mechanix-blue';
+          var palette = userPrefs.palette || 'barzilai';
           var density = userPrefs.density || 'default';
           var textSize = userPrefs.textSize || 'default';
           var reducedMotion = Boolean(userPrefs.reducedMotion);

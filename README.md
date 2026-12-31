@@ -11,7 +11,7 @@ bun run typecheck  # בדיקת טיפוסים מהירה
 bun run build      # בנייה לייצור
 ```
 
-בדיקות מלאות (lint, css, design governance, drizzle, unit, recovery, build) רצות אוטומטית ב־GitHub Actions (`.github/workflows/ci.yml`) בכל PR ל־`main`.
+בדיקות מלאות (lint, css, design governance, drizzle, unit, recovery, build) רצות אוטומטית ב־GitHub Actions (`.github/workflows/ci.yml`) בכל push ובכל PR ל־`main`. ה־CI מתקין את Bun בגרסה העדכנית (`bun-version: latest`).
 
 ## מחסנית טכנולוגית
 - **Frontend:** React 19, TypeScript (strict), Vite 8, Tailwind CSS v4, shadcn/ui (`src/components/ui/`), Radix UI, Lucide React (`strokeWidth={1.75}`), TanStack Router / Query / Table, React Hook Form, Zod, date-fns.

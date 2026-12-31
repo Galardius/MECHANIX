@@ -751,7 +751,7 @@ describe('Milestone 1.6 — Backend Hardening & Access Control', () => {
       // Global search returns all 35 matches beyond 25; blank returns empty
       const globalSearch = await service.searchGlobal('QR-BATCH-');
       expect(globalSearch.equipment).toHaveLength(35);
-      expect(await service.searchGlobal('   ')).toEqual({equipment: [], knowledge: [], contacts: []});
+      expect(await service.searchGlobal('   ')).toEqual({equipment: [], knowledge: [], contacts: [], documents: []});
     });
 
     it('treats literal %, _, and \\ characters as plain text in equipment and location searches', async () => {

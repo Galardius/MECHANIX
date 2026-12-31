@@ -8,7 +8,8 @@ import {Button} from '@/components/ui/button';
 import {ICON_STROKE_WIDTH} from '@/components/navigation/navIcons';
 
 /**
- * Geometric precision emblem for MECHANIX auth surfaces (pure currentColor SVG).
+ * MECHANIX X brand mark for auth surfaces (pure currentColor SVG).
+ * Same geometry as public/mechanix-x-mark.svg, scaled to the 28-unit viewBox.
  */
 export function MechanixBrandEmblem({className = 'h-5 w-5'}: {readonly className?: string}) {
   return (
@@ -18,19 +19,26 @@ export function MechanixBrandEmblem({className = 'h-5 w-5'}: {readonly className
       aria-hidden="true"
       className={className}
     >
-      <path
-        d="M14 2.5L24 8.25V19.75L14 25.5L4 19.75V8.25L14 2.5Z"
+      <polyline
+        points="23.8,3.73 14,15.4 23.33,23.8"
         stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-        opacity="0.4"
+        strokeWidth="3.27"
+        strokeLinejoin="miter"
+        strokeLinecap="butt"
       />
-      <path
-        d="M8.75 18.25V9.75L14 14.5L19.25 9.75V18.25"
+      <polyline
+        points="4.67,4.2 14,12.6 4.2,24.27"
         stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        strokeWidth="3.27"
+        strokeLinejoin="miter"
+        strokeLinecap="butt"
+      />
+      <polyline
+        points="14,15.4 23.33,23.8"
+        stroke="currentColor"
+        strokeWidth="3.27"
+        strokeLinejoin="miter"
+        strokeLinecap="butt"
       />
     </svg>
   );

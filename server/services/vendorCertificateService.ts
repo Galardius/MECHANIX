@@ -1,7 +1,7 @@
 import {getNow} from '../../shared/domain/clock';
 import {canVerifyVendorCertificate} from '../../shared/domain/vendorCertificates';
 import type {AuthenticatedPrincipal} from '../../shared/schemas/api';
-import type {VendorCertificateBodyValues} from '../../shared/schemas/batch2';
+import type {VendorCertificateBodyValues} from '../../shared/schemas/operations';
 import type {VendorCertificateRecord} from '../../shared/types/domain';
 import {ApiError} from '../errors';
 import {resolveScopedUnitId} from '../middleware/auth';

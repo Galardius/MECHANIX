@@ -28,8 +28,6 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {Label} from '@/components/ui/label';
-import {Checkbox} from '@/components/ui/checkbox';
-import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {Switch} from '@/components/ui/switch';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import {Combobox} from '@/components/ui/combobox';
@@ -96,8 +94,6 @@ export function DesignSystemPreviewPage() {
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [comboVal, setComboVal] = React.useState('AC-OR-01');
   const [selectVal, setSelectVal] = React.useState('fixed');
-  const [radioVal, setRadioVal] = React.useState('opt-1');
-  const [checkedA, setCheckedA] = React.useState(true);
   const [switchA, setSwitchA] = React.useState(true);
 
   return (
@@ -314,41 +310,11 @@ export function DesignSystemPreviewPage() {
 
             <div className="flex flex-wrap items-center gap-6 md:col-span-2">
               <div className="flex items-center gap-2">
-                <Checkbox
-                  id="ds-check"
-                  checked={checkedA}
-                  onCheckedChange={(v) => setCheckedA(Boolean(v))}
-                />
-                <Label htmlFor="ds-check" className="cursor-pointer">
-                  תיבת סימון פעילה
-                </Label>
-              </div>
-
-              <div className="flex items-center gap-2">
                 <Switch id="ds-switch" checked={switchA} onCheckedChange={setSwitchA} />
                 <Label htmlFor="ds-switch" className="cursor-pointer">
                   מתג הפעלה
                 </Label>
               </div>
-
-              <RadioGroup
-                value={radioVal}
-                onValueChange={setRadioVal}
-                className="flex items-center gap-4"
-              >
-                <div className="flex items-center gap-2">
-                  <RadioGroupItem value="opt-1" id="ds-r1" />
-                  <Label htmlFor="ds-r1" className="cursor-pointer">
-                    אפשרות א׳
-                  </Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <RadioGroupItem value="opt-2" id="ds-r2" />
-                  <Label htmlFor="ds-r2" className="cursor-pointer">
-                    אפשרות ב׳
-                  </Label>
-                </div>
-              </RadioGroup>
             </div>
           </CardContent>
         </Card>

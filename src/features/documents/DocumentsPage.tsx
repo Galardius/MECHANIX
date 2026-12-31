@@ -23,7 +23,7 @@ import {
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useTechnicalDocuments,
-} from '@/hooks/useDemoData';
+} from '@/hooks/useMechanixData';
 import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
 import {documentStorageAdapter} from '@/services/documentStorage';
 import {PageContainer} from '@/components/common/PageContainer';

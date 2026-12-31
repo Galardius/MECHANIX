@@ -45,7 +45,7 @@ import {
   useEquipmentList,
   useInvalidateDemoOperationalData,
   useVendorCertificates,
-} from '@/hooks/useDemoData';
+} from '@/hooks/useMechanixData';
 import {parsePhoneNumbers, toTelHref, toWhatsAppHref} from '@/lib/phoneLinks';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';

@@ -27,7 +27,7 @@ import {
   type CorrectiveActionUpdateValues,
   type InspectionTemplateFormValues,
   type KnowledgeEntryFormValues,
-} from '@shared/schemas/batch2';
+} from '@shared/schemas/operations';
 import {
   notificationPreferencesSchema,
   technicalDocumentFormSchema,

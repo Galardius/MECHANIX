@@ -48,7 +48,7 @@ import {
   useInvalidateDemoOperationalData,
   useMaintenanceSchedules,
   useSignedInspections,
-} from '@/hooks/useDemoData';
+} from '@/hooks/useMechanixData';
 import {
   demoInspectionDraftRepository,
   type InspectionDraftSnapshot,

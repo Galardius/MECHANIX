@@ -5,7 +5,7 @@ import {toast} from 'sonner';
 import {
   inspectionTemplateFormSchema,
   type InspectionTemplateFormValues,
-} from '@shared/schemas/batch2';
+} from '@shared/schemas/operations';
 import type {DemoUser, InspectionTemplate} from '@shared/types/domain';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {DialogLayout} from '@/components/common/DialogLayout';

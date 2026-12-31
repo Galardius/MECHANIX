@@ -18,7 +18,7 @@ import {SIDEBAR_NAV_ITEMS, type NavItemConfig} from '@shared/constants/navigatio
 import {cn} from '@/lib/utils';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {useAppAuth} from '@/app/providers/AuthProvider';
-import {useDemoUsers} from '@/hooks/useDemoData';
+import {useDemoUsers} from '@/hooks/useMechanixData';
 import {Button} from '@/components/ui/button';
 import {Separator} from '@/components/ui/separator';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';

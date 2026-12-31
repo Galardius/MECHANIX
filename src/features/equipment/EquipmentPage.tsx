@@ -30,7 +30,7 @@ import {
   useMaintenanceSchedules,
   useManagedCategories,
   useManagedLocations,
-} from '@/hooks/useDemoData';
+} from '@/hooks/useMechanixData';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {useTheme, type InterfaceDensity} from '@/app/providers/ThemeProvider';
 import {PageContainer} from '@/components/common/PageContainer';

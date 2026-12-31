@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {isValidIsoDate} from '../domain/clock';
 import type {UserRole} from '../types/domain';
-import {correctiveActionUpdateSchema} from './batch2';
+import {correctiveActionUpdateSchema} from './operations';
 import {equipmentFormSchema} from './equipment';
 
 export const API_BASE_PATH = '/api/v1';

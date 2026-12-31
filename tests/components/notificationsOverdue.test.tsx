@@ -31,7 +31,7 @@ function buildHooksMock() {
   };
 }
 
-vi.mock('@/hooks/useDemoData', () => buildHooksMock());
+vi.mock('@/hooks/useMechanixData', () => buildHooksMock());
 vi.mock('@/hooks/useMechanixData', () => buildHooksMock());
 
 function buildSchedule(nextDueIso: string): MaintenanceScheduleRecord {

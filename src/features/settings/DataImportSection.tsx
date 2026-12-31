@@ -28,7 +28,7 @@ import {
   useManagedCategories,
   useManagedLocations,
   type OperationalQueryDomain,
-} from '@/hooks/useDemoData';
+} from '@/hooks/useMechanixData';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {TechCode} from '@/components/common/StatusIndicators';
 import {Badge} from '@/components/ui/badge';

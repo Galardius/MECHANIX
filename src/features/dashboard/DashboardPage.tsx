@@ -17,7 +17,7 @@ import {TASK_RANGE_LABELS} from '@shared/constants/labels';
 import {formatDisplayDate, getRelativeDueLabel} from '@shared/domain/clock';
 import type {TaskTimeRange} from '@shared/types/domain';
 import {useDashboardSummary, useTasksByRange} from '@/hooks/useMechanixData';
-import {useEquipmentList} from '@/hooks/useDemoData';
+import {useEquipmentList} from '@/hooks/useMechanixData';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {demoInspectionDraftRepository} from '@/services/demoInspectionDraftRepository';
 import {useQrScanner} from '@/app/providers/QrScannerContext';

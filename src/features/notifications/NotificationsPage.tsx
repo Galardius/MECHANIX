@@ -19,7 +19,7 @@ import {
   useNotificationPreferences,
   useOperationalAlerts,
   useVendorCertificates,
-} from '@/hooks/useDemoData';
+} from '@/hooks/useMechanixData';
 import {getMechanixDataService} from '@/services/providerFactory';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';

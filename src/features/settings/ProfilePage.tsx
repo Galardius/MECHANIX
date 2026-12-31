@@ -3,7 +3,7 @@ import {LogOut, Palette, ShieldCheck, User} from 'lucide-react';
 import {ROLE_LABELS} from '@shared/constants/labels';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {useAppAuth} from '@/app/providers/AuthProvider';
-import {useDemoUsers} from '@/hooks/useDemoData';
+import {useDemoUsers} from '@/hooks/useMechanixData';
 import {PageContainer} from '@/components/common/PageContainer';
 import {PageHeader} from '@/components/common/PageHeader';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';

@@ -2,7 +2,7 @@ import * as React from 'react';
 import {useNavigate} from '@tanstack/react-router';
 import {BookOpen, Cpu, FileText, Search, Users, X} from 'lucide-react';
 import {cn} from '@/lib/utils';
-import {useGlobalSearch} from '@/hooks/useDemoData';
+import {useGlobalSearch} from '@/hooks/useMechanixData';
 import {EquipmentStatusBadge, TechCode} from '@/components/common/StatusIndicators';
 
 interface FlatSearchOption {

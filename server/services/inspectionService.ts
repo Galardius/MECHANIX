@@ -2,7 +2,7 @@ import {addCalendarDaysIso, getNow} from '../../shared/domain/clock';
 import {evaluateInspectionCompletion} from '../../shared/domain/inspectionRules';
 import {computeNextDueIso} from '../../shared/domain/maintenanceSchedule';
 import type {AuthenticatedPrincipal} from '../../shared/schemas/api';
-import type {InspectionTemplateFormValues} from '../../shared/schemas/batch2';
+import type {InspectionTemplateFormValues} from '../../shared/schemas/operations';
 import type {
   InspectionItemValue,
   InspectionResponseSnapshot,

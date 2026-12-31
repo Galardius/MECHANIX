@@ -1,6 +1,6 @@
 import {getNow} from '../../shared/domain/clock';
 import type {AuthenticatedPrincipal} from '../../shared/schemas/api';
-import type {KnowledgeEntryFormValues} from '../../shared/schemas/batch2';
+import type {KnowledgeEntryFormValues} from '../../shared/schemas/operations';
 import type {KnowledgeEntry} from '../../shared/types/domain';
 import {ApiError} from '../errors';
 import {resolveScopedUnitId} from '../middleware/auth';

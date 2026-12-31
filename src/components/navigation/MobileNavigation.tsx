@@ -17,7 +17,7 @@ import {APP_BRAND_NAME, ROLE_LABELS} from '@shared/constants/labels';
 import {SIDEBAR_NAV_ITEMS, type NavItemConfig} from '@shared/constants/navigation';
 import {useTheme} from '@/app/providers/ThemeProvider';
 import {useAppAuth} from '@/app/providers/AuthProvider';
-import {useDemoUsers} from '@/hooks/useDemoData';
+import {useDemoUsers} from '@/hooks/useMechanixData';
 import {cn} from '@/lib/utils';
 import {
   Sheet,

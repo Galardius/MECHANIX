@@ -44,6 +44,7 @@ import type {
 import type {ImportEntityType, ImportValidationPreview} from '@shared/domain/dataImport';
 import type {BackupRestorePreview, DemoBackupEnvelope} from '@shared/domain/demoBackup';
 import {catalogSummary} from '@shared/domain/equipmentCatalog';
+import type {ApiSuccessEnvelope} from '@shared/schemas/api';
 import {ApiClientError, MechanixApiClient} from './apiClient';
 import type {
   CreateCorrectiveActionInput,
@@ -55,6 +56,7 @@ import type {
 
 const EQUIPMENT_PAGE_SIZE = 100;
 const MAX_PAGINATION_PAGES = 1000;
+const MAX_PAGINATION_CONCURRENCY = 4;
 
 interface ApiEquipmentRecord {
   readonly eqId: string;
@@ -171,97 +173,168 @@ async function executeAction<T>(fn: () => Promise<T>): Promise<ServiceActionResu
 export class ApiMechanixService implements MechanixDataService {
   constructor(private readonly client: MechanixApiClient) {}
 
-  private async fetchAllEquipmentPages(query?: string): Promise<readonly EquipmentRecord[]> {
-    const items: EquipmentRecord[] = [];
-    const seenIds = new Set<string>();
-    let page = 1;
-    let totalPages = 1;
+  private async fetchAllPages<TDto, TItem>(options: {
+    readonly fetchPage: (page: number) => Promise<ApiSuccessEnvelope<readonly TDto[]>>;
+    readonly getId: (dto: TDto) => string;
+    readonly mapItem: (dto: TDto) => TItem;
+    readonly strictPagination: boolean;
+  }): Promise<readonly TItem[]> {
+    const {fetchPage, getId, mapItem, strictPagination} = options;
 
-    while (page <= totalPages) {
-      if (page > MAX_PAGINATION_PAGES) {
-        throw new ApiClientError(
-          502,
-          'PAGINATION_LIMIT_EXCEEDED',
-          'מספר עמודי התוצאות חרג מהמגבלה המותרת.',
-        );
+    const validatePagination = (res: ApiSuccessEnvelope<readonly TDto[]>, page: number) => {
+      const pagination = res.meta?.pagination;
+      if (strictPagination) {
+        if (
+          !pagination ||
+          !Number.isInteger(pagination.page) ||
+          pagination.page !== page ||
+          !Number.isInteger(pagination.totalPages) ||
+          pagination.totalPages < 1 ||
+          !Number.isInteger(pagination.pageSize) ||
+          pagination.pageSize < 1
+        ) {
+          throw new ApiClientError(
+            502,
+            'INVALID_RESPONSE',
+            'תגובת השרת אינה כוללת נתוני עימוד תקינים.',
+            res.meta?.requestId,
+          );
+        }
+      }
+      return pagination;
+    };
+
+    const throwLimitExceeded = () => {
+      throw new ApiClientError(
+        502,
+        'PAGINATION_LIMIT_EXCEEDED',
+        'מספר עמודי התוצאות חרג מהמגבלה המותרת.',
+      );
+    };
+
+    const firstRes = await fetchPage(1);
+    const firstPagination = validatePagination(firstRes, 1);
+
+    const pages = new Map<number, ApiSuccessEnvelope<readonly TDto[]>>();
+    pages.set(1, firstRes);
+
+    const shouldFetchMore =
+      firstRes.data.length > 0 && firstPagination !== undefined && firstPagination.totalPages > 1;
+
+    if (shouldFetchMore) {
+      let targetTotalPages = firstPagination.totalPages;
+      if (targetTotalPages > MAX_PAGINATION_PAGES) {
+        throwLimitExceeded();
       }
 
-      const res = await this.client.get<readonly ApiEquipmentRecord[]>('/equipment', {
-        q: query,
-        page,
-        pageSize: EQUIPMENT_PAGE_SIZE,
+      let nextPage = 2;
+      let firstError: unknown = null;
+      let hasError = false;
+
+      const workerCount = Math.min(MAX_PAGINATION_CONCURRENCY, targetTotalPages - 1);
+      const workers = Array.from({length: workerCount}, async () => {
+        while (!hasError) {
+          if (nextPage > targetTotalPages) {
+            break;
+          }
+          const page = nextPage;
+          nextPage += 1;
+
+          if (page > MAX_PAGINATION_PAGES) {
+            if (!hasError) {
+              hasError = true;
+              firstError = new ApiClientError(
+                502,
+                'PAGINATION_LIMIT_EXCEEDED',
+                'מספר עמודי התוצאות חרג מהמגבלה המותרת.',
+              );
+            }
+            break;
+          }
+
+          try {
+            const res = await fetchPage(page);
+            const pagination = validatePagination(res, page);
+            pages.set(page, res);
+
+            if (pagination && pagination.totalPages > targetTotalPages) {
+              if (pagination.totalPages > MAX_PAGINATION_PAGES) {
+                throwLimitExceeded();
+              }
+              targetTotalPages = pagination.totalPages;
+            }
+          } catch (err) {
+            if (!hasError) {
+              hasError = true;
+              firstError = err;
+            }
+            break;
+          }
+        }
       });
 
-      const pagination = res.meta?.pagination;
-      if (
-        !pagination ||
-        !Number.isInteger(pagination.page) ||
-        pagination.page !== page ||
-        !Number.isInteger(pagination.totalPages) ||
-        pagination.totalPages < 1 ||
-        !Number.isInteger(pagination.pageSize) ||
-        pagination.pageSize < 1
-      ) {
-        throw new ApiClientError(
-          502,
-          'INVALID_RESPONSE',
-          'תגובת השרת אינה כוללת נתוני עימוד תקינים.',
-          res.meta?.requestId,
-        );
+      await Promise.all(workers);
+
+      if (hasError) {
+        throw firstError;
+      }
+    }
+
+    // Assemble in strict page order so dedupe and output order match sequential pagination exactly.
+    const items: TItem[] = [];
+    const seenIds = new Set<string>();
+    let effectiveTotalPages = firstPagination?.totalPages ?? 1;
+
+    for (let page = 1; page <= effectiveTotalPages; page += 1) {
+      const res = pages.get(page);
+      if (!res) {
+        break;
       }
 
       for (const dto of res.data) {
-        if (!seenIds.has(dto.eqId)) {
-          seenIds.add(dto.eqId);
-          items.push(toEquipmentRecord(dto));
+        const id = getId(dto);
+        if (!seenIds.has(id)) {
+          seenIds.add(id);
+          items.push(mapItem(dto));
         }
       }
 
-      totalPages = pagination.totalPages;
-      if (res.data.length === 0) {
+      const pagination = res.meta?.pagination;
+      if (!pagination || res.data.length === 0) {
         break;
       }
-      page += 1;
+      effectiveTotalPages = pagination.totalPages;
     }
 
     return items;
   }
 
+  private async fetchAllEquipmentPages(query?: string): Promise<readonly EquipmentRecord[]> {
+    return this.fetchAllPages({
+      fetchPage: (page) =>
+        this.client.get<readonly ApiEquipmentRecord[]>('/equipment', {
+          q: query,
+          page,
+          pageSize: EQUIPMENT_PAGE_SIZE,
+        }),
+      getId: (dto) => dto.eqId,
+      mapItem: toEquipmentRecord,
+      strictPagination: true,
+    });
+  }
+
   private async fetchAllLocationPages(includeInactive = true): Promise<readonly ManagedLocationRecord[]> {
-    const items: ManagedLocationRecord[] = [];
-    const seenIds = new Set<string>();
-    let page = 1;
-    let totalPages = 1;
-
-    while (page <= totalPages) {
-      if (page > MAX_PAGINATION_PAGES) {
-        throw new ApiClientError(
-          502,
-          'PAGINATION_LIMIT_EXCEEDED',
-          'מספר עמודי התוצאות חרג מהמגבלה המותרת.',
-        );
-      }
-
-      const res = await this.client.get<readonly ApiLocationRecord[]>('/locations', {
-        includeInactive,
-        page,
-        pageSize: EQUIPMENT_PAGE_SIZE,
-      });
-      const pagination = res.meta?.pagination;
-      for (const dto of res.data) {
-        if (!seenIds.has(dto.locationId)) {
-          seenIds.add(dto.locationId);
-          items.push(toManagedLocationRecord(dto));
-        }
-      }
-      if (!pagination || res.data.length === 0) {
-        break;
-      }
-      totalPages = pagination.totalPages;
-      page += 1;
-    }
-
-    return items;
+    return this.fetchAllPages({
+      fetchPage: (page) =>
+        this.client.get<readonly ApiLocationRecord[]>('/locations', {
+          includeInactive,
+          page,
+          pageSize: EQUIPMENT_PAGE_SIZE,
+        }),
+      getId: (dto) => dto.locationId,
+      mapItem: toManagedLocationRecord,
+      strictPagination: false,
+    });
   }
 
   // --- Consolidated Summary Reads ---

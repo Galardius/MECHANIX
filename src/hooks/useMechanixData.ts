@@ -1,8 +1,15 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useMemo} from 'react';
 import {useAppAuth} from '@/app/providers/AuthProvider';
-import type {DemoUser, TaskTimeRange} from '@shared/types/domain';
+import {catalogSummary} from '@shared/domain/equipmentCatalog';
+import type {DemoUser, EquipmentRecord, TaskTimeRange} from '@shared/types/domain';
 import {getMechanixDataService, resolveDataProviderMode} from '@/services/providerFactory';
+
+const selectEquipmentFamilies = (equipment: readonly EquipmentRecord[]) =>
+  catalogSummary(equipment).families;
+
+const selectDepartmentsSummary = (equipment: readonly EquipmentRecord[]) =>
+  catalogSummary(equipment).departments;
 
 export type OperationalQueryDomain =
   | 'dashboard'
@@ -105,15 +112,17 @@ export function useEquipmentDetailSummary(eqId: string) {
 
 export function useEquipmentFamilies() {
   return useQuery({
-    queryKey: ['equipment', 'families'],
-    queryFn: () => getMechanixDataService().getEquipmentFamilies(),
+    queryKey: ['equipment', 'list'],
+    queryFn: () => getMechanixDataService().getEquipmentList(),
+    select: selectEquipmentFamilies,
   });
 }
 
 export function useDepartmentsSummary() {
   return useQuery({
-    queryKey: ['equipment', 'departments'],
-    queryFn: () => getMechanixDataService().getDepartmentsSummary(),
+    queryKey: ['equipment', 'list'],
+    queryFn: () => getMechanixDataService().getEquipmentList(),
+    select: selectDepartmentsSummary,
   });
 }
 

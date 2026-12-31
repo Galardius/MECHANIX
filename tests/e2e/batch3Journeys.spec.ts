@@ -12,20 +12,20 @@ test.describe('MECHANIX Batch 3 Main User Journeys', () => {
     page,
   }) => {
     await page.goto('/');
-    await page.getByRole('button', {name: /סריקת ציוד|סריקת QR/}).first().click();
+    await page.getByRole('button', {name: /סריקת קוד QR|סריקת ציוד|סריקת QR/}).first().click();
 
     const manualInput = page.getByLabel(/קוד QR או מזהה ציוד/i);
     await manualInput.fill('UNKNOWN-XYZ-999');
     await page.getByRole('button', {name: /איתור/}).click();
     await expect(page.getByText(/לא נמצא ציוד תואם/)).toBeVisible();
 
-    await manualInput.fill('AC-DN');
+    await manualInput.fill('BZ-EQ-01');
     await page.getByRole('button', {name: /איתור/}).click();
     await expect(page.getByText(/נמצאו \d+ התאמות/)).toBeVisible();
 
-    await manualInput.fill('AC-OR-01');
+    await manualInput.fill('BZ-EQ-002');
     await page.getByRole('button', {name: /איתור/}).click();
-    await expect(page).toHaveURL(/\/equipment\/AC-OR-01/);
+    await expect(page).toHaveURL(/\/equipment\/BZ-EQ-002/);
 
     await page.getByRole('button', {name: /תווית QR/}).click();
     await expect(page.getByText(/תווית זיהוי וקוד QR לציוד/)).toBeVisible();
@@ -58,7 +58,7 @@ test.describe('MECHANIX Batch 3 Main User Journeys', () => {
     ).toBeVisible();
     await expect(page.getByText(/תשתית אחסון מוכנה ל־Cloudflare R2/)).toBeVisible();
 
-    await page.getByRole('button', {name: /הוספת מסמך/}).click();
+    await page.getByRole('button', {name: 'הוספת מסמך', exact: true}).click();
     await page.getByLabel(/כותרת המסמך/).fill('נוהל כיול הדגמה E2E');
     await page.getByRole('button', {name: /שמירת מסמך/}).click();
     await expect(page.getByRole('heading', {name: 'נוהל כיול הדגמה E2E'})).toBeVisible();
@@ -73,12 +73,12 @@ test.describe('MECHANIX Batch 3 Main User Journeys', () => {
     await page.goto('/settings');
     await expect(page.getByRole('heading', {name: 'הגדרות וניהול מערכת'})).toBeVisible();
     await expect(page.getByText(/ייבוא נתונים מבוקר \(Admin בלבד\)/)).toBeVisible();
-    await expect(page.getByText(/גיבוי ושחזור מקומי של נתוני הדגמה \(Admin בלבד\)/)).toBeVisible();
+    await expect(page.getByText(/גיבוי ושחזור מקומי \(Admin בלבד\)/)).toBeVisible();
 
     // Verify duplicate rejection in Controlled CSV Import preview
     const csvBox = page.getByLabel(/תוכן CSV/);
     await csvBox.fill(
-      'מזהה ציוד,שם ציוד,משפחת ציוד,קטגוריה,מבנה,מחלקה\nAC-OR-01,כפילות בדיקה,אוטוקלבים,עיקור,בניין כירורגי,חדרי ניתוח',
+      'מזהה ציוד,שם ציוד,משפחת ציוד,קטגוריה,מבנה,מחלקה\nBZ-EQ-002,כפילות בדיקה,אוטוקלבים,עיקור ושטיפה,מבנה כירורגי,חדר ניתוח',
     );
     await expect(page.getByText(/כפילויות: 1/)).toBeVisible();
   });

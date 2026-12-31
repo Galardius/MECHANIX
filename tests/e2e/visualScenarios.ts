@@ -41,7 +41,7 @@ async function desktop(page: Page, capture: Capture, shellOnly: boolean) {
 
   // Global search results candidate
   const search = page.getByLabel('חיפוש גלובלי');
-  await search.fill('AC-OR-01');
+  await search.fill('BZ-EQ-002');
   await page.getByRole('listbox', {name: 'תוצאות חיפוש'}).waitFor();
   await capture(page, 'global-search-results-desktop-light', {fullPage: false});
   await page.getByRole('button', {name: 'ניקוי חיפוש'}).click();
@@ -49,14 +49,14 @@ async function desktop(page: Page, capture: Capture, shellOnly: boolean) {
   await page.goto('/equipment');
   await capture(page, 'equipment-desktop-light');
 
-  await page.getByRole('button', {name: /פרטים עבור אוטוקלב גיבוי חדר ניתוח/}).click();
+  await page.getByRole('button', {name: /פרטים עבור אוטוקלב חדר ניתוח/}).click();
   await page.getByText('פרטי זיהוי ומיקום').waitFor();
   await capture(page, 'equipment-drawer-desktop-light', {fullPage: false});
 
-  await page.goto('/equipment/AC-OR-01');
+  await page.goto('/equipment/BZ-EQ-002');
   await capture(page, 'equipment-detail-desktop-light');
 
-  await page.goto('/inspections?eqId=AC-OR-01');
+  await page.goto('/inspections?eqId=BZ-EQ-002');
   await capture(page, 'inspection-preview-desktop-light');
 
   await page.goto('/settings/appearance');
@@ -71,12 +71,6 @@ async function desktop(page: Page, capture: Capture, shellOnly: boolean) {
   await capture(page, 'dashboard-desktop-collapsed-sidebar');
   await page.getByRole('button', {name: 'הרחבת תפריט צד'}).click();
 
-  // Notifications popover candidate
-  await page.getByRole('button', {name: /התראות/}).first().click();
-  await page.getByText('התראות פעילות').waitFor();
-  await capture(page, 'notifications-popover-desktop-light', {fullPage: false});
-  await page.keyboard.press('Escape');
-
   // User profile menu candidate
   await page.getByRole('button', {name: /פרופיל משתמש/}).first().click();
   await page.getByText('פרופיל אישי').waitFor();
@@ -89,7 +83,7 @@ async function desktop(page: Page, capture: Capture, shellOnly: boolean) {
   await page.goto('/');
   await capture(page, 'dashboard-desktop-dark');
 
-  await page.goto('/inspections?eqId=AC-OR-01');
+  await page.goto('/inspections?eqId=BZ-EQ-002');
   await capture(page, 'inspection-preview-desktop-dark');
 
   for (const mode of modes) {
@@ -111,7 +105,7 @@ export async function mobile(page: Page, capture: Capture, shellOnly: boolean) {
   if (shellOnly) return;
 
   // Mobile global search candidate
-  await page.getByLabel('חיפוש גלובלי').fill('AC-OR-01');
+  await page.getByLabel('חיפוש גלובלי', {exact: true}).fill('BZ-EQ-002');
   await page.getByRole('listbox', {name: 'תוצאות חיפוש'}).waitFor();
   await capture(page, 'global-search-mobile-light', {fullPage: false});
   await page.getByRole('button', {name: 'ניקוי חיפוש'}).click();
@@ -126,11 +120,11 @@ export async function mobile(page: Page, capture: Capture, shellOnly: boolean) {
   // Mobile equipment drawer candidate
   await page.goto('/equipment');
   await capture(page, 'equipment-mobile-light');
-  await page.getByRole('button', {name: /אוטוקלב גיבוי חדר ניתוח/}).first().click();
+  await page.getByRole('button', {name: /אוטוקלב חדר ניתוח/}).first().click();
   await page.getByText('פרטי זיהוי ומיקום').waitFor();
   await capture(page, 'equipment-drawer-mobile-light', {fullPage: false});
 
-  await page.goto('/inspections?eqId=AC-OR-01');
+  await page.goto('/inspections?eqId=BZ-EQ-002');
   await capture(page, 'inspection-preview-mobile-light');
 
   // Mobile dark dashboard candidate

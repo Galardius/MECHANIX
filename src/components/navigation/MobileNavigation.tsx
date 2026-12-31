@@ -30,6 +30,7 @@ import {Separator} from '@/components/ui/separator';
 import {PWAInstallButton} from '@/components/pwa/PWAInstallButton';
 import {BranchedMenu, type BranchedMenuItem} from './BranchedMenu';
 import {ICON_STROKE_WIDTH, NAV_ICON_MAP} from './navIcons';
+import {preloadRoute} from '@/routes/preload';
 
 export interface MobileNavigationProps {
   readonly onOpenQrScanner: () => void;
@@ -183,6 +184,15 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
     [allNavItems, navigate, targetMap],
   );
 
+  const handlePreloadIntent = React.useCallback(
+    (value: string) => {
+      const target = targetMap.get(value);
+      if (!target) return;
+      preloadRoute(target.to);
+    },
+    [targetMap],
+  );
+
   const isHomeActive = isRouteActive(pathname, '/');
   const isMaintenanceActive = isRouteActive(pathname, '/maintenance');
   const isInspectionsActive = isRouteActive(pathname, '/inspections');
@@ -225,6 +235,8 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
 
           <Link
             to="/maintenance"
+            onTouchStart={() => preloadRoute('/maintenance')}
+            onPointerDown={() => preloadRoute('/maintenance')}
             aria-current={isMaintenanceActive ? 'page' : undefined}
             className={cn(
               'relative flex h-full flex-col items-center justify-center gap-0.5 rounded-[var(--radius-nav)] text-[11px] leading-tight whitespace-nowrap transition-colors',
@@ -257,6 +269,8 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
 
           <Link
             to="/inspections"
+            onTouchStart={() => preloadRoute('/inspections')}
+            onPointerDown={() => preloadRoute('/inspections')}
             aria-current={isInspectionsActive ? 'page' : undefined}
             className={cn(
               'relative flex h-full flex-col items-center justify-center gap-0.5 rounded-[var(--radius-nav)] text-[11px] leading-tight whitespace-nowrap transition-colors',
@@ -318,6 +332,7 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                     openValues={openValues}
                     onSelect={handleSelect}
                     onToggle={handleToggle}
+                    onItemIntent={handlePreloadIntent}
                     rowHeight={32}
                     fontSize={13}
                     ariaLabel="תפעול"
@@ -336,6 +351,7 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                     openValues={openValues}
                     onSelect={handleSelect}
                     onToggle={handleToggle}
+                    onItemIntent={handlePreloadIntent}
                     rowHeight={32}
                     fontSize={13}
                     ariaLabel="מידע מקצועי"
@@ -354,6 +370,7 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                     openValues={openValues}
                     onSelect={handleSelect}
                     onToggle={handleToggle}
+                    onItemIntent={handlePreloadIntent}
                     rowHeight={32}
                     fontSize={13}
                     ariaLabel="ניהול"
@@ -388,6 +405,8 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                 <div className="flex items-center justify-between gap-2 rounded-[var(--radius-nav)] border border-sidebar-border/80 bg-secondary/35 px-2.5 py-2">
                   <Link
                     to="/profile"
+                    onTouchStart={() => preloadRoute('/profile')}
+                    onPointerDown={() => preloadRoute('/profile')}
                     onClick={() => setDrawerOpen(false)}
                     className="flex min-w-0 flex-1 items-center gap-2"
                   >
@@ -424,6 +443,8 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                 <div className="grid grid-cols-2 gap-1.5">
                   <Link
                     to="/profile"
+                    onTouchStart={() => preloadRoute('/profile')}
+                    onPointerDown={() => preloadRoute('/profile')}
                     onClick={() => setDrawerOpen(false)}
                     className="flex min-h-[34px] items-center justify-center gap-1.5 rounded-[var(--radius-nav)] border border-sidebar-border/75 bg-secondary/30 px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--sidebar-hover-bg)]"
                   >
@@ -432,6 +453,8 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                   </Link>
                   <Link
                     to="/settings/appearance"
+                    onTouchStart={() => preloadRoute('/settings/appearance')}
+                    onPointerDown={() => preloadRoute('/settings/appearance')}
                     onClick={() => setDrawerOpen(false)}
                     className="flex min-h-[34px] items-center justify-center gap-1.5 rounded-[var(--radius-nav)] border border-sidebar-border/75 bg-secondary/30 px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--sidebar-hover-bg)]"
                   >
@@ -458,6 +481,8 @@ export function MobileNavigation({onOpenQrScanner}: MobileNavigationProps) {
                 ) : (
                   <Link
                     to="/login"
+                    onTouchStart={() => preloadRoute('/login')}
+                    onPointerDown={() => preloadRoute('/login')}
                     onClick={() => setDrawerOpen(false)}
                     className="flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-[var(--radius-nav)] px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover-bg)] hover:text-foreground"
                   >

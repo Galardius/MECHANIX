@@ -21,6 +21,7 @@ export interface BranchedMenuProps {
   readonly openValues?: readonly string[];
   readonly onSelect?: (value: string, item: BranchedMenuItem | BranchedMenuChild) => void;
   readonly onToggle?: (value: string, open: boolean) => void;
+  readonly onItemIntent?: (value: string, item: BranchedMenuItem | BranchedMenuChild) => void;
   readonly color?: string;
   readonly accentColor?: string;
   readonly lineColor?: string;
@@ -46,6 +47,7 @@ export function BranchedMenu({
   openValues = [],
   onSelect,
   onToggle,
+  onItemIntent,
   color = 'var(--sidebar-foreground)',
   accentColor = 'var(--sidebar-active-indicator)',
   lineColor = 'var(--sidebar-border)',
@@ -126,6 +128,10 @@ export function BranchedMenu({
                     onSelect?.(item.value, item);
                   }
                 }}
+                onMouseEnter={() => onItemIntent?.(item.value, item)}
+                onFocus={() => onItemIntent?.(item.value, item)}
+                onTouchStart={() => onItemIntent?.(item.value, item)}
+                onPointerDown={() => onItemIntent?.(item.value, item)}
                 aria-current={isSelfActive ? 'page' : undefined}
                 aria-expanded={hasChildren ? isOpen : undefined}
                 className={cn(
@@ -260,6 +266,10 @@ export function BranchedMenu({
                               type="button"
                               tabIndex={isOpen ? 0 : -1}
                               onClick={() => onSelect?.(child.value, child)}
+                              onMouseEnter={() => onItemIntent?.(child.value, child)}
+                              onFocus={() => onItemIntent?.(child.value, child)}
+                              onTouchStart={() => onItemIntent?.(child.value, child)}
+                              onPointerDown={() => onItemIntent?.(child.value, child)}
                               aria-current={isChildActive ? 'page' : undefined}
                               className={cn(
                                 'flex h-[calc(100%-4px)] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-nav)] px-2.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring',

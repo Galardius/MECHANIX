@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {BranchedMenu, type BranchedMenuItem} from './BranchedMenu';
 import {ICON_STROKE_WIDTH, NAV_ICON_MAP} from './navIcons';
+import {preloadRoute} from '@/routes/preload';
 
 export interface AppSidebarProps {
   readonly onOpenQrScanner: () => void;
@@ -110,6 +111,8 @@ function CollapsedNavItem({
       <TooltipTrigger asChild>
         <Link
           to={item.to}
+          onMouseEnter={() => preloadRoute(item.to)}
+          onFocus={() => preloadRoute(item.to)}
           aria-current={active ? 'page' : undefined}
           className={cn(
             'group relative flex min-h-[44px] items-center justify-center rounded-[var(--radius-nav)] px-0 transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -233,6 +236,15 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
       void navigate({to: target.to, search: target.search});
     },
     [allNavItems, navigate, pathname, targetMap],
+  );
+
+  const handlePreloadIntent = React.useCallback(
+    (value: string) => {
+      const target = targetMap.get(value);
+      if (!target) return;
+      preloadRoute(target.to);
+    },
+    [targetMap],
   );
 
   const branchedGroup1 = React.useMemo(() => toBranchedItems(group1), [group1]);
@@ -374,6 +386,7 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
                 openValues={openValues}
                 onSelect={handleSelect}
                 onToggle={handleToggle}
+                onItemIntent={handlePreloadIntent}
                 ariaLabel="תפעול"
               />
             </div>
@@ -390,6 +403,7 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
                 openValues={openValues}
                 onSelect={handleSelect}
                 onToggle={handleToggle}
+                onItemIntent={handlePreloadIntent}
                 ariaLabel="מידע מקצועי"
               />
             </div>
@@ -406,6 +420,7 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
                 openValues={openValues}
                 onSelect={handleSelect}
                 onToggle={handleToggle}
+                onItemIntent={handlePreloadIntent}
                 ariaLabel="ניהול"
               />
             </div>
@@ -480,13 +495,21 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link to="/profile">
+              <Link
+                to="/profile"
+                onMouseEnter={() => preloadRoute('/profile')}
+                onFocus={() => preloadRoute('/profile')}
+              >
                 <User className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
                 <span>פרופיל אישי</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to="/settings/appearance">
+              <Link
+                to="/settings/appearance"
+                onMouseEnter={() => preloadRoute('/settings/appearance')}
+                onFocus={() => preloadRoute('/settings/appearance')}
+              >
                 <Palette className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
                 <span>מראה ותצוגה</span>
               </Link>
@@ -505,7 +528,11 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
               <span>{resolvedDark ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}</span>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to="/settings">
+              <Link
+                to="/settings"
+                onMouseEnter={() => preloadRoute('/settings')}
+                onFocus={() => preloadRoute('/settings')}
+              >
                 <Settings className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
                 <span>הגדרות</span>
               </Link>
@@ -524,7 +551,11 @@ export function AppSidebar({onOpenQrScanner}: AppSidebarProps) {
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem asChild>
-                <Link to="/login">
+                <Link
+                  to="/login"
+                  onMouseEnter={() => preloadRoute('/login')}
+                  onFocus={() => preloadRoute('/login')}
+                >
                   <LogOut className="h-4 w-4 text-muted-foreground" strokeWidth={ICON_STROKE_WIDTH} />
                   <span>מעבר למסך התחברות</span>
                 </Link>

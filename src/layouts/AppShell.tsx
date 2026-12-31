@@ -6,6 +6,7 @@ import {AppHeader} from '@/components/navigation/AppHeader';
 import {MobileNavigation} from '@/components/navigation/MobileNavigation';
 import {QrScannerDialog} from '@/components/navigation/QrScannerDialog';
 import {OfflineBanner} from '@/components/pwa/OfflineBanner';
+import {scheduleIdlePreload} from '@/routes/preload';
 
 export interface AppShellProps {
   readonly children: React.ReactNode;
@@ -14,6 +15,8 @@ export interface AppShellProps {
 function AppShellInner({children}: AppShellProps) {
   const {isOpen, autoStartCamera, openQrScanner, setQrOpen} = useQrScanner();
   const pathname = useRouterState({select: (s) => s.location.pathname});
+
+  React.useEffect(() => scheduleIdlePreload(), []);
 
   return (
     <div dir="rtl" className="flex h-dvh w-full overflow-hidden bg-background text-foreground">

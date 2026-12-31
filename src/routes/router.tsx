@@ -14,62 +14,23 @@ import {EmptyState} from '@/components/feedback/EmptyState';
 import {LoadingState} from '@/components/feedback/LoadingState';
 import {Button} from '@/components/ui/button';
 import {DashboardPage} from '@/features/dashboard/DashboardPage';
+import {ROUTE_PRELOADERS} from './preload';
 
-const LazyMaintenancePage = React.lazy(() =>
-  import('@/features/maintenance/MaintenancePage').then((m) => ({default: m.MaintenancePage})),
-);
-const LazyMaintenanceSpecsPage = React.lazy(() =>
-  import('@/features/maintenance/MaintenanceSpecsPage').then((m) => ({
-    default: m.MaintenanceSpecsPage,
-  })),
-);
-const LazyTasksPage = React.lazy(() =>
-  import('@/features/tasks/TasksPage').then((m) => ({default: m.TasksPage})),
-);
-const LazyEquipmentPage = React.lazy(() =>
-  import('@/features/equipment/EquipmentPage').then((m) => ({default: m.EquipmentPage})),
-);
-const LazyEquipmentDetailPage = React.lazy(() =>
-  import('@/features/equipment/EquipmentDetailPage').then((m) => ({
-    default: m.EquipmentDetailPage,
-  })),
-);
-const LazyInspectionPreviewPage = React.lazy(() =>
-  import('@/features/inspections/InspectionPreviewPage').then((m) => ({
-    default: m.InspectionPreviewPage,
-  })),
-);
-const LazyKnowledgePage = React.lazy(() =>
-  import('@/features/knowledge/KnowledgePage').then((m) => ({default: m.KnowledgePage})),
-);
-const LazyDocumentsPage = React.lazy(() =>
-  import('@/features/documents/DocumentsPage').then((m) => ({default: m.DocumentsPage})),
-);
-const LazyContactsPage = React.lazy(() =>
-  import('@/features/contacts/ContactsPage').then((m) => ({default: m.ContactsPage})),
-);
-const LazyReportsPage = React.lazy(() =>
-  import('@/features/reports/ReportsPage').then((m) => ({default: m.ReportsPage})),
-);
-const LazySettingsPage = React.lazy(() =>
-  import('@/features/settings/SettingsPage').then((m) => ({default: m.SettingsPage})),
-);
-const LazyAppearanceSettingsPage = React.lazy(() =>
-  import('@/features/settings/AppearanceSettingsPage').then((m) => ({
-    default: m.AppearanceSettingsPage,
-  })),
-);
-const LazyNotificationsPage = React.lazy(() =>
-  import('@/features/notifications/NotificationsPage').then((m) => ({
-    default: m.NotificationsPage,
-  })),
-);
-const LazyProfilePage = React.lazy(() =>
-  import('@/features/settings/ProfilePage').then((m) => ({default: m.ProfilePage})),
-);
-const LazyLoginPage = React.lazy(() =>
-  import('@/features/auth/LoginPage').then((m) => ({default: m.LoginPage})),
-);
+const LazyMaintenancePage = React.lazy(ROUTE_PRELOADERS['/maintenance']);
+const LazyMaintenanceSpecsPage = React.lazy(ROUTE_PRELOADERS['/maintenance/specs']);
+const LazyTasksPage = React.lazy(ROUTE_PRELOADERS['/tasks']);
+const LazyEquipmentPage = React.lazy(ROUTE_PRELOADERS['/equipment']);
+const LazyEquipmentDetailPage = React.lazy(ROUTE_PRELOADERS['/equipment/$id']);
+const LazyInspectionPreviewPage = React.lazy(ROUTE_PRELOADERS['/inspections']);
+const LazyKnowledgePage = React.lazy(ROUTE_PRELOADERS['/knowledge']);
+const LazyDocumentsPage = React.lazy(ROUTE_PRELOADERS['/documents']);
+const LazyContactsPage = React.lazy(ROUTE_PRELOADERS['/contacts']);
+const LazyReportsPage = React.lazy(ROUTE_PRELOADERS['/reports']);
+const LazySettingsPage = React.lazy(ROUTE_PRELOADERS['/settings']);
+const LazyAppearanceSettingsPage = React.lazy(ROUTE_PRELOADERS['/settings/appearance']);
+const LazyNotificationsPage = React.lazy(ROUTE_PRELOADERS['/notifications']);
+const LazyProfilePage = React.lazy(ROUTE_PRELOADERS['/profile']);
+const LazyLoginPage = React.lazy(ROUTE_PRELOADERS['/login']);
 
 function withRouteSuspense(element: React.ReactNode) {
   return <React.Suspense fallback={<LoadingState rows={4} />}>{element}</React.Suspense>;

@@ -476,17 +476,22 @@ export class ApiMechanixService implements MechanixDataService {
   async searchGlobal(query: string): Promise<GlobalSearchResultGroup> {
     const trimmed = query.trim();
     if (!trimmed) {
-      return {equipment: [], knowledge: [], contacts: []};
+      return {equipment: [], knowledge: [], contacts: [], documents: []};
     }
-    const [equipment, knowledgeRes, contactsRes] = await Promise.all([
+    const [equipment, knowledgeRes, contactsRes, documentsRes] = await Promise.all([
       this.fetchAllEquipmentPages(trimmed),
       this.client.get<readonly KnowledgeEntry[]>('/knowledge', {q: trimmed, includeArchived: false}),
       this.client.get<readonly ContactPreview[]>('/contacts', {q: trimmed, includeArchived: false}),
+      this.client.get<readonly TechnicalDocumentRecord[]>('/documents', {
+        q: trimmed,
+        includeArchived: false,
+      }),
     ]);
     return {
       equipment,
       knowledge: knowledgeRes.data,
       contacts: contactsRes.data,
+      documents: documentsRes.data,
     };
   }
 
@@ -805,7 +810,7 @@ export class ApiMechanixService implements MechanixDataService {
     await this.client.post<{readonly markedAllRead: boolean}>('/alerts/read-all');
   }
 
-  // --- Batch 5B Wired Modules (Knowledge, Contacts, Vendor Certificates) ---
+  // --- Batch 5B/5C Wired Modules (Knowledge, Contacts, Vendor Certificates, Documents) ---
   async getKnowledgeEntries(options?: {
     readonly includeArchived?: boolean;
   }): Promise<readonly KnowledgeEntry[]> {
@@ -837,10 +842,13 @@ export class ApiMechanixService implements MechanixDataService {
     return res.data;
   }
 
-  async getTechnicalDocuments(_options?: {
+  async getTechnicalDocuments(options?: {
     readonly includeArchived?: boolean;
   }): Promise<readonly TechnicalDocumentRecord[]> {
-    return notImplementedEndpoint('getTechnicalDocuments');
+    const res = await this.client.get<readonly TechnicalDocumentRecord[]>('/documents', {
+      includeArchived: Boolean(options?.includeArchived),
+    });
+    return res.data;
   }
 
   async getNotificationPreferences(): Promise<NotificationPreferences> {
@@ -985,25 +993,40 @@ export class ApiMechanixService implements MechanixDataService {
 
   async createTechnicalDocument(
     _actor: DemoUser,
-    _input: TechnicalDocumentFormValues,
+    input: TechnicalDocumentFormValues,
   ): Promise<ServiceActionResult<TechnicalDocumentRecord>> {
-    return notImplementedEndpoint('createTechnicalDocument');
+    return executeAction(async () => {
+      const res = await this.client.post<TechnicalDocumentRecord>('/documents', {body: input});
+      return res.data;
+    });
   }
 
   async updateTechnicalDocument(
     _actor: DemoUser,
-    _docId: string,
-    _input: TechnicalDocumentFormValues,
+    docId: string,
+    input: TechnicalDocumentFormValues,
   ): Promise<ServiceActionResult<TechnicalDocumentRecord>> {
-    return notImplementedEndpoint('updateTechnicalDocument');
+    return executeAction(async () => {
+      const res = await this.client.patch<TechnicalDocumentRecord>(
+        `/documents/${encodeURIComponent(docId)}`,
+        {body: input},
+      );
+      return res.data;
+    });
   }
 
   async setTechnicalDocumentArchived(
     _actor: DemoUser,
-    _docId: string,
-    _isArchived: boolean,
+    docId: string,
+    isArchived: boolean,
   ): Promise<ServiceActionResult<TechnicalDocumentRecord>> {
-    return notImplementedEndpoint('setTechnicalDocumentArchived');
+    return executeAction(async () => {
+      const res = await this.client.post<TechnicalDocumentRecord>(
+        `/documents/${encodeURIComponent(docId)}/archive`,
+        {body: {isArchived}},
+      );
+      return res.data;
+    });
   }
 
   async updateNotificationPreferences(

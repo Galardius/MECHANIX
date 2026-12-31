@@ -36,6 +36,13 @@
       "when": 1798519102947,
       "tag": "0004_rich_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798684022230,
+      "tag": "0005_thick_gamma_corps",
+      "breakpoints": true
     }
   ]
 }

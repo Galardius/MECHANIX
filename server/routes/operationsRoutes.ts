@@ -12,6 +12,7 @@ import {
   taskListQuerySchema,
   updateCorrectiveActionBodySchema,
 } from '../../shared/schemas/api';
+import {technicalDocumentFormSchema} from '../../shared/schemas/documents';
 import {
   certificateAlertWindowBodySchema,
   contactFormSchema,
@@ -393,6 +394,85 @@ operationsRoutes.post('/knowledge/:id/archive', requirePermission('manage_users_
   const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
   const services = createRouteServices(c.env.DB);
   const updated = await services.knowledge.setArchived(
+    principal,
+    c.get('requestId'),
+    paramParsed.data.id,
+    bodyParsed.data.isArchived,
+    unitId,
+  );
+  return jsonSuccess(c, updated);
+});
+
+// ---------------------------------------------------------------------------
+// Technical Documents (Batch 5C)
+// ---------------------------------------------------------------------------
+
+operationsRoutes.get('/documents', requirePermission('view_portal'), async (c) => {
+  const parsed = includeArchivedQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטרי הסינון אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, parsed.data.unitId);
+  const services = createRouteServices(c.env.DB);
+  const items = await services.documents.list(principal, {
+    unitId,
+    includeArchived: parsed.data.includeArchived ?? false,
+    q: parsed.data.q,
+  });
+  return jsonSuccess(c, items);
+});
+
+operationsRoutes.post('/documents', requirePermission('report_corrective_action'), async (c) => {
+  const raw = await readJsonBody(c);
+  const parsed = technicalDocumentFormSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני המסמך הטכני אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const services = createRouteServices(c.env.DB);
+  const created = await services.documents.create(principal, c.get('requestId'), parsed.data, unitId);
+  return jsonSuccess(c, created, 201);
+});
+
+operationsRoutes.patch('/documents/:id', requirePermission('report_corrective_action'), async (c) => {
+  const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+  if (!paramParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה המסמך הטכני אינו תקין.', paramParsed.error.flatten());
+  }
+  const raw = await readJsonBody(c);
+  const parsed = technicalDocumentFormSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'נתוני המסמך הטכני אינם תקינים.', parsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const services = createRouteServices(c.env.DB);
+  const updated = await services.documents.update(
+    principal,
+    c.get('requestId'),
+    paramParsed.data.id,
+    parsed.data,
+    unitId,
+  );
+  return jsonSuccess(c, updated);
+});
+
+operationsRoutes.post('/documents/:id/archive', requirePermission('approve_corrective_closure'), async (c) => {
+  const paramParsed = entityIdParamSchema.safeParse({id: c.req.param('id')});
+  if (!paramParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'מזהה המסמך הטכני אינו תקין.', paramParsed.error.flatten());
+  }
+  const raw = await c.req.json().catch(() => ({}));
+  const bodyParsed = archiveToggleBodySchema.safeParse(raw);
+  if (!bodyParsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'פרמטר הארכוב אינו תקין.', bodyParsed.error.flatten());
+  }
+  const principal = getRequiredPrincipal(c);
+  const unitId = await enforceScopedUnitId(c, c.req.query('unitId')?.trim() || undefined);
+  const services = createRouteServices(c.env.DB);
+  const updated = await services.documents.setArchived(
     principal,
     c.get('requestId'),
     paramParsed.data.id,

@@ -231,11 +231,9 @@ export function useVendorCertificates(options?: {readonly includeArchived?: bool
 
 export function useTechnicalDocuments(options?: {readonly includeArchived?: boolean}) {
   const includeArchived = Boolean(options?.includeArchived);
-  const isApiMode = resolveDataProviderMode() === 'api';
   return useQuery({
     queryKey: ['documents', 'list', includeArchived ? 'all' : 'active'],
     queryFn: () => getMechanixDataService().getTechnicalDocuments({includeArchived}),
-    enabled: !isApiMode,
   });
 }
 

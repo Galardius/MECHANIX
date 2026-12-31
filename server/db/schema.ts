@@ -599,3 +599,41 @@ export const unitCertificateSettings = sqliteTable('unit_certificate_settings', 
   alertWindowDays: integer('alert_window_days').notNull().default(45),
   updatedAt: text('updated_at').notNull(),
 });
+
+/**
+ * Batch 5C — Technical Documents (unit-scoped; additive migration 0005).
+ * Metadata + external references only; binary files stay in future R2 storage
+ * (storage_provider/storage_object_key are forward-looking placeholders).
+ */
+
+export const technicalDocuments = sqliteTable(
+  'technical_documents',
+  {
+    docId: text('doc_id').primaryKey(),
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => units.unitId, {onDelete: 'restrict'}),
+    title: text('title').notNull(),
+    category: text('category').notNull(), // DocumentCategory enum (shared/schemas/documents.ts)
+    referenceCode: text('reference_code'),
+    version: text('version').notNull(),
+    documentDateIso: text('document_date_iso').notNull(),
+    description: text('description'),
+    linkedEquipmentIdsJson: text('linked_equipment_ids_json'),
+    linkedContactId: text('contact_id').references(() => contacts.contactId, {
+      onDelete: 'set null',
+    }),
+    supplierName: text('supplier_name'),
+    externalUrl: text('external_url'),
+    storageProvider: text('storage_provider').notNull().default('none'), // 'none' | 'r2_pending' | 'r2'
+    storageObjectKey: text('storage_object_key'),
+    fileName: text('file_name'),
+    mimeType: text('mime_type'),
+    fileSizeBytes: integer('file_size_bytes'),
+    isArchived: integer('is_archived', {mode: 'boolean'}).notNull().default(false),
+    archivedAt: text('archived_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('technical_documents_unit_archived_idx').on(table.unitId, table.isArchived)],
+);

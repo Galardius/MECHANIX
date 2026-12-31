@@ -6,6 +6,7 @@ import {D1AuditRepository} from '../repositories/auditRepository';
 import {D1CategoryRepository} from '../repositories/categoryRepository';
 import {D1ContactRepository} from '../repositories/contactRepository';
 import {D1CorrectiveActionRepository} from '../repositories/correctiveActionRepository';
+import {D1TechnicalDocumentRepository} from '../repositories/documentRepository';
 import {D1EquipmentRepository} from '../repositories/equipmentRepository';
 import {D1InspectionRepository} from '../repositories/inspectionRepository';
 import {D1KnowledgeRepository} from '../repositories/knowledgeRepository';
@@ -17,6 +18,7 @@ import {AuditService} from '../services/auditService';
 import {CategoryService} from '../services/categoryService';
 import {ContactService} from '../services/contactService';
 import {CorrectiveActionService} from '../services/correctiveActionService';
+import {DocumentService} from '../services/documentService';
 import {EquipmentService} from '../services/equipmentService';
 import {InspectionService} from '../services/inspectionService';
 import {KnowledgeService} from '../services/knowledgeService';
@@ -44,6 +46,7 @@ export interface RouteServices {
   readonly tasks: TaskService;
   readonly contacts: ContactService;
   readonly knowledge: KnowledgeService;
+  readonly documents: DocumentService;
   readonly vendorCertificates: VendorCertificateService;
 }
 
@@ -63,6 +66,7 @@ export function createRouteServices(d1: D1Database): RouteServices {
   let taskService: TaskService | undefined;
   let contactService: ContactService | undefined;
   let knowledgeService: KnowledgeService | undefined;
+  let documentService: DocumentService | undefined;
   let vendorCertificateService: VendorCertificateService | undefined;
 
   return {
@@ -102,6 +106,9 @@ export function createRouteServices(d1: D1Database): RouteServices {
     },
     get knowledge() {
       return (knowledgeService ??= new KnowledgeService(new D1KnowledgeRepository(db)));
+    },
+    get documents() {
+      return (documentService ??= new DocumentService(new D1TechnicalDocumentRepository(db)));
     },
     get vendorCertificates() {
       return (vendorCertificateService ??= new VendorCertificateService(
